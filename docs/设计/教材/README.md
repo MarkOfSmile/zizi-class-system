@@ -6,4 +6,4 @@
 
 | 功能 | 权威设计 | 说明 | 代码入口 |
 |---|---|---|---|
-| 朗读课本 | [朗读课本.md](朗读课本.md) | 课本/课文/示范音频管理；学生按年级册次浏览、逐句跟读评分、查看个人朗读记录 | 待交付：`backend/serva-core/.../core/textbook`、`.../core/lesson`、`.../core/speech`、`.../core/reading`；`backend/serva-web-app/.../webapp/{textbook,lesson,speech,reading,admin}`；`app/src/app/{textbooks,lessons,records,admin}` |
+| 朗读课本 | [朗读课本.md](朗读课本.md) | 课本/课文/示范音频管理；学生按年级册次浏览、逐句跟读评分、查看个人朗读记录（2026-12-10 交付） | `backend/serva-core/.../core/{textbook,lesson,audio,speech,reading}`；`backend/serva-web-app/.../webapp/{textbook,lesson,speech,reading}`；`app/src/app/{textbooks,lessons,records,admin}`；`app/src/api/{textbooks,lessons,speech,records,admin}` |

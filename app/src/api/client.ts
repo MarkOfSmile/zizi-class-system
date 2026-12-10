@@ -4,10 +4,18 @@
  * <p>后端统一返回 {@code {code, message, traceId, data, pageParam}}；成功码为字符串
  * {@code "200"}，登录失效码为 {@code "302"/"303"}。</p>
  */
+import { Platform } from 'react-native';
 import type { PageParam } from './types';
 
+/** 各平台默认后端地址：Android 模拟器经 10.0.2.2 访问宿主机，iOS 模拟器与 Web 用 localhost。 */
+const DEFAULT_API_BASE = Platform.select({
+  android: 'http://10.0.2.2:8080',
+  ios: 'http://localhost:8080',
+  default: 'http://localhost:8080',
+});
+
 export const API_BASE =
-  process.env.EXPO_PUBLIC_API_BASE?.replace(/\/+$/, '') || 'http://10.0.2.2:8080';
+  process.env.EXPO_PUBLIC_API_BASE?.replace(/\/+$/, '') || DEFAULT_API_BASE;
 
 /** 业务成功码 */
 export const CODE_SUCCESS = '200';
@@ -41,6 +49,11 @@ export function getAuthToken(): string | null {
 
 export function setUnauthorizedHandler(handler: ((code: string) => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+/** 触发全局登录失效处理；供 XMLHttpRequest 上传等非 fetch 通道复用。 */
+export function notifyUnauthorized(code: string): void {
+  unauthorizedHandler?.(code);
 }
 
 export type QueryValue = string | number | boolean | undefined | null;

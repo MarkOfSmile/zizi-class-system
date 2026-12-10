@@ -54,6 +54,7 @@ class ClassBuddyApplicationTest {
                 .andExpect(jsonPath("$.code").value("200"))
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
                 .andExpect(jsonPath("$.data.user.phone").value(PHONE))
+                .andExpect(jsonPath("$.data.user.admin").value(false))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String token = objectMapper.readTree(loginJson).path("data").path("token").asText();
 
@@ -79,7 +80,8 @@ class ClassBuddyApplicationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("200"))
-                .andExpect(jsonPath("$.data.phone").value(PHONE));
+                .andExpect(jsonPath("$.data.phone").value(PHONE))
+                .andExpect(jsonPath("$.data.admin").value(false));
 
         mockMvc.perform(put("/api/v1/notes/" + noteId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

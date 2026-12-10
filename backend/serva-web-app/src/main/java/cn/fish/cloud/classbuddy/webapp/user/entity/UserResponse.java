@@ -21,6 +21,9 @@ public class UserResponse {
     /** 昵称 */
     private String nickname;
 
+    /** 是否管理员 */
+    private boolean admin;
+
     /** 创建时间 */
     private LocalDateTime createdAt;
 }

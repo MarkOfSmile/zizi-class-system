@@ -12,3 +12,5 @@ spring:
 serva:
   file:
     resources-path: ./target/test-files
+  speech:
+    provider: mock

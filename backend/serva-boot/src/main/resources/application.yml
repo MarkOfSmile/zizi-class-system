@@ -19,7 +19,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 20MB
-      max-request-size: 20MB
+      max-request-size: 25MB
 
 mybatis-plus:
   configuration:
@@ -51,6 +51,20 @@ serva:
     auth:
       token-expiry-seconds: 604800
       token-type: app
+  web:
+    cors:
+      allowed-origins: ${SERVA_CORS_ALLOWED_ORIGINS:}
+  speech:
+    provider: ${SERVA_SPEECH_PROVIDER:mock}
+    score-coeff: 1.0
+    tencent:
+      secret-id: ${TENCENT_SOE_SECRET_ID:}
+      secret-key: ${TENCENT_SOE_SECRET_KEY:}
+      region: ${TENCENT_SOE_REGION:ap-guangzhou}
+  audio:
+    ffmpeg-command: ${SERVA_AUDIO_FFMPEG:ffmpeg}
+    afconvert-command: ${SERVA_AUDIO_AFCONVERT:afconvert}
+    temp-dir: ${SERVA_AUDIO_TEMP_DIR:}
 
 management:
   endpoints:

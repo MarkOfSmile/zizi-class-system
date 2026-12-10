@@ -29,6 +29,9 @@ public class UserEntity {
     /** 昵称 */
     private String nickname;
 
+    /** 是否管理员：0 否，1 是 */
+    private Integer isAdmin;
+
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
@@ -42,6 +45,7 @@ public class UserEntity {
     private Integer deleted;
 
     public UserEntity() {
+        this.isAdmin = 0;
         this.deleted = 0;
     }
 }

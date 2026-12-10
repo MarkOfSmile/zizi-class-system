@@ -1,5 +1,5 @@
 /**
- * 笔记列表：登录后的首页，演示分页查询与详情跳转。
+ * 笔记列表：登录后的首页；顶部提供「课本朗读」入口，下方保留分页笔记。
  */
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -11,8 +11,10 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  IconTile,
   NavBar,
   Page,
+  SectionHeader,
 } from '../../components/base';
 import { useToast } from '../../ui/feedback';
 import { useTheme } from '../../ui/theme';
@@ -77,6 +79,7 @@ export default function NotesScreen() {
   };
 
   const createNote = () => router.push('/notes/new');
+  const openTextbooks = () => router.push('/textbooks');
 
   return (
     <Page
@@ -84,51 +87,67 @@ export default function NotesScreen() {
       contentStyle={styles.page}
       header={<NavBar title="笔记" rightText="新建" onRight={createNote} />}
     >
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={tokens.colors.accent} />
-        </View>
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => load(1, 'reset')} />
-      ) : notes.length === 0 ? (
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            title="还没有笔记"
-            description="写下第一条笔记，验证登录、接口与数据库链路。"
-            actionLabel="写第一条笔记"
-            onAction={createNote}
-            icon="script"
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={notes}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshing={refreshing}
-          onRefresh={refresh}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.3}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(`/notes/${item.id}`)}>
-              <Card padding={16} style={styles.noteCard}>
-                <Text style={styles.noteTitle} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                {item.content ? (
-                  <Text style={styles.noteContent} numberOfLines={2}>
-                    {item.content}
-                  </Text>
-                ) : null}
-                <Text style={styles.noteMeta}>{formatDateTime(item.updatedAt)}</Text>
+      <FlatList
+        data={loading || error ? [] : notes}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.3}
+        ListHeaderComponent={
+          <>
+            <Pressable testID="home-textbook-entry" onPress={openTextbooks}>
+              <Card padding={16} style={styles.entryCard}>
+                <IconTile icon="layers" tone="accent" />
+                <View style={styles.entryMain}>
+                  <Text style={styles.entryTitle}>课本朗读</Text>
+                  <Text style={styles.entrySubtitle}>跟着课本练英语，读错立刻知道</Text>
+                </View>
+                <Text style={styles.chev}>›</Text>
               </Card>
             </Pressable>
-          )}
-          ListFooterComponent={
-            loadingMore ? <ActivityIndicator color={tokens.colors.accent} style={styles.footer} /> : undefined
-          }
-        />
-      )}
+            <SectionHeader title="我的笔记" />
+          </>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={tokens.colors.accent} />
+            </View>
+          ) : error ? (
+            <ErrorState message={error} onRetry={() => load(1, 'reset')} />
+          ) : (
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                title="还没有笔记"
+                description="写下第一条笔记，验证登录、接口与数据库链路。"
+                actionLabel="写第一条笔记"
+                onAction={createNote}
+                icon="script"
+              />
+            </View>
+          )
+        }
+        renderItem={({ item }) => (
+          <Pressable onPress={() => router.push(`/notes/${item.id}`)}>
+            <Card padding={16} style={styles.noteCard}>
+              <Text style={styles.noteTitle} numberOfLines={1}>
+                {item.title}
+              </Text>
+              {item.content ? (
+                <Text style={styles.noteContent} numberOfLines={2}>
+                  {item.content}
+                </Text>
+              ) : null}
+              <Text style={styles.noteMeta}>{formatDateTime(item.updatedAt)}</Text>
+            </Card>
+          </Pressable>
+        )}
+        ListFooterComponent={
+          loadingMore ? <ActivityIndicator color={tokens.colors.accent} style={styles.footer} /> : undefined
+        }
+      />
     </Page>
   );
 }
@@ -136,9 +155,14 @@ export default function NotesScreen() {
 function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
   return StyleSheet.create({
     page: { flex: 1, paddingHorizontal: 0, paddingBottom: 0 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    emptyWrap: { flex: 1, justifyContent: 'center' },
-    listContent: { paddingHorizontal: tokens.spacing.page, paddingBottom: 24, gap: 12 },
+    listContent: { flexGrow: 1, paddingHorizontal: tokens.spacing.page, paddingBottom: 24, gap: 12 },
+    entryCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    entryMain: { flex: 1, gap: 3 },
+    entryTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
+    entrySubtitle: { fontSize: 12, lineHeight: 18, color: tokens.colors.fg3 },
+    chev: { fontSize: 20, color: tokens.colors.fg3, marginTop: -1 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 56 },
+    emptyWrap: { flex: 1, justifyContent: 'center', paddingVertical: 24 },
     noteCard: { gap: 8 },
     noteTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
     noteContent: { fontSize: 13, lineHeight: 21, color: tokens.colors.fg2 },

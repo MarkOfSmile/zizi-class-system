@@ -1,19 +1,21 @@
 /**
- * 我的：账号资料、外观模式与退出登录。
+ * 我的：账号资料、朗读记录入口、管理员入口、外观模式与退出登录。
  */
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client';
 import {
   Avatar,
   Card,
   DangerButton,
+  IconTile,
   NavBar,
   Page,
   SecondaryButton,
   SectionHeader,
   Segmented,
+  StatusTag,
 } from '../../components/base';
 import { useSession } from '../../session/SessionProvider';
 import { useConfirm, useToast } from '../../ui/feedback';
@@ -62,6 +64,43 @@ export default function MeScreen() {
         </View>
       </Card>
 
+      <SectionHeader title="学习" />
+      <Card>
+        <Pressable
+          testID="me-records-entry"
+          onPress={() => router.push('/records')}
+          style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+        >
+          <IconTile icon="wave" tone="accent" size={36} iconSize={20} />
+          <View style={styles.entryMain}>
+            <Text style={styles.entryTitle}>我的朗读记录</Text>
+            <Text style={styles.entrySubtitle}>看看每篇课文练得怎么样</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
+      </Card>
+
+      {profile?.admin === true ? (
+        <>
+          <SectionHeader title="管理" />
+          <Card>
+            <Pressable
+              testID="me-admin-entry"
+              onPress={() => router.push('/admin/textbooks')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="layers" tone="blue" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>课本管理</Text>
+                <Text style={styles.entrySubtitle}>维护课本、课文和示范音频</Text>
+              </View>
+              <StatusTag tone="accent">仅管理员</StatusTag>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          </Card>
+        </>
+      ) : null}
+
       <SectionHeader title="外观" />
       <Card padding={16}>
         <Segmented<ThemeMode>
@@ -93,6 +132,19 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     nickname: { fontSize: 17, fontWeight: '600', color: tokens.colors.fg },
     phone: { fontSize: 13, color: tokens.colors.fg2 },
     identity: { fontSize: 11, color: tokens.colors.fg3 },
+    entryRow: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    entryRowPressed: { backgroundColor: tokens.colors.surface2 },
+    entryMain: { flex: 1, gap: 4 },
+    entryTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
+    entrySubtitle: { fontSize: 12, color: tokens.colors.fg3 },
+    chev: { fontSize: 20, color: tokens.colors.fg3, marginTop: -1 },
     actions: { gap: 12 },
     footer: { textAlign: 'center', fontSize: 11, color: tokens.colors.fg3, marginTop: 4 },
   });

@@ -25,6 +25,7 @@ public final class UserConverter {
         dto.setId(entity.getId());
         dto.setPhone(entity.getPhone());
         dto.setNickname(entity.getNickname());
+        dto.setAdmin(entity.getIsAdmin() != null && entity.getIsAdmin() == 1);
         dto.setCreatedAt(entity.getCreatedAt());
         return dto;
     }

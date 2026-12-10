@@ -1,0 +1,42 @@
+package cn.fish.cloud.classbuddy.webapp.lesson.entity;
+
+import lombok.Getter;
+import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 课文详情响应。
+ */
+@Getter
+@Setter
+public class LessonResponse {
+
+    /** 课文 id */
+    private Long id;
+
+    /** 所属课本 id */
+    private Long textbookId;
+
+    /** 课本名称 */
+    private String textbookName;
+
+    /** 单元名称 */
+    private String unitName;
+
+    /** 课文标题 */
+    private String title;
+
+    /** 句子数量 */
+    private Integer sentenceCount;
+
+    /** 示范音频是否就绪 */
+    private boolean audioReady;
+
+    /** 示范音频时长（毫秒） */
+    private Integer audioDurationMs;
+
+    /** 句子列表 */
+    private List<SentenceResponse> sentences = new ArrayList<>();
+}

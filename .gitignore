@@ -53,3 +53,6 @@ spike/speech-eval/target/
 # Runtime
 *.pid
 *.pid.lock
+
+# 联调与预览证据
+logs/
