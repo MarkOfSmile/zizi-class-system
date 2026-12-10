@@ -58,8 +58,8 @@ export function validateLessonDraft(draft: LessonDraft): string | null {
   if (sentences.length === 0) {
     return '课文至少保留一句';
   }
-  if (sentences.length > 200) {
-    return '课文最多保留 200 句';
+  if (sentences.length > 300) {
+    return '课文最多保留 300 句';
   }
   if (sentences.some((sentence) => sentence.text.length > 500)) {
     return '每句不能超过 500 字';

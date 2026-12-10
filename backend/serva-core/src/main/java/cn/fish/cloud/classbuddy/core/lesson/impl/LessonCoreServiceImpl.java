@@ -38,7 +38,7 @@ public class LessonCoreServiceImpl implements LessonCoreService {
 
     private static final int MIN_SENTENCE_COUNT = 1;
 
-    private static final int MAX_SENTENCE_COUNT = 200;
+    private static final int MAX_SENTENCE_COUNT = 300;
 
     private static final int SENTENCE_MAX_LENGTH = 500;
 

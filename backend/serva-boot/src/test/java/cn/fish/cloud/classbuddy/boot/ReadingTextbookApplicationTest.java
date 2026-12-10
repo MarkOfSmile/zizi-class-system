@@ -145,6 +145,17 @@ class ReadingTextbookApplicationTest {
     }
 
     @Test
+    void shouldAcceptLessonWithUpToThreeHundredSentences() throws Exception {
+        Login admin = adminLogin("13800138016");
+        long textbookId = createTextbook(admin.token(), 6, 1);
+        List<String> texts = new ArrayList<>(java.util.Collections.nCopies(225, "Hello."));
+        JsonNode lesson = createLesson(admin.token(), textbookId, "Unit 1", "Large",
+                String.join(" ", texts), texts);
+        assertEquals(225, lesson.path("sentenceCount").asInt());
+        assertEquals(225, lesson.path("sentences").size());
+    }
+
+    @Test
     void shouldUploadAudioAndServeRanges() throws Exception {
         Login admin = adminLogin("13800138013");
         long textbookId = createTextbook(admin.token(), 4, 1);
@@ -219,7 +230,7 @@ class ReadingTextbookApplicationTest {
         assertEquals("15007", lessonCode(token, textbookId, lessonBody("Unit 1", "T", " ", List.of("S"))));
         assertEquals("15007", lessonCode(token, textbookId, lessonBody("Unit 1", "T", "C", List.of())));
         assertEquals("15007", lessonCode(token, textbookId, lessonBody("Unit 1", "T", "C",
-                new ArrayList<>(java.util.Collections.nCopies(201, "S")))));
+                new ArrayList<>(java.util.Collections.nCopies(301, "S")))));
         assertEquals("15008", lessonCode(token, textbookId, lessonBody("Unit 1", "T", "C", List.of(" "))));
         assertEquals("15008", lessonCode(token, textbookId, lessonBody("Unit 1", "T", "C", List.of("s".repeat(501)))));
     }
