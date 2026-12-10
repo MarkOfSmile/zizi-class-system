@@ -25,7 +25,7 @@
 | `app/src/components/base/Avatar.tsx` | `a4be6a242d517cfffdb951680276cca2d7caf0c1` |
 | `app/src/app/_layout.tsx` | `73017a250babe92b8a99b1b00e6ee5ed79e25d0d` |
 | `app/src/app/(tabs)/_layout.tsx` | `9aff7097d942d8b71a262d304b10b7915fefc5c2` |
-| `app/app.json` | `be872c70b51ae5541789601420bc873430dfc984` |
+| `app/app.json` | `b89b7b8bc20d768331ddc5efd0a3200094e38379` |
 
 ## 二、主题 Token（`app/src/ui/theme.ts`）
 

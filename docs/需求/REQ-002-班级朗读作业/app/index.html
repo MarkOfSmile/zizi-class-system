@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REQ-002 班级朗读作业 — APP 设计稿</title>
+<style>
+/* =========================================================================
+   REQ-002 班级朗读作业 — APP（app）HTML 设计稿
+   （单文件自包含，无外部依赖、无 JS）
+
+   基线来源清单（2026-12-10）：
+   · 稳定基线：docs/designs/基线快照/app-基线快照.md
+     锚点校验：theme.ts / ThemeProvider.tsx / feedback.tsx / iconTones.ts /
+     components/base/* / _layout.tsx / (tabs)/_layout.tsx 全部一致；
+     app.json 锚点失效，已重读并更新快照（be872c70… → b89b7b8b…）。
+   · 目标页面源码（本次逐项读取）：
+     app/src/app/(tabs)/index.tsx、app/src/app/(tabs)/me.tsx、
+     app/src/app/textbooks/index.tsx、app/src/app/textbooks/[id].tsx、
+     app/src/app/lessons/[id].tsx、app/src/app/admin/textbooks/index.tsx、
+     app/src/app/admin/textbooks/new.tsx、app/src/app/admin/textbooks/[id]/index.tsx、
+     app/src/components/base/*.tsx、app/src/components/reading/WordHighlight.tsx、
+     app/src/ui/theme.ts。
+   · 未从任何历史原型（docs/需求/REQ-*/app/）复制 Token、组件类、页面结构或场景内容。
+   · 换算口径：RN dp 与 390 × 844 机框一一对应，不 ÷2；颜色原样照抄。
+   · 深色 Token 已从 theme.ts 取用（bg #131214 / surface #1B1A1E / accent #FF8A3D），
+     本稿主场景为浅色，深色不单独展开。
+   ========================================================================= */
+
+:root {
+  --app-bg: #F6F5F1;
+  --app-card: #FFFFFF;
+  --app-line: rgba(33, 30, 27, .08);
+  --app-line-strong: rgba(33, 30, 27, .16);
+  --app-ink: #211E1B;
+  --app-ink2: #57524C;
+  --app-ink3: #736D65;
+  --app-warn: #C4342B;
+  --app-warn-soft: rgba(196, 52, 43, .10);
+  --app-pos: #187A3E;
+  --app-pos-soft: rgba(24, 122, 62, .10);
+  --app-pending: #2568C4;
+  --app-pending-soft: rgba(37, 104, 196, .10);
+  --app-mask: rgba(33, 28, 23, .45);
+  --app-accent: #C43E0A;
+  --app-on-accent: #FFFFFF;
+  --app-surface2: #EFEEE9;
+  --app-surface3: #E5E3DC;
+  --app-r-card: 20px;
+  --app-r-item: 18px;
+  --app-r-thumb: 12px;
+  --app-r-pill: 999px;
+  --app-r-dialog: 24px;
+  --app-page: 16px;
+  --app-gap: 10px;
+  --app-gap12: 12px;
+}
+
+/* ---------- 0. 画板脚手架（仅原型 chrome，非产品视觉） ---------- */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  background: #eef0f2; color: #333; -webkit-font-smoothing: antialiased;
+}
+body.has-sidebar { padding-left: 250px; }
+.sidebar {
+  position: fixed; top: 0; left: 0; bottom: 0; width: 250px;
+  background: #fff; border-right: 1px solid #e3e5e9; overflow-y: auto; z-index: 50; padding: 24px 0;
+}
+.sidebar .sb-brand { font-size: 12px; font-weight: 600; color: var(--app-ink3); letter-spacing: 1px; padding: 0 20px; }
+.sidebar .sb-title { font-size: 17px; font-weight: 700; color: #1f2329; line-height: 1.4; padding: 6px 20px 4px; }
+.sidebar .sb-sub { font-size: 11px; line-height: 1.6; color: #8a8f98; padding: 0 20px 14px; border-bottom: 1px solid #f2f3f4; }
+.sidebar .sb-group { font-size: 12px; font-weight: 600; color: #8a8f98; letter-spacing: .5px; padding: 14px 20px 6px; }
+.sidebar a.sb-link {
+  display: block; padding: 6px 16px 6px 28px; font-size: 13px; line-height: 1.5;
+  color: #5b616b; text-decoration: none; border-left: 2px solid transparent;
+}
+.sidebar a.sb-link:hover { color: var(--app-accent); }
+section[id] { scroll-margin-top: 24px; }
+
+.board-header { max-width: 1320px; margin: 0 auto; padding: 40px 32px 8px; }
+.board-header .crumb { font-size: 13px; color: #8a8f98; margin-bottom: 8px; }
+.board-header h1 { font-size: 26px; font-weight: 600; color: #1f2329; margin-bottom: 8px; }
+.board-header p { font-size: 14px; line-height: 1.8; color: #5b616b; max-width: 980px; }
+.board { max-width: 1320px; margin: 0 auto; padding: 24px 32px 64px; display: flex; flex-wrap: wrap; gap: 40px 36px; align-items: flex-start; }
+.scene { width: 390px; flex: none; }
+.scene-tag { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.scene-tag .no {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--app-ink); color: #fff; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.scene-tag .name { font-size: 15px; font-weight: 600; color: #1f2329; }
+.scene-desc { font-size: 12px; line-height: 1.7; color: #5b616b; margin: 10px 2px 0; }
+.scene-desc b { color: #1f2329; }
+
+/* ---------- 1. 机框（390 × 844） ---------- */
+.phone {
+  width: 390px; height: 844px; display: flex; flex-direction: column;
+  background: var(--app-bg); border-radius: 32px; overflow: hidden; position: relative;
+  box-shadow: 0 12px 40px rgba(30, 41, 36, .14), 0 0 0 1px rgba(0, 0, 0, .04);
+  font-size: 12px; color: var(--app-ink);
+}
+.statusbar {
+  height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px; font-size: 11px; font-weight: 600; color: var(--app-ink);
+}
+.navbar {
+  min-height: 52px; flex: none; display: flex; align-items: center;
+  padding: 0 16px; position: relative; gap: 10px;
+}
+.navbar .nav-back {
+  flex: none; width: 44px; display: flex; align-items: center;
+  color: var(--app-ink); font-size: 30px; line-height: 32px;
+}
+.navbar .nav-title-wrap { flex: 1; min-width: 0; text-align: center; }
+.navbar .nav-title {
+  font-size: 17px; font-weight: 600; color: var(--app-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.navbar .nav-sub { margin-top: 2px; font-size: 11px; color: var(--app-ink3); }
+.navbar .nav-action {
+  flex: none; min-width: 44px; text-align: right;
+  font-size: 13px; font-weight: 600; color: var(--app-accent);
+}
+.page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.home-indicator { height: 20px; flex: none; display: flex; align-items: center; justify-content: center; }
+.home-indicator::after { content: ''; width: 134px; height: 5px; border-radius: 999px; background: #1a1a1a; opacity: .85; }
+
+.tabbar {
+  flex: none; display: grid; grid-template-columns: repeat(2, 1fr);
+  padding: 5px 12px 4px; border-top: 1px solid var(--app-line);
+  background: var(--app-card);
+}
+.tabbar .tab { text-align: center; font-size: 10px; font-weight: 700; color: var(--app-ink3); padding-top: 3px; }
+.tabbar .tab .t-ic { font-size: 18px; line-height: 21px; font-weight: 700; }
+.tabbar .tab.active { color: var(--app-ink); }
+.tabbar .tab.active .t-ic { font-weight: 900; }
+
+.actionbar {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 12px; background: var(--app-card);
+  border-top: 1px solid var(--app-line);
+}
+
+/* ---------- 2. 基座组件（来源 components/base） ---------- */
+.card { background: var(--app-card); border-radius: var(--app-r-item); overflow: hidden; }
+.card.lg { border-radius: var(--app-r-card); }
+.card.pad { padding: 16px; }
+.card.pad-lg { padding: 18px; }
+
+.section { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 2px; gap: 12px; }
+.section-title { font-size: 16px; font-weight: 600; color: var(--app-ink); }
+.section-action { font-size: 13px; color: var(--app-ink2); }
+.section-meta { font-size: 12px; color: var(--app-ink3); }
+
+.entry { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.entry.tight { padding: 12px 16px; min-height: 64px; }
+.entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.entry-title { font-size: 15px; font-weight: 600; color: var(--app-ink); }
+.entry-sub { font-size: 12px; line-height: 18px; color: var(--app-ink3); }
+.chev { font-size: 20px; color: var(--app-ink3); margin-top: -1px; }
+
+.icon-tile {
+  width: 40px; height: 40px; border-radius: 12px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700;
+}
+.tone-accent { background: rgba(196, 62, 10, .10); color: var(--app-accent); }
+.tone-blue { background: var(--app-pending-soft); color: var(--app-pending); }
+.tone-green { background: var(--app-pos-soft); color: var(--app-pos); }
+.tone-gray { background: var(--app-surface2); color: var(--app-ink2); }
+
+.btn {
+  min-height: 44px; padding: 0 22px; border-radius: var(--app-r-pill);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600; border: none;
+}
+.btn.block { width: 100%; }
+.btn.sm { min-height: 34px; font-size: 13px; padding: 0 14px; }
+.btn-primary { background: var(--app-accent); color: var(--app-on-accent); }
+.btn-secondary { background: var(--app-surface2); border: 1px solid var(--app-line-strong); color: var(--app-ink); }
+.btn-ghost { background: transparent; color: var(--app-ink2); }
+.btn-danger { background: var(--app-warn); color: #fff; }
+.btn-danger-ghost { background: transparent; color: var(--app-warn); }
+.btn[disabled] { opacity: .45; }
+
+.field-label { font-size: 12px; font-weight: 500; color: var(--app-ink3); letter-spacing: .3px; margin-bottom: 8px; }
+.field {
+  min-height: 46px; padding: 0 14px; border-radius: var(--app-r-thumb);
+  background: var(--app-surface2); border: 1px solid var(--app-line);
+  display: flex; align-items: center; font-size: 14px; color: var(--app-ink);
+}
+.field.multiline { min-height: 84px; padding: 12px 14px; align-items: flex-start; line-height: 21px; }
+.field .hint { margin-left: auto; font-size: 11px; color: var(--app-ink3); }
+.field-row { display: flex; gap: 8px; align-items: center; }
+.field-row .field { flex: 1; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 34px; padding: 0 12px; border-radius: var(--app-r-pill);
+  border: 1px solid var(--app-line-strong); background: var(--app-card);
+  display: inline-flex; align-items: center; font-size: 13px; color: var(--app-ink2);
+}
+.chip.active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+
+.tag {
+  min-height: 22px; padding: 0 8px; border-radius: 6px;
+  display: inline-flex; align-items: center; font-size: 11px; color: var(--app-ink2);
+  background: var(--app-surface2); white-space: nowrap;
+}
+.tag.success { background: var(--app-pos-soft); color: var(--app-pos); }
+.tag.danger { background: var(--app-warn-soft); color: var(--app-warn); }
+.tag.pending { background: var(--app-pending-soft); color: var(--app-pending); }
+.tag.accent { background: transparent; border: 1px solid var(--app-accent); color: var(--app-accent); }
+.tag.solid { background: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+
+.avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--app-ink); color: var(--app-bg); font-size: 22px; font-weight: 600;
+}
+.avatar.sm { width: 32px; height: 32px; font-size: 13px; background: var(--app-surface3); color: var(--app-ink); }
+
+.progress { height: 6px; border-radius: 3px; background: var(--app-surface3); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--app-accent); border-radius: 3px; }
+.progress.done > i { background: var(--app-pos); }
+
+.divider { border-top: 1px solid var(--app-line); }
+.row { display: flex; align-items: center; gap: 10px; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.muted { font-size: 12px; line-height: 18px; color: var(--app-ink3); }
+.muted.small { font-size: 11px; line-height: 17px; }
+
+/* ---------- 3. 朗读/汇总专属（pf002-） ---------- */
+.pf002-sentence {
+  font-size: 24px; line-height: 38px; font-weight: 600; color: var(--app-ink);
+  letter-spacing: .2px;
+}
+.pf002-word { display: inline-block; padding: 0 1px; border-bottom: 2px solid transparent; }
+.pf002-word.ok { border-bottom-color: var(--app-pos); }
+.pf002-word.bad { color: var(--app-warn); background: var(--app-warn-soft); border-radius: 4px; padding: 0 3px; }
+.pf002-word .wm { font-size: 9px; font-weight: 700; margin-left: 1px; vertical-align: super; }
+.pf002-word.ok .wm { color: var(--app-pos); }
+.pf002-word.bad .wm { color: var(--app-warn); }
+.pf002-hidden {
+  min-height: 96px; border-radius: var(--app-r-thumb); border: 1px dashed var(--app-line-strong);
+  background: var(--app-surface2); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; color: var(--app-ink3); font-size: 13px; text-align: center;
+}
+.pf002-hidden b { font-size: 15px; color: var(--app-ink2); }
+.pf002-demo {
+  min-height: 46px; padding: 0 12px; border-radius: var(--app-r-item);
+  background: var(--app-surface2); display: flex; align-items: center; gap: 10px;
+}
+.pf002-demo .play {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--app-card);
+  display: flex; align-items: center; justify-content: center; color: var(--app-accent); font-size: 12px;
+}
+.pf002-recording {
+  min-height: 40px; padding: 0 12px; border-radius: var(--app-r-item);
+  background: var(--app-warn-soft); display: flex; align-items: center; gap: 8px;
+  color: var(--app-warn); font-size: 13px; font-weight: 600;
+}
+.pf002-recording .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--app-warn); }
+.pf002-sentence-row {
+  min-height: 52px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;
+}
+.pf002-sentence-row.active { background: var(--app-surface2); }
+.pf002-seq { width: 22px; font-size: 12px; color: var(--app-ink3); text-align: center; }
+.pf002-sentence-row.active .pf002-seq { color: var(--app-accent); font-weight: 600; }
+.pf002-sentence-text { flex: 1; font-size: 14px; line-height: 21px; color: var(--app-ink2); }
+.pf002-sentence-row.active .pf002-sentence-text { color: var(--app-ink); font-weight: 500; }
+.pf002-badge {
+  min-width: 38px; min-height: 24px; padding: 0 8px; border-radius: var(--app-r-pill);
+  background: var(--app-surface2); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--app-ink3);
+}
+.pf002-badge.ok { background: var(--app-pos-soft); color: var(--app-pos); font-weight: 700; }
+.pf002-badge.bad { background: var(--app-warn-soft); color: var(--app-warn); font-weight: 700; }
+
+.pf002-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pf002-table th {
+  text-align: left; font-size: 11px; font-weight: 500; color: var(--app-ink3);
+  padding: 8px 5px; border-bottom: 1px solid var(--app-line); white-space: nowrap;
+}
+.pf002-table td {
+  padding: 10px 5px; border-bottom: 1px solid var(--app-line);
+  vertical-align: top; color: var(--app-ink2); line-height: 1.45;
+}
+.pf002-table tr:last-child td { border-bottom: none; }
+.pf002-table .name { font-size: 12.5px; font-weight: 600; color: var(--app-ink); }
+.pf002-table .mark { font-size: 14px; font-weight: 700; text-align: center; }
+.pf002-table .ok { color: var(--app-pos); }
+.pf002-table .bad { color: var(--app-warn); }
+.pf002-table .none { color: var(--app-ink3); font-weight: 400; }
+.pf002-table .fix { font-size: 11px; color: var(--app-ink2); }
+.pf002-table .fix b { color: var(--app-warn); font-weight: 600; }
+
+.pf002-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf002-photo {
+  aspect-ratio: 3 / 4; border-radius: var(--app-r-thumb); position: relative; overflow: hidden;
+  background: #fff; border: 1px solid var(--app-line-strong);
+}
+.pf002-photo::after {
+  content: ''; position: absolute; inset: 14px 12px;
+  background: repeating-linear-gradient(to bottom, transparent 0 13px, rgba(33,30,27,.10) 13px 14px);
+}
+.pf002-photo .scribble {
+  position: absolute; inset: 22px 18px; z-index: 1;
+  background: repeating-linear-gradient(115deg, transparent 0 6px, rgba(196,62,10,.28) 6px 7px);
+  border-radius: 4px; opacity: .55;
+}
+.pf002-photo.add {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--app-surface2); border-style: dashed; color: var(--app-ink3);
+  font-size: 28px; font-weight: 300;
+}
+.pf002-photo.add::after { display: none; }
+
+.pf002-qr {
+  width: 96px; height: 96px; border-radius: 8px; flex: none;
+  background:
+    repeating-conic-gradient(var(--app-ink) 0 25%, transparent 0 50%) 0 0 / 12px 12px,
+    var(--app-card);
+  border: 1px solid var(--app-line);
+}
+.pf002-skeleton {
+  height: 72px; border-radius: var(--app-r-item);
+  background: linear-gradient(90deg, var(--app-card) 0%, var(--app-surface2) 50%, var(--app-card) 100%);
+  background-size: 200% 100%; animation: pf002-shimmer 1.4s infinite linear;
+}
+@keyframes pf002-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; text-align: center; }
+.state-icon {
+  width: 72px; height: 72px; border-radius: 50%; margin-bottom: 4px;
+  background: var(--app-card); border: 1px solid var(--app-line);
+  display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--app-ink2);
+}
+.state-title { font-size: 16px; font-weight: 600; color: var(--app-ink); }
+.state-desc { max-width: 280px; font-size: 13px; line-height: 20px; color: var(--app-ink3); }
+.state .btn { margin-top: 12px; }
+
+.dialog-mask {
+  position: absolute; inset: 0; background: var(--app-mask);
+  display: flex; align-items: center; justify-content: center; padding: 0 34px; z-index: 5;
+}
+.dialog {
+  width: 100%; max-width: 316px; background: var(--app-surface2);
+  border-radius: var(--app-r-dialog); padding: 24px 20px 18px;
+}
+.dialog-title { font-size: 16.5px; font-weight: 600; color: var(--app-ink); text-align: center; }
+.dialog-text { margin-top: 8px; font-size: 12.5px; line-height: 21px; color: var(--app-ink2); text-align: center; }
+.dialog-actions { margin-top: 18px; display: flex; gap: 9px; }
+.dialog-actions .btn { flex: 1; min-height: 42px; }
+
+.toast {
+  position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+  background: rgba(33, 30, 27, .92); color: #fff; border-radius: var(--app-r-pill);
+  padding: 10px 16px; font-size: 12px; white-space: nowrap; z-index: 6;
+}
+
+.proto-note {
+  font-size: 11px; line-height: 1.75; color: var(--app-ink3);
+  background: #fff; border-radius: 10px; padding: 10px 12px; margin: 12px 16px 16px;
+}
+.proto-note b { color: #1f2329; }
+</style>
+</head>
+<body class="has-sidebar">
+
+<aside class="sidebar">
+  <div class="sb-brand">APP 原型画板</div>
+  <div class="sb-title">REQ-002 班级朗读作业</div>
+  <div class="sb-sub">班级小管家 · APP（serva）HTML 设计稿<br>390 × 844 · 浅色主场景</div>
+  <div class="sb-group">学生端</div>
+  <a class="sb-link" href="#s1">01 · 首页（我的班级入口）</a>
+  <a class="sb-link" href="#s2">02 · 我的（学生）</a>
+  <a class="sb-link" href="#s3">03 · 我的班级列表</a>
+  <a class="sb-link" href="#s4">04 · 加入班级</a>
+  <a class="sb-link" href="#s5">05 · 班级作业列表</a>
+  <a class="sb-link" href="#s6">06 · 作业详情（四项）</a>
+  <a class="sb-link" href="#s7">07 · 听任务</a>
+  <a class="sb-link" href="#s8">08 · 读任务（逐词 ✓/×）</a>
+  <a class="sb-link" href="#s9">09 · 背任务（隐藏原文）</a>
+  <a class="sb-link" href="#s10">10 · 写任务（拍照/批改）</a>
+  <div class="sb-group">老师端</div>
+  <a class="sb-link" href="#s11">11 · 我的（老师）</a>
+  <a class="sb-link" href="#s12">12 · 班级管理列表</a>
+  <a class="sb-link" href="#s13">13 · 新建班级 / 邀请码</a>
+  <a class="sb-link" href="#s14">14 · 班级详情 / 名单</a>
+  <a class="sb-link" href="#s15">15 · 发布作业</a>
+  <a class="sb-link" href="#s16">16 · 周汇总</a>
+  <a class="sb-link" href="#s17">17 · 学生详情 / 书写批改</a>
+  <a class="sb-link" href="#s18">18 · 导出汇总图片</a>
+  <div class="sb-group">状态与弹窗</div>
+  <a class="sb-link" href="#s19">19 · 空态：还没有班级</a>
+  <a class="sb-link" href="#s20">20 · 空态：上周无作业</a>
+  <a class="sb-link" href="#s21">21 · 加载态：作业列表</a>
+  <a class="sb-link" href="#s22">22 · 错误态：加载失败</a>
+  <a class="sb-link" href="#s23">23 · 确认弹窗：删除班级</a>
+</aside>
+
+<div class="board-header">
+  <div class="crumb">REQ-002 班级朗读作业 / APP</div>
+  <h1>班级朗读作业与周汇总 — APP 设计稿</h1>
+  <p>老师建班发作业、学生听/读/背/写打卡、系统逐词识别、次周自动生成班级听/读/背汇总。
+  视觉基线取自 <b>app/</b> 真实源码：暖白底、白色大圆角卡片、柿子橙强调色、44 胶囊主按钮；
+  深色 Token 已取用（#131214 / #1B1A1E / #FF8A3D），本稿主场景为浅色。</p>
+</div>
+
+<div class="board">
+
+  <!-- ================= 学生端 ================= -->
+
+  <section class="scene" id="s1">
+    <div class="scene-tag"><span class="no">1</span><span class="name">首页（我的班级入口）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back"></div>
+        <div class="nav-title-wrap"><div class="nav-title">首页</div></div>
+        <div class="nav-action">新建</div>
+      </div>
+      <div class="page-body">
+        <div class="card pad">
+          <div class="entry" style="padding:0">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="entry-main">
+              <div class="entry-title">我的班级</div>
+              <div class="entry-sub">老师布置的听读背写作业，在这里打卡</div>
+            </div>
+            <span class="tag accent">2 项待完成</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="card pad">
+          <div class="entry" style="padding:0">
+            <div class="icon-tile tone-blue">书</div>
+            <div class="entry-main">
+              <div class="entry-title">课本朗读</div>
+              <div class="entry-sub">跟着课本练英语，读错立刻知道</div>
+            </div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">我的笔记</div></div>
+        <div class="card pad">
+          <div class="entry-title">今天的英语课</div>
+          <div class="muted" style="margin-top:6px">Unit 1 的单词要会读，周末老师检查。</div>
+          <div class="muted small" style="margin-top:8px">11月24日 20:10</div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab active"><div class="t-ic">▤</div>笔记</div>
+        <div class="tab"><div class="t-ic">●</div>我的</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>入口：</b>学生在首页看到「我的班级」卡片，带待完成数量；下方保留「课本朗读」与笔记。对应 UC-02/UC-04~UC-06 的入口。</div>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="scene-tag"><span class="no">2</span><span class="name">我的（学生）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back"></div>
+        <div class="nav-title-wrap"><div class="nav-title">我的</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row">
+            <div class="avatar">陈</div>
+            <div class="grow">
+              <div style="font-size:17px;font-weight:600">陈一诺</div>
+              <div style="font-size:13px;color:var(--app-ink2);margin-top:4px">138****1234</div>
+              <div class="muted small" style="margin-top:3px">ID 1024</div>
+            </div>
+            <span class="tag">学生</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">学习</div></div>
+        <div class="card">
+          <div class="entry tight divider" style="border-top:none">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="entry-main">
+              <div class="entry-title">我的班级</div>
+              <div class="entry-sub">查看老师布置的作业和打卡进度</div>
+            </div>
+            <span class="chev">›</span>
+          </div>
+          <div class="entry tight divider">
+            <div class="icon-tile tone-blue">读</div>
+            <div class="entry-main">
+              <div class="entry-title">我的朗读记录</div>
+              <div class="entry-sub">看看每篇课文练得怎么样</div>
+            </div>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">外观</div></div>
+        <div class="card pad">
+          <div class="chips">
+            <span class="chip active">跟随系统</span><span class="chip">浅色</span><span class="chip">深色</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">账号</div></div>
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px">
+          <button class="btn btn-secondary block">刷新资料</button>
+          <button class="btn btn-danger-ghost block">退出登录</button>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab"><div class="t-ic">▤</div>笔记</div>
+        <div class="tab active"><div class="t-ic">●</div>我的</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>入口：</b>学生也可从「我的」进入「我的班级」；「我的朗读记录」仍是 REQ-001 的个人练习记录，与班级作业结果相互独立。</div>
+  </section>
+
+  <section class="scene" id="s3">
+    <div class="scene-tag"><span class="no">3</span><span class="name">我的班级列表</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">我的班级</div></div>
+        <div class="nav-action">加入班级</div>
+      </div>
+      <div class="page-body">
+        <div class="card pad">
+          <div class="entry" style="padding:0">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="entry-main">
+              <div class="entry-title">周日下午班</div>
+              <div class="entry-sub">12 人 · 2 项作业待完成</div>
+            </div>
+            <span class="tag accent">2 项待完成</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="card pad">
+          <div class="entry" style="padding:0">
+            <div class="icon-tile tone-blue">班</div>
+            <div class="entry-main">
+              <div class="entry-title">周三晚班</div>
+              <div class="entry-sub">8 人 · 上周作业全部完成</div>
+            </div>
+            <span class="tag success">已完成</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">加入班级后，才能看到老师之后发布的作业；之前发布的作业不会出现。</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>学生可加入多个班，作业按班级分开；右上「加入班级」进入邀请码页。对应 UC-02。</div>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="scene-tag"><span class="no">4</span><span class="name">加入班级</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">加入班级</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div>
+          <div class="field-label">邀请码</div>
+          <div class="field-row">
+            <div class="field">CS-8F2K</div>
+            <button class="btn btn-secondary sm">扫码</button>
+          </div>
+        </div>
+        <div class="card pad">
+          <div class="row">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="grow">
+              <div class="entry-title">周日下午班</div>
+              <div class="entry-sub">李老师 · 已有 12 人</div>
+            </div>
+            <span class="tag success">可加入</span>
+          </div>
+        </div>
+        <div>
+          <div class="field-label">你的姓名</div>
+          <div class="field">陈一诺</div>
+          <div class="muted small" style="margin-top:6px">老师预录了你的名字？可以直接认领下面的姓名。</div>
+        </div>
+        <div class="section"><div class="section-title">老师预录的姓名</div><div class="section-meta">可认领</div></div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="avatar sm">陈</div>
+            <div class="entry-main"><div class="entry-title">陈一诺</div><div class="entry-sub">待加入</div></div>
+            <button class="btn btn-secondary sm">认领</button>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">李</div>
+            <div class="entry-main"><div class="entry-title">李明轩</div><div class="entry-sub">待加入</div></div>
+            <button class="btn btn-secondary sm">认领</button>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">王</div>
+            <div class="entry-main"><div class="entry-title">王小雨</div><div class="entry-sub">待加入</div></div>
+            <button class="btn btn-secondary sm">认领</button>
+          </div>
+        </div>
+      </div>
+      <div class="actionbar"><button class="btn btn-primary block">加入班级</button></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>输入邀请码或扫码，填写姓名或认领老师预录的姓名，直接加入；不需要老师审批。对应 UC-02。</div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="scene-tag"><span class="no">5</span><span class="name">班级作业列表</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周日下午班</div><div class="nav-sub">12 人 · 2 项待完成</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div style="font-size:16px;font-weight:600">11月24日作业</div>
+              <div class="muted" style="margin-top:6px">截止 11月29日 20:00</div>
+            </div>
+            <span class="tag pending">进行中</span>
+          </div>
+          <div class="progress" style="margin-top:14px"><i style="width:50%"></i></div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <span class="tag success">听 ✓</span>
+            <span class="tag success">读 ✓</span>
+            <span class="tag">背 ·</span>
+            <span class="tag">写 ·</span>
+            <span class="muted small" style="margin-left:auto">2/4 项完成</span>
+          </div>
+        </div>
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div style="font-size:16px;font-weight:600">11月17日作业</div>
+              <div class="muted" style="margin-top:6px">截止 11月22日 20:00</div>
+            </div>
+            <span class="tag success">已完成</span>
+          </div>
+          <div class="progress done" style="margin-top:14px"><i style="width:100%"></i></div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <span class="tag success">听 ✓</span><span class="tag success">读 ✓</span>
+            <span class="tag success">背 ✓</span><span class="tag success">写 ✓</span>
+            <span class="muted small" style="margin-left:auto">4/4 项完成</span>
+          </div>
+        </div>
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div style="font-size:16px;font-weight:600">11月10日作业</div>
+              <div class="muted" style="margin-top:6px">已过截止时间 · 可补交</div>
+            </div>
+            <span class="tag danger">已截止</span>
+          </div>
+          <div class="progress" style="margin-top:14px"><i style="width:25%"></i></div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <span class="tag success">听 ✓</span><span class="tag">读 ·</span>
+            <span class="tag">背 ·</span><span class="tag">写 ·</span>
+            <span class="muted small" style="margin-left:auto">1/4 项完成</span>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">点进作业后逐项完成；每一项都要点「提交」才记录。</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>按班级展示作业，含截止时间、四项完成进度；过期仍可补交，不标「迟交」。对应 UC-03/UC-04~UC-06。</div>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="scene-tag"><span class="no">6</span><span class="name">作业详情（四项）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">11月24日作业</div><div class="nav-sub">周日下午班 · 截止 11月29日</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div class="muted">本次作业进度</div>
+            <span class="tag pending">2/4 项完成</span>
+          </div>
+          <div class="progress" style="margin-top:10px"><i style="width:50%"></i></div>
+          <div class="muted small" style="margin-top:10px">读/背可以反复重录，老师看最好一次；写由老师看照片批改。</div>
+        </div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="icon-tile tone-accent">听</div>
+            <div class="entry-main"><div class="entry-title">听</div><div class="entry-sub">2 篇课文 · 已听完 2 篇</div></div>
+            <span class="tag success">已完成</span><span class="chev">›</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-blue">读</div>
+            <div class="entry-main"><div class="entry-title">读</div><div class="entry-sub">8 句 · 已读 6 句，还有 2 句</div></div>
+            <span class="tag pending">进行中</span><span class="chev">›</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-gray">背</div>
+            <div class="entry-main"><div class="entry-title">背</div><div class="entry-sub">8 句 · 还没开始</div></div>
+            <span class="tag">未开始</span><span class="chev">›</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-gray">写</div>
+            <div class="entry-main"><div class="entry-title">写</div><div class="entry-sub">抄写 Unit 1 单词各 3 遍</div></div>
+            <span class="tag">未提交</span><span class="chev">›</span>
+          </div>
+        </div>
+        <div class="card pad">
+          <div class="muted small">作业里的课文：Hello、My Family。第二篇没有示范音频，所以听任务只包含第一篇。</div>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>一次作业固定四项；听/读/背/写各自独立完成与提交。对应 UC-04/UC-05/UC-06。</div>
+  </section>
+
+  <section class="scene" id="s7">
+    <div class="scene-tag"><span class="no">7</span><span class="name">听任务</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">听</div><div class="nav-sub">11月24日作业 · 已听完 1/2 篇</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div class="entry-title">第一篇：Hello</div>
+              <div class="muted" style="margin-top:5px">01:20 · 已听完</div>
+            </div>
+            <span class="tag success">已听完</span>
+          </div>
+          <div class="progress done" style="margin-top:12px"><i style="width:100%"></i></div>
+        </div>
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div class="entry-title">第二篇：My Family</div>
+              <div class="muted" style="margin-top:5px">00:58 · 听至 00:32</div>
+            </div>
+            <span class="tag pending">听了一半</span>
+          </div>
+          <div class="progress" style="margin-top:12px"><i style="width:55%"></i></div>
+          <div class="pf002-demo" style="margin-top:14px">
+            <div class="play">▶</div>
+            <div class="grow">
+              <div style="font-size:13px;font-weight:600">继续播放</div>
+              <div class="muted small">00:32 / 00:58</div>
+            </div>
+            <button class="btn btn-secondary sm">暂停</button>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">可以暂停后继续，进度会保留；必须从头播放到结尾才算听完，拖动进度条不算。</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>规则：</b>完整播放 → 本篇「已听完」；全部有音频课文听完 → 听任务完成。没有音频的课文不出现听任务。对应 UC-04。</div>
+  </section>
+
+  <section class="scene" id="s8">
+    <div class="scene-tag"><span class="no">8</span><span class="name">读任务（逐词 ✓/×）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">读</div><div class="nav-sub">Hello · 第 3/8 句</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div class="muted">第 3 句 · 最好一次</div>
+            <span class="tag danger">有 2 个问题词</span>
+          </div>
+          <div class="pf002-sentence" style="margin-top:12px">
+            <span class="pf002-word ok">I<span class="wm">✓</span></span>
+            <span class="pf002-word ok">like<span class="wm">✓</span></span>
+            <span class="pf002-word bad">apples<span class="wm">×</span></span>
+            <span class="pf002-word ok">and<span class="wm">✓</span></span>
+            <span class="pf002-word bad">bananas<span class="wm">×</span></span>
+          </div>
+          <div class="muted" style="margin-top:10px;line-height:20px">
+            <span style="color:var(--app-warn)">apples 读错</span>；<span style="color:var(--app-warn)">bananas 漏读</span>
+          </div>
+          <div class="pf002-demo" style="margin-top:14px"><div class="play">▶</div><div class="grow" style="font-size:13px;font-weight:600">播放示范</div><span class="muted small">本句 4 秒</span></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-secondary grow">重录（2 次）</button>
+            <button class="btn btn-primary grow">下一句</button>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">本课句子</div><div class="section-meta">已读 6/8 句</div></div>
+        <div class="card">
+          <div class="pf002-sentence-row divider" style="border-top:none"><span class="pf002-seq">1</span><span class="pf002-sentence-text">Hello, I am Sam.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">2</span><span class="pf002-sentence-text">I am nine years old.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider active"><span class="pf002-seq">3</span><span class="pf002-sentence-text">I like apples and bananas.</span><span class="pf002-badge bad">×</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">4</span><span class="pf002-sentence-text">Do you like oranges?</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">5</span><span class="pf002-sentence-text">Yes, I do.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">6</span><span class="pf002-sentence-text">No, I don’t.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">7</span><span class="pf002-sentence-text">What about you?</span><span class="pf002-badge">未读</span></div>
+          <div class="pf002-sentence-row"><span class="pf002-seq">8</span><span class="pf002-sentence-text">I like fruit.</span><span class="pf002-badge">未读</span></div>
+        </div>
+      </div>
+      <div class="actionbar">
+        <div class="grow"><div class="muted small" style="text-align:center">还有 2 句未读，读完才能提交</div></div>
+        <button class="btn btn-primary" disabled>提交本项</button>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>规则：</b>逐句看原文录音，逐词 ✓/×；全对才 ✓，读错/漏读列问题词；多读不算错；可无限重录。对应 UC-05。</div>
+  </section>
+
+  <section class="scene" id="s9">
+    <div class="scene-tag"><span class="no">9</span><span class="name">背任务（隐藏原文）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">背</div><div class="nav-sub">Hello · 第 3/8 句</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div class="muted">第 4 句 · 背诵中</div>
+            <span class="tag">原文已隐藏</span>
+          </div>
+          <div class="pf002-hidden" style="margin-top:12px">
+            <div style="font-size:20px">🎙</div>
+            <b>第 4 句 · 共 5 个词</b>
+            <div>先听示范，再背出这一句</div>
+          </div>
+          <div class="pf002-demo" style="margin-top:12px"><div class="play">▶</div><div class="grow" style="font-size:13px;font-weight:600">播放示范</div><span class="muted small">本句 3 秒</span></div>
+          <div class="pf002-recording" style="margin-top:12px"><span class="dot"></span><span class="grow">正在录音</span><span>12 秒</span></div>
+          <button class="btn btn-primary block" style="margin-top:12px">停止并识别</button>
+        </div>
+        <div class="section"><div class="section-title">上一句结果</div><div class="section-meta">第 3 句 · 全对</div></div>
+        <div class="card pad-lg">
+          <div class="pf002-sentence">
+            <span class="pf002-word ok">I<span class="wm">✓</span></span>
+            <span class="pf002-word ok">like<span class="wm">✓</span></span>
+            <span class="pf002-word ok">apples<span class="wm">✓</span></span>
+            <span class="pf002-word ok">and<span class="wm">✓</span></span>
+            <span class="pf002-word ok">bananas<span class="wm">✓</span></span>
+          </div>
+          <div class="muted small" style="margin-top:8px">本句全对；重录时原文会再次隐藏。</div>
+        </div>
+        <div class="card">
+          <div class="pf002-sentence-row divider" style="border-top:none"><span class="pf002-seq">1</span><span class="pf002-sentence-text">Hello, I am Sam.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">2</span><span class="pf002-sentence-text">I am nine years old.</span><span class="pf002-badge bad">×</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">3</span><span class="pf002-sentence-text">I like apples and bananas.</span><span class="pf002-badge ok">✓</span></div>
+          <div class="pf002-sentence-row divider active"><span class="pf002-seq">4</span><span class="pf002-sentence-text">…</span><span class="pf002-badge">背诵中</span></div>
+          <div class="pf002-sentence-row divider"><span class="pf002-seq">5</span><span class="pf002-sentence-text">…</span><span class="pf002-badge">未读</span></div>
+          <div class="pf002-sentence-row"><span class="pf002-seq">6</span><span class="pf002-sentence-text">…</span><span class="pf002-badge">未读</span></div>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>规则：</b>背任务与读任务节奏相同，但未评测句子隐藏原文；评测后显示原文与逐词 ✓/×。对应 UC-05。</div>
+  </section>
+
+  <section class="scene" id="s10">
+    <div class="scene-tag"><span class="no">10</span><span class="name">写任务（拍照/批改）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">写</div><div class="nav-sub">11月24日作业 · 已提交</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="muted small">老师的要求</div>
+          <div style="font-size:15px;line-height:24px;margin-top:8px">抄写 Unit 1 单词各 3 遍，并用其中 3 个词各写一句话。</div>
+        </div>
+        <div class="section"><div class="section-title">书写照片</div><div class="section-meta">2/6 张</div></div>
+        <div class="pf002-photos">
+          <div class="pf002-photo"><div class="scribble"></div></div>
+          <div class="pf002-photo"><div class="scribble"></div></div>
+          <div class="pf002-photo add">＋</div>
+        </div>
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div class="entry-title">批改结果</div>
+              <div class="muted" style="margin-top:5px">老师已经看过这两张照片</div>
+            </div>
+            <span class="tag success">已通过</span>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">替换照片后，批改结果会回到「待批改」；截止后仍可补交，不标迟交。</div>
+      </div>
+      <div class="actionbar"><button class="btn btn-secondary block">重新上传照片</button></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>规则：</b>老师写要求、学生纸写拍照（最多 6 张），老师打 ✓/×；学生看到「已通过/未通过」；写不进入周汇总。对应 UC-06/UC-07。</div>
+  </section>
+
+  <!-- ================= 老师端 ================= -->
+
+  <section class="scene" id="s11">
+    <div class="scene-tag"><span class="no">11</span><span class="name">我的（老师）</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back"></div>
+        <div class="nav-title-wrap"><div class="nav-title">我的</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row">
+            <div class="avatar">李</div>
+            <div class="grow">
+              <div style="font-size:17px;font-weight:600">李老师</div>
+              <div style="font-size:13px;color:var(--app-ink2);margin-top:4px">139****5678</div>
+              <div class="muted small" style="margin-top:3px">ID 2048</div>
+            </div>
+            <span class="tag accent">老师</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">教学</div></div>
+        <div class="card">
+          <div class="entry tight" style="border-top:none">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="entry-main">
+              <div class="entry-title">班级管理</div>
+              <div class="entry-sub">建班、发作业、看周汇总</div>
+            </div>
+            <span class="tag solid">2 个班</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">外观</div></div>
+        <div class="card pad">
+          <div class="chips">
+            <span class="chip active">跟随系统</span><span class="chip">浅色</span><span class="chip">深色</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">账号</div></div>
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px">
+          <button class="btn btn-secondary block">刷新资料</button>
+          <button class="btn btn-danger-ghost block">退出登录</button>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab active"><div class="t-ic">▤</div>笔记</div>
+        <div class="tab"><div class="t-ic">●</div>我的</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>入口：</b>只有后台指定的老师能看到「班级管理」；普通学生看不到。对应 UC-01/UC-03/UC-08。</div>
+  </section>
+
+  <section class="scene" id="s12">
+    <div class="scene-tag"><span class="no">12</span><span class="name">班级管理列表</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">班级管理</div></div>
+        <div class="nav-action">新建</div>
+      </div>
+      <div class="page-body">
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="icon-tile tone-accent">班</div>
+            <div class="entry-main">
+              <div class="entry-title">周日下午班</div>
+              <div class="entry-sub">12 人 · 上周汇总已定稿</div>
+            </div>
+            <span class="tag success">已定稿</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-blue">班</div>
+            <div class="entry-main">
+              <div class="entry-title">周三晚班</div>
+              <div class="entry-sub">8 人 · 上周汇总更新中</div>
+            </div>
+            <span class="tag pending">更新中</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">删除班级后，班级、作业和周汇总会从老师端消失，学生也会被移出。</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>老师可建多个班；每张卡片显示人数与最近汇总状态，点入班级详情。对应 UC-01/UC-08。</div>
+  </section>
+
+  <section class="scene" id="s13">
+    <div class="scene-tag"><span class="no">13</span><span class="name">新建班级 / 邀请码</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">新建班级</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div>
+          <div class="field-label">班级名称</div>
+          <div class="field">周日下午班</div>
+          <div class="muted small" style="margin-top:6px">比如「周日下午班」「周三晚班」，不超过 20 个字。</div>
+        </div>
+        <div class="card pad-lg">
+          <div class="row between">
+            <div class="entry-title">班级已创建</div>
+            <span class="tag success">邀请码已生成</span>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <div class="pf002-qr"></div>
+            <div class="grow">
+              <div class="muted small">邀请码</div>
+              <div style="font-size:22px;font-weight:700;letter-spacing:2px;margin-top:4px">CS-8F2K</div>
+              <div class="muted small" style="margin-top:6px">发到微信群，学生点开后输入邀请码加入。</div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn btn-secondary grow sm">复制邀请码</button>
+            <button class="btn btn-secondary grow sm">保存二维码</button>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">重新生成邀请码后旧码立即失效；已加入的学生不受影响。</div>
+      </div>
+      <div class="actionbar"><button class="btn btn-primary block">完成</button></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>老师只填班级名称；保存即生成邀请码/二维码，可复制或保存后发微信群。对应 UC-01。</div>
+  </section>
+
+  <section class="scene" id="s14">
+    <div class="scene-tag"><span class="no">14</span><span class="name">班级详情 / 名单</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周日下午班</div><div class="nav-sub">12 人 · 2 项待完成</div></div>
+        <div class="nav-action">发布作业</div>
+      </div>
+      <div class="page-body">
+        <div class="row">
+          <button class="btn btn-primary grow">周汇总</button>
+          <button class="btn btn-secondary grow">邀请码</button>
+        </div>
+        <div class="section"><div class="section-title">学生名单</div><div class="section-meta">12 人 · 2 人待加入</div></div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="avatar sm">陈</div>
+            <div class="entry-main"><div class="entry-title">陈一诺</div><div class="entry-sub">已加入 · 11月20日</div></div>
+            <span class="tag success">已加入</span>
+            <span class="section-action">改名</span>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">李</div>
+            <div class="entry-main"><div class="entry-title">李明轩</div><div class="entry-sub">已加入 · 11月20日</div></div>
+            <span class="tag success">已加入</span>
+            <span class="section-action">改名</span>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">王</div>
+            <div class="entry-main"><div class="entry-title">王小雨</div><div class="entry-sub">待加入 · 老师预录</div></div>
+            <span class="tag pending">待加入</span>
+            <span class="section-action" style="color:var(--app-warn)">移出</span>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">赵</div>
+            <div class="entry-main"><div class="entry-title">赵子涵</div><div class="entry-sub">已加入 · 11月22日</div></div>
+            <span class="tag success">已加入</span>
+            <span class="section-action">改名</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-gray" style="width:32px;height:32px;border-radius:50%;font-size:18px">＋</div>
+            <div class="entry-main"><div class="entry-title" style="color:var(--app-accent)">添加学生姓名</div><div class="entry-sub">先占个位置，学生加入时认领</div></div>
+          </div>
+        </div>
+        <button class="btn btn-secondary block">重新生成邀请码</button>
+        <button class="btn btn-danger-ghost block">删除班级</button>
+        <div class="muted small" style="padding:0 2px">移出后该学生从名单和本周汇总中消失，历史数据保留但不再展示。</div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>老师查看名单、添加占位、改名、移出；右上发布作业，中间进周汇总。删除/移出需二次确认。对应 UC-01。</div>
+  </section>
+
+  <section class="scene" id="s15">
+    <div class="scene-tag"><span class="no">15</span><span class="name">发布作业</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">发布作业</div><div class="nav-sub">11月24日作业（自动生成）</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="section"><div class="section-title">发给哪些班级</div><div class="section-meta">可多选</div></div>
+        <div class="chips">
+          <span class="chip active">周日下午班</span>
+          <span class="chip active">周三晚班</span>
+          <span class="chip">五年级班</span>
+        </div>
+        <div class="section"><div class="section-title">课文</div><div class="section-action">＋ 添加</div></div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="icon-tile tone-accent">书</div>
+            <div class="entry-main"><div class="entry-title">Hello</div><div class="entry-sub">三年级上册 · Unit 1 · 8 句 · 已配示范音频</div></div>
+            <span class="section-action" style="color:var(--app-warn)">移除</span>
+          </div>
+          <div class="entry divider">
+            <div class="icon-tile tone-gray">书</div>
+            <div class="entry-main"><div class="entry-title">My Family</div><div class="entry-sub">三年级上册 · Unit 2 · 6 句 · 无音频，听任务将跳过</div></div>
+            <span class="section-action" style="color:var(--app-warn)">移除</span>
+          </div>
+        </div>
+        <div>
+          <div class="field-label">书写要求</div>
+          <div class="field multiline">抄写 Unit 1 单词各 3 遍，并用其中 3 个词各写一句话。</div>
+        </div>
+        <div class="section"><div class="section-title">截止时间</div><div class="section-meta">默认发布后 5 天</div></div>
+        <div class="card pad row between">
+          <span style="font-size:14px">11月29日 20:00</span>
+          <span class="section-action">修改</span>
+        </div>
+        <div class="muted small" style="padding:0 2px">发布后可以改书写要求、截止时间和课文，不能删除作业，也不能更换目标班级。</div>
+      </div>
+      <div class="actionbar"><button class="btn btn-primary block">发布</button></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>可多班同时发、多篇课文按顺序选；固定四项；未配音频课文只跳过听。对应 UC-03。</div>
+  </section>
+
+  <section class="scene" id="s16">
+    <div class="scene-tag"><span class="no">16</span><span class="name">周汇总</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周汇总</div><div class="nav-sub">周日下午班</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row between">
+            <div>
+              <div class="entry-title">11月18日 - 11月24日</div>
+              <div class="muted" style="margin-top:5px">本周课文：Hello、My Family · 周日 24:00 定稿</div>
+            </div>
+            <span class="tag success">已定稿</span>
+          </div>
+        </div>
+        <div class="card" style="padding:6px 8px 4px">
+          <table class="pf002-table">
+            <thead><tr><th style="width:74px">学生</th><th style="width:32px;text-align:center">听</th><th style="width:32px;text-align:center">读</th><th style="width:32px;text-align:center">背</th><th>纠正</th></tr></thead>
+            <tbody>
+              <tr><td class="name">陈一诺</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="fix">—</td></tr>
+              <tr><td class="name">李明轩</td><td class="mark ok">✓</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="fix"><b>apples 读错</b>；<b>lotus 漏读</b></td></tr>
+              <tr><td class="name">王小雨</td><td class="mark bad">×</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="fix"><b>听未完成</b></td></tr>
+              <tr><td class="name">赵子涵</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="mark bad">×</td><td class="fix"><b>未完成</b></td></tr>
+              <tr><td class="name">周思远</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="fix"><b>未加入</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="muted small" style="padding:0 2px">✓ 全对 · × 有错或未完成 · — 无任务；写不进入汇总。</div>
+        <div class="row">
+          <button class="btn btn-secondary grow">历史周</button>
+          <button class="btn btn-primary grow">生成图片</button>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>规则：</b>全部作业达标才 ✓；任一未完成/读错/漏读即 × 并合并问题词；学生按姓名排序；写不展示。对应 UC-08/UC-11。</div>
+  </section>
+
+  <section class="scene" id="s17">
+    <div class="scene-tag"><span class="no">17</span><span class="name">学生详情 / 书写批改</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">李明轩</div><div class="nav-sub">周日下午班 · 11.18-11.24</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg">
+          <div class="row" style="gap:8px">
+            <span class="tag success">听 ✓</span>
+            <span class="tag danger">读 ×</span>
+            <span class="tag danger">背 ×</span>
+            <span class="muted small" style="margin-left:auto">本周 2 次作业</span>
+          </div>
+        </div>
+        <div class="section"><div class="section-title">11月24日作业</div><div class="section-meta">2/4 项完成</div></div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none"><span class="tag success">听</span><div class="entry-main"><div class="entry-title">已完成</div><div class="entry-sub">2 篇课文都听完了</div></div></div>
+          <div class="entry divider"><span class="tag success">读</span><div class="entry-main"><div class="entry-title">已提交 · 8/8 句</div><div class="entry-sub">有 2 个问题词</div></div></div>
+          <div class="entry divider"><span class="tag success">背</span><div class="entry-main"><div class="entry-title">已提交 · 8/8 句</div><div class="entry-sub">有 1 个问题词</div></div></div>
+          <div class="entry divider"><span class="tag pending">写</span><div class="entry-main"><div class="entry-title">待批改</div><div class="entry-sub">2 张照片</div></div></div>
+        </div>
+        <div class="section"><div class="section-title">读 · Hello</div><div class="section-meta">最好一次</div></div>
+        <div class="card pad-lg">
+          <div class="pf002-sentence">
+            <span class="pf002-word ok">I<span class="wm">✓</span></span>
+            <span class="pf002-word ok">like<span class="wm">✓</span></span>
+            <span class="pf002-word bad">apples<span class="wm">×</span></span>
+            <span class="pf002-word ok">and<span class="wm">✓</span></span>
+            <span class="pf002-word bad">bananas<span class="wm">×</span></span>
+          </div>
+          <div class="muted" style="margin-top:8px"><span style="color:var(--app-warn)">apples 读错</span>；<span style="color:var(--app-warn)">bananas 漏读</span></div>
+        </div>
+        <div class="section"><div class="section-title">写 · 抄写 Unit 1</div><div class="section-meta">2 张</div></div>
+        <div class="card pad-lg">
+          <div class="pf002-photos">
+            <div class="pf002-photo"><div class="scribble"></div></div>
+            <div class="pf002-photo"><div class="scribble"></div></div>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn btn-primary grow">通过</button>
+            <button class="btn btn-secondary grow">不通过</button>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>点学生看每次作业状态、逐句逐词结果与书写照片；老师在这里打 ✓/×。对应 UC-09/UC-07。</div>
+  </section>
+
+  <section class="scene" id="s18">
+    <div class="scene-tag"><span class="no">18</span><span class="name">导出汇总图片</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">汇总图片</div><div class="nav-sub">保存到相册或分享到微信群</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="card pad-lg" style="background:var(--app-surface2)">
+          <div style="background:#fff;border-radius:14px;padding:14px 12px;border:1px solid var(--app-line)">
+            <div style="text-align:center;font-size:15px;font-weight:700">周日下午班 · 周汇总</div>
+            <div style="text-align:center;font-size:11px;color:var(--app-ink3);margin-top:4px">11月18日 - 11月24日</div>
+            <div style="text-align:center;font-size:10px;color:var(--app-ink3);margin-top:2px">本周课文：Hello、My Family</div>
+            <table class="pf002-table" style="margin-top:10px">
+              <thead><tr><th>学生</th><th style="text-align:center">听</th><th style="text-align:center">读</th><th style="text-align:center">背</th><th>纠正</th></tr></thead>
+              <tbody>
+                <tr><td class="name">陈一诺</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="fix">—</td></tr>
+                <tr><td class="name">李明轩</td><td class="mark ok">✓</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="fix">apples 读错<br>lotus 漏读</td></tr>
+                <tr><td class="name">王小雨</td><td class="mark bad">×</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="fix">听未完成</td></tr>
+                <tr><td class="name">赵子涵</td><td class="mark ok">✓</td><td class="mark ok">✓</td><td class="mark bad">×</td><td class="fix">未完成</td></tr>
+                <tr><td class="name">周思远</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="mark bad">×</td><td class="fix">未加入</td></tr>
+              </tbody>
+            </table>
+            <div style="font-size:10px;color:var(--app-ink3);margin-top:10px;text-align:center">✓ 全对 · × 有错或未完成 · — 无任务</div>
+          </div>
+        </div>
+        <div class="muted small" style="padding:0 2px">图片是当前汇总的快照；汇总更新后需要重新生成。</div>
+      </div>
+      <div class="actionbar">
+        <button class="btn btn-secondary grow">分享</button>
+        <button class="btn btn-primary grow">保存到相册</button>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>场景：</b>一键生成含班级、周范围、听/读/背与问题词的图片，保存相册或系统分享；不直接调微信接口。对应 UC-10。</div>
+  </section>
+
+  <!-- ================= 状态与弹窗 ================= -->
+
+  <section class="scene" id="s19">
+    <div class="scene-tag"><span class="no">19</span><span class="name">空态：还没有班级</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">我的班级</div></div>
+        <div class="nav-action">加入班级</div>
+      </div>
+      <div class="page-body" style="justify-content:center">
+        <div class="state">
+          <div class="state-icon">班</div>
+          <div class="state-title">还没有加入班级</div>
+          <div class="state-desc">向老师要一个邀请码，加入后就能看到老师布置的听读背写作业。</div>
+          <button class="btn btn-secondary sm">加入班级</button>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>空态：</b>学生未加入任何班级时的提示与唯一行动；对应 UC-02。</div>
+  </section>
+
+  <section class="scene" id="s20">
+    <div class="scene-tag"><span class="no">20</span><span class="name">空态：上周无作业</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周汇总</div><div class="nav-sub">周日下午班</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body" style="justify-content:center">
+        <div class="state">
+          <div class="state-icon">汇</div>
+          <div class="state-title">上周无作业</div>
+          <div class="state-desc">上周这个班没有布置作业，所以没有汇总。可以查看历史周。</div>
+          <button class="btn btn-secondary sm">查看历史周</button>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>空态：</b>班级上周没有作业时不生成空表格；对应 UC-08/UC-11。</div>
+  </section>
+
+  <section class="scene" id="s21">
+    <div class="scene-tag"><span class="no">21</span><span class="name">加载态：作业列表</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周日下午班</div><div class="nav-sub">正在加载作业…</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body">
+        <div class="pf002-skeleton"></div>
+        <div class="pf002-skeleton"></div>
+        <div class="pf002-skeleton"></div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>加载态：</b>列表首屏使用骨架，不白屏；对应全局列表范式。</div>
+  </section>
+
+  <section class="scene" id="s22">
+    <div class="scene-tag"><span class="no">22</span><span class="name">错误态：加载失败</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周汇总</div><div class="nav-sub">周日下午班</div></div>
+        <div class="nav-action"></div>
+      </div>
+      <div class="page-body" style="justify-content:center">
+        <div class="state">
+          <div class="state-icon" style="color:var(--app-warn)">!</div>
+          <div class="state-title">加载失败</div>
+          <div class="state-desc">网络开小差了，请稍后再试。</div>
+          <button class="btn btn-secondary sm">重新加载</button>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>错误态：</b>保留页面标题与返回，正文显示错误与重试；对应 UC-08。</div>
+  </section>
+
+  <section class="scene" id="s23">
+    <div class="scene-tag"><span class="no">23</span><span class="name">确认弹窗：删除班级</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+      <div class="navbar">
+        <div class="nav-back">‹</div>
+        <div class="nav-title-wrap"><div class="nav-title">周日下午班</div><div class="nav-sub">12 人 · 2 项待完成</div></div>
+        <div class="nav-action">发布作业</div>
+      </div>
+      <div class="page-body">
+        <div class="row">
+          <button class="btn btn-primary grow">周汇总</button>
+          <button class="btn btn-secondary grow">邀请码</button>
+        </div>
+        <div class="section"><div class="section-title">学生名单</div><div class="section-meta">12 人</div></div>
+        <div class="card">
+          <div class="entry divider" style="border-top:none">
+            <div class="avatar sm">陈</div><div class="entry-main"><div class="entry-title">陈一诺</div><div class="entry-sub">已加入</div></div><span class="tag success">已加入</span>
+          </div>
+          <div class="entry divider">
+            <div class="avatar sm">李</div><div class="entry-main"><div class="entry-title">李明轩</div><div class="entry-sub">已加入</div></div><span class="tag success">已加入</span>
+          </div>
+        </div>
+        <button class="btn btn-danger-ghost block">删除班级</button>
+      </div>
+      <div class="dialog-mask">
+        <div class="dialog">
+          <div class="dialog-title">删除班级？</div>
+          <div class="dialog-text">删除后班级、作业和周汇总会从老师端消失，学生也会被移出班级。此操作不能撤销。</div>
+          <div class="dialog-actions">
+            <button class="btn btn-secondary">取消</button>
+            <button class="btn btn-danger">删除</button>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div class="scene-desc"><b>弹窗：</b>删除班级、移出学生、重新生成邀请码均使用同一确认弹窗范式；危险操作按钮为红色。对应 UC-01。</div>
+  </section>
+
+</div>
+</body>
+</html>
