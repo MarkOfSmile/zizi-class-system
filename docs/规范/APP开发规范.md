@@ -1,7 +1,7 @@
 # serva APP 开发规范
 
 - 状态：定稿
-- 适用范围：`app/` 安卓 APP
+- 适用范围：`app/` 双端 APP（Android / iOS）
 
 ---
 
@@ -17,7 +17,7 @@
 | UI | 语义 Token + `src/components/base` 基座组件 |
 | 测试 | Jest + jest-expo |
 | Lint | Expo ESLint |
-| 包名 | `cn.fish.cloud.classbuddy` |
+| 应用标识 | Android package / iOS bundle id：`cn.fish.cloud.classbuddy` |
 
 ## 2. 工程结构
 
@@ -61,7 +61,7 @@ app/
 ## 4. API 客户端
 
 - 统一走 `src/api/client.ts`：
-  - `API_BASE`：默认 `http://10.0.2.2:8080`，可用 `EXPO_PUBLIC_API_BASE` 覆盖；
+  - `API_BASE`：按平台取默认值（Android 模拟器 `http://10.0.2.2:8080`，iOS 模拟器 / Web `http://localhost:8080`），可用 `EXPO_PUBLIC_API_BASE` 覆盖；
   - 自动附加 `Authorization: Bearer <token>`；
   - 统一解析 `ResponseResult`：成功码字符串 `"200"`；
   - `302` / `303` 触发全局登录失效处理；
@@ -114,7 +114,21 @@ Android：
 
 - 模拟器 API_BASE：`http://10.0.2.2:8080`；
 - 真机：`adb reverse tcp:8080 tcp:8080`，API_BASE 用 `http://127.0.0.1:8080`；
-- 模拟器自动化可用 android-emulator MCP（`android-dev` 技能）安装、启动、截图与 UI 操作；
+- 模拟器自动化可用 android-emulator MCP（`android-dev` 技能）安装、启动、截图与 UI 操作。
+
+iOS（仅 macOS）：
+
+```bash
+npm run prebuild:ios                 # expo prebuild -p ios，生成 ios/
+npm run ios                          # expo run:ios
+npx expo run:ios --device            # 选择真机
+```
+
+- 需要完整 Xcode 与 CocoaPods，仅装 Command Line Tools 不能构建；
+- 模拟器 API_BASE：`http://localhost:8080`；
+- 真机：`EXPO_PUBLIC_API_BASE=http://<Mac 局域网 IP>:8080`，后端监听 `0.0.0.0`；
+- 开发期 ATS 放行本地网络，生产必须 HTTPS；
+- 模拟器自动化可用 ios-simulator MCP（`dev-ios` 技能）构建、启动、截图与日志；
 - 界面改动必须在模拟器或真机实际操作验证，不以类型检查/构建成功代替。
 
 ## 9. 测试

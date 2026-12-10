@@ -1,30 +1,30 @@
 ---
 name: dev-app
-description: 开发或修改 app/ 下的安卓 APP（Expo SDK 58 / React Native 0.88）：工程结构、页面与组件、手机号登录、API 地址、类型检查/Lint/Jest、Android 模拟器与真机调试及构建时使用。
+description: 开发或修改 app/ 下的跨平台业务代码与 Android 端（Expo SDK 58 / React Native 0.88）：工程结构、页面与组件、手机号登录、API 地址、类型检查/Lint/Jest、Android 模拟器与真机调试及构建时使用。iOS 构建与平台差异见 dev-ios 技能。
 ---
 
 # APP 开发（app/）
 
 ## Overview
 
-`app/` 是 serva 的安卓客户端：Expo SDK 58 / React Native 0.88 / TypeScript，包名 `cn.fish.cloud.serva`，应用名 `serva`。当前示例提供手机号免密登录、笔记 CRUD 与「我的」页。开发以真实后端契约、现有页面模式与 Android 运行结果为依据。
+`app/` 是班级小管家的跨平台客户端：Expo SDK 58 / React Native 0.88 / TypeScript，Android package 与 iOS bundle id 均为 `cn.fish.cloud.classbuddy`，应用名「班级小管家」。业务代码两端共用；本技能负责跨平台业务代码与 Android 构建/调试，iOS 构建、ATS、模拟器与平台差异见 `dev-ios` 技能。开发以真实后端契约、现有页面模式与运行结果为依据。
 
 ## 工程结构
 
 ```text
 app/
-├── app.json                 # 应用名、包名、竖屏、图标、插件
-├── package.json             # 依赖与 typecheck / lint / test
+├── app.json                 # 应用名、双端标识、竖屏、图标、插件
+├── package.json             # 依赖与 typecheck / lint / test / android / ios
 ├── src/
-│   ├── app/                 # Expo Router 路由：_layout、login、(tabs)、notes
-│   ├── api/                 # client、auth、notes、types
-│   ├── components/
-│   │   ├── base/            # 基座组件
-│   │   └── NoteForm.tsx
+│   ├── app/                 # Expo Router 路由：_layout、login、(tabs)、textbooks、lessons、records、admin
+│   ├── api/                 # client、upload、auth、textbooks、lessons、records、speech、admin
+│   ├── components/          # base 基座组件 + reading / admin 业务组件
+│   ├── hooks/               # 练习会话等 Hook
+│   ├── media/               # 录音与示范音频（.native / .web）
 │   ├── session/             # 登录态持久化与会话上下文
 │   ├── ui/                  # Token、ThemeProvider、feedback、iconTones
-│   └── utils/               # 格式化
-└── scripts/                 # dev.ps1 / build.ps1 / generate-assets.ps1
+│   └── utils/               # 格式化、句子处理
+└── scripts/                 # Android dev.ps1 / build.ps1 / generate-assets.ps1
 ```
 
 - 路由文件只放 `src/app/`；组件、Hook、工具放在 `src/app/` 之外；
@@ -45,10 +45,11 @@ app/
 | 运行方式 | API_BASE | 说明 |
 |---|---|---|
 | Android 模拟器 | `http://10.0.2.2:8080` | 模拟器访问宿主机默认地址 |
-| 真机（USB） | `http://127.0.0.1:8080` | 先 `adb reverse tcp:8080 tcp:8080` |
+| Android 真机（USB） | `http://127.0.0.1:8080` | 先 `adb reverse tcp:8080 tcp:8080` |
+| iOS 模拟器 | `http://localhost:8080` | 与宿主机共享网络，构建见 `dev-ios` |
 | 显式覆盖 | `EXPO_PUBLIC_API_BASE=<url>` | Metro 打包时注入 |
 
-默认值在 `src/api/client.ts`。切换后重启 Metro（`-c` 清缓存）。
+默认值在 `src/api/client.ts`，按平台选择。切换后重启 Metro（`-c` 清缓存）。
 
 ## 登录
 
@@ -88,6 +89,8 @@ npm test              # jest --runInBand
 3. 运行验证以应用内真实操作与 logcat 为准，不以构建/类型检查代替；
 4. 模拟器自动化可用 android-emulator MCP（`android-dev` 技能）执行安装、启动、截图与 UI 操作；不可用时报告环境阻塞并说明所需设备。
 
+iOS 构建、模拟器自动化与平台差异（ATS、麦克风、静音键、Keychain）见 `dev-ios` 技能；两端共用同一套业务代码，平台差异只写在 `.native.ts` / `.web.ts` 与 `app.json`。
+
 ## Workflow
 
 1. **界定改动**：确认目标页面/组件、接口与交互；有原型时先读 `docs/需求/REQ-*/app/index.html`；
@@ -100,7 +103,7 @@ npm test              # jest --runInBand
 
 - `npm run typecheck`、`npm run lint`、`npm test` 通过（保留原始输出）；
 - 涉及登录时只走手机号登录；
-- API_BASE 指向正确（模拟器 `10.0.2.2:8080`，真机 `127.0.0.1:8080` + `adb reverse`）；
+- API_BASE 指向正确（Android 模拟器 `10.0.2.2:8080`，Android 真机 `127.0.0.1:8080` + `adb reverse`，iOS 见 `dev-ios`）；
 - 界面改动在 Android 模拟器或真机实际操作验证，留存截图/logcat；
 - 未手改 `android/` 或 `ios/`；
 - 新增依赖已用 `npx expo install` 并更新 `package-lock.json`。
@@ -112,7 +115,7 @@ npm test              # jest --runInBand
 | 直接 `npm install` 原生库导致版本不兼容 | 用 `npx expo install` |
 | 手改 `android/` 生成工程 | 改 `app.json` 或 config plugin，必要时 `expo prebuild` |
 | 凭记忆使用 Expo/RN API | 读 SDK 58 文档 |
-| 模拟器用 `127.0.0.1` 访问后端 | 模拟器用 `10.0.2.2`；真机用 `adb reverse` |
+| Android 模拟器用 `127.0.0.1` 访问后端 | Android 模拟器用 `10.0.2.2`；真机用 `adb reverse`；iOS 用 `localhost` |
 | 用 `Number(id)` 处理雪花 id | 保持字符串 |
 | 页面里硬编码颜色 | 用 `useTheme()` Token |
 | 以类型检查/构建成功证明界面可用 | 在模拟器/真机实际操作并留证 |

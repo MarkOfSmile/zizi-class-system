@@ -24,8 +24,8 @@ description: 按功能点驱动 serva 全栈本地交付：以 flow-task-assets 
 | 阶段 | backend | app |
 |---|---|---|
 | 后端开发 | `dev-backend` | 同左 |
-| APP 开发 | 不涉及 | `dev-app` |
-| 真实联调 | 启动真实服务验证请求/响应/持久化 | `test-app-fullstack`（Android 模拟器或真机） |
+| APP 开发 | 不涉及 | `dev-app`（Android）/ `dev-ios`（iOS） |
+| 真实联调 | 启动真实服务验证请求/响应/持久化 | `test-app-fullstack`（Android）；iOS 按 `dev-ios` 在模拟器/真机验证 |
 | 文档收敛 | `flow-docs-merge` | 同左 |
 
 只有目标设计或计划明确写明某阶段「不涉及」并给出可核对理由，才可跳过。涉及 APP 的交付必须经真实界面操作联调，不得以接口调用替代。
@@ -63,13 +63,13 @@ G0 → 阶段1 后端 → G1 → 阶段2 APP → G2 → 阶段3 真实联调 →
 
 ## 阶段 2：APP 开发（G2）
 
-按 `dev-app` 与 `docs/规范/APP开发规范.md`：
+按 `dev-app`（Android）、`dev-ios`（iOS）与 `docs/规范/APP开发规范.md`：
 
 - 有原型时先读 `docs/需求/REQ-*/app/index.html`，对照页面结构、状态与交互实现；
 - 无原型时以目标设计「前端与交互」为准；
-- API_BASE：模拟器 `http://10.0.2.2:8080`；真机 `adb reverse` + `http://127.0.0.1:8080`；
+- API_BASE：Android 模拟器 `http://10.0.2.2:8080`、Android 真机 `adb reverse` + `http://127.0.0.1:8080`；iOS 模拟器 `http://localhost:8080`、iOS 真机 Mac 局域网 IP；
 - 命令：`npm run typecheck`、`npm run lint`、`npm test`；
-- 进入阶段 3 前完成一次成功构建与安装（`scripts/build.ps1`）。
+- 进入阶段 3 前完成一次成功构建与安装：Android 用 `scripts/build.ps1`，iOS 用 `npm run ios`（需完整 Xcode + CocoaPods）。
 
 ## 阶段 3：真实联调（G3）
 

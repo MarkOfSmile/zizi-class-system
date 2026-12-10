@@ -36,9 +36,11 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
     "prebuild": "expo prebuild -p android",
+    "prebuild:ios": "expo prebuild -p ios",
     "lint": "expo lint"
   },
   "jest": {
