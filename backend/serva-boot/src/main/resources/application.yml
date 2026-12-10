@@ -1,0 +1,67 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: class-system
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:classbuddy}
+    username: ${DB_USER:classbuddy}
+    password: ${DB_PASSWORD:classbuddy}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      db-type: postgresql
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+serva:
+  file:
+    type: defaultFile
+    resources-path: ${SERVA_FILE_PATH:./data/files}
+  auth:
+    enabled: true
+    header: Authorization
+    token-prefix: "Bearer "
+    jwt-secret: ${SERVA_JWT_SECRET:serva-dev-only-change-me}
+    required-type: app
+    exclude-paths:
+      - /api/v1/auth/**
+      - /actuator/**
+      - /error
+  example:
+    auth:
+      token-expiry-seconds: 604800
+      token-type: app
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: info
+    cn.fish.cloud.classbuddy: debug

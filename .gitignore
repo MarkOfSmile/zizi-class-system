@@ -3,6 +3,8 @@
 
 # Node / frontend
 node_modules/
+app/node_modules/
+app/dist/
 dist/
 dist-server/
 dist-deploy/
@@ -11,9 +13,10 @@ dist-deploy/
 
 # 部署包产物
 *.tar.gz
+class-buddy-deploy.tar.gz
 
 # Java / Maven
-server/target/
+backend/**/target/
 *.log
 
 # Local configuration and secrets
@@ -24,6 +27,23 @@ server/target/
 *.key
 *.p12
 *.jks
+
+# Android 产物与签名
+*.apk
+*.aab
+*.keystore
+
+# 旧 P1 迁出的历史数据（不入 Git）
+legacy-data/
+
+# spike 本地素材（匿名学生数据，需家长授权，不入 Git）
+/data/
+spike/data/raw/
+spike/data/audio/
+spike/data/manifest.jsonl
+spike/data/annotate.csv
+spike/out/
+spike/speech-eval/target/
 
 # IDE
 .idea/

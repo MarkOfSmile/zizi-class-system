@@ -1,0 +1,4 @@
+# 示例 manifest（JSONL）。# 开头为注释行；audio 相对路径相对于本文件所在目录解析。
+{"id":"example-01","audio":"audio/example-01.wav","referenceText":"hello world how are you","evalMode":"SENTENCE","scoreCoeff":1.0,"groundTruth":[{"word":"world","type":"MISREAD"}],"notes":"示例：world 读错"}
+{"id":"example-02","audio":"audio/example-02.wav","referenceText":"the cat sat on the mat","evalMode":"SENTENCE","scoreCoeff":1.0,"groundTruth":[{"word":"mat","type":"OK"}],"notes":"示例：mat 可接受（轻微不准但算对）"}
+{"id":"example-03","audio":"audio/example-03.wav","referenceText":"i like reading books every day","evalMode":"SENTENCE","scoreCoeff":1.0,"notes":"示例：无 ground truth 标注，全部按未标注处理"}

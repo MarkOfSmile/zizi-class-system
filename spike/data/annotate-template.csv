@@ -1,0 +1,4 @@
+id,audio,reference_text,eval_mode,score_coeff,error_words,acceptable_words,notes
+csv-01,audio/example-01.wav,hello world how are you,SENTENCE,1.0,world:MISREAD,,"示例：world 读错"
+csv-02,audio/example-02.wav,the cat sat on the mat,SENTENCE,1.0,,mat,"示例：mat 可接受（轻微不准但算对）"
+csv-03,audio/example-03.wav,"i like reading, books every day",SENTENCE,1.0,,,示例：参考文本带逗号，测 CSV 引号转义

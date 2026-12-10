@@ -1,0 +1,26 @@
+package cn.fish.cloud.classbuddy.core.user.entity;
+
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+/**
+ * 用户业务对象。
+ */
+@Getter
+@Setter
+public class UserDTO {
+
+    /** 用户 id */
+    private Long id;
+
+    /** 手机号 */
+    private String phone;
+
+    /** 昵称 */
+    private String nickname;
+
+    /** 创建时间 */
+    private LocalDateTime createdAt;
+}
