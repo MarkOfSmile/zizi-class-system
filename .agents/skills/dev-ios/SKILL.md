@@ -45,6 +45,17 @@ xcrun simctl list devices available
 
 任一不满足即报告环境阻塞，不要用类型检查或 Android 模拟器结果代替 iOS 运行验证。`simctl` 报未同意许可时，只能由用户执行 `sudo xcodebuild -license accept`；`brew install cocoapods` 同样会被该许可阻塞。
 
+`brew install cocoapods` 下载过慢时，可用 Homebrew 便携 Ruby 安装（gem 目录中的 `4.0.0` 随 Ruby 版本调整）：
+
+```bash
+PR=/opt/homebrew/Library/Homebrew/vendor/portable-ruby/current/bin
+"$PR/gem" install cocoapods --user-install --no-document
+export PATH="$PR:$HOME/.local/share/gem/ruby/4.0.0/bin:$PATH"
+pod --version
+```
+
+`pod install` 会下载数百 MB 预编译 Pod；`expo run:ios` 会复用已生成的 `ios/` 并自动启动 Metro。
+
 ## 工程配置（app.json）
 
 iOS 原生配置只写 `app.json`，`ios/` 是 Expo CNG 生成物，禁止手改、不入库。
@@ -76,7 +87,8 @@ npx expo run:ios --device         # 选择真机
 - 首次或配置变更后必须重新 prebuild；只改 JS/TS 走 Metro 热更新；
 - 用 Xcode 打开 `ios/*.xcworkspace`（不是 `.xcodeproj`）；
 - 真机调试需要 Apple Developer 账号与签名（Xcode 自动签名或 EAS）；
-- `ios/` 已在 `app/.gitignore` 中忽略，不要提交。
+- `ios/` 已在 `app/.gitignore` 中忽略，不要提交；
+- Xcode 27 的模拟器 UI 在 `Xcode.app/Contents/Applications/DeviceHub.app`，`open -a Simulator` 与 MCP 的 `openSimulator` 会报找不到 Simulator；`simctl` 的构建/启动/截图不受影响。
 
 模拟器自动化（ios-simulator MCP，`ios-dev` 技能）：
 
