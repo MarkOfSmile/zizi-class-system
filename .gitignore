@@ -56,3 +56,5 @@ spike/speech-eval/target/
 
 # 联调与预览证据
 logs/
+# 腾讯云密钥文件（本地）
+SecretKey.csv
