@@ -11,6 +11,8 @@ export interface User {
   createdAt?: string;
   /** 是否管理员；仅后端 users/me 与登录响应返回。 */
   admin?: boolean;
+  /** 是否老师；仅后端 users/me 与登录响应返回。 */
+  teacher?: boolean;
 }
 
 export interface LoginResult {
@@ -182,4 +184,274 @@ export interface CreateReadingRecordRequest {
   lessonTitle: string;
   totalCount: number;
   sentences: SnapshotSentence[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* 班级朗读作业                                                                */
+/* -------------------------------------------------------------------------- */
+
+export interface ClassSummary {
+  id: string;
+  name: string;
+  inviteCode: string;
+  /** 成员总数（含占位），后端 Long 序列化为字符串 */
+  memberCount: string;
+  joinedCount: string;
+  pendingHomeworkCount: string;
+  /** 最近周汇总状态：0 更新中，1 已定稿，null 无汇总 */
+  latestSummaryStatus?: number | null;
+  createdAt?: string;
+}
+
+export interface ClassMember {
+  id: string;
+  userId?: string | null;
+  displayName: string;
+  joined: boolean;
+  joinedAt?: string | null;
+}
+
+export interface ClassDetail extends ClassSummary {
+  members: ClassMember[];
+}
+
+export interface JoinPreview {
+  classId: string;
+  className: string;
+  placeholders: ClassMember[];
+}
+
+export interface JoinClassResult {
+  classId: string;
+  className: string;
+  member: ClassMember;
+}
+
+export interface HomeworkSentenceSnapshot {
+  seq: number;
+  text: string;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface HomeworkLessonSnapshot {
+  id: string;
+  lessonId?: string | null;
+  textbookName: string;
+  unitName: string;
+  title: string;
+  sort: number;
+  audioReady: boolean;
+  audioDurationMs: number | null;
+  sentences: HomeworkSentenceSnapshot[];
+}
+
+export interface HomeworkTaskState {
+  taskType?: number;
+  status: number;
+  submittedVersion?: number | null;
+  submittedAt?: string | null;
+  attemptedSentences: number;
+  totalSentences: number;
+}
+
+export interface ListenLessonState {
+  lessonSnapshotId: string;
+  title: string;
+  listenedMs: number;
+  completed: boolean;
+}
+
+export interface HomeworkListenState {
+  status: number;
+  lessons: ListenLessonState[];
+}
+
+export interface WritingPhoto {
+  id: string;
+  fileName: string;
+  contentType: string;
+  /** 后端 Long 序列化为字符串 */
+  size: string;
+  sort: number;
+}
+
+export interface HomeworkWritingState {
+  status: number;
+  submittedAt?: string | null;
+  gradedAt?: string | null;
+  photos: WritingPhoto[];
+}
+
+export interface HomeworkSummary {
+  id: string;
+  classId: string;
+  title: string;
+  dueAt: string;
+  publishedAt: string;
+  listenStatus: number;
+  readStatus: number;
+  reciteStatus: number;
+  writeStatus: number;
+  hasListen: boolean;
+  readAttempted: number;
+  readTotal: number;
+  reciteAttempted: number;
+  reciteTotal: number;
+}
+
+export interface HomeworkDetail {
+  id: string;
+  classIds: string[];
+  classNames: string[];
+  title: string;
+  dueAt: string;
+  publishedAt: string;
+  writingRequirement: string;
+  lessons: HomeworkLessonSnapshot[];
+  listen: HomeworkListenState;
+  read: HomeworkTaskState;
+  recite: HomeworkTaskState;
+  writing: HomeworkWritingState;
+}
+
+export interface HomeworkClassBrief {
+  id: string;
+  name: string;
+}
+
+export interface HomeworkEditDetail {
+  id: string;
+  title: string;
+  writingRequirement: string;
+  dueAt: string;
+  publishedAt: string;
+  lessonVersion: number;
+  classes: HomeworkClassBrief[];
+  lessons: HomeworkLessonSnapshot[];
+}
+
+export interface SpeechWordStatus {
+  word: string;
+  status: 'CORRECT' | 'MISREAD' | 'MISSING';
+}
+
+export interface SentenceResult {
+  seq: number;
+  text: string;
+  words: SpeechWordStatus[];
+  problemWords: WordIssue[];
+  bestWords: SpeechWordStatus[];
+  bestProblemWords: WordIssue[];
+  bestProblemCount: number | null;
+  attempts: number | null;
+  lastAttemptAt?: string | null;
+}
+
+export interface HomeworkSpeechResult {
+  sentence: SentenceResult;
+  task: HomeworkTaskState;
+}
+
+export interface LessonTaskResult {
+  lessonSnapshotId: string;
+  title: string;
+  sentences: SentenceResult[];
+}
+
+export interface HomeworkTaskResults {
+  taskType: number;
+  task: HomeworkTaskState;
+  lessons: LessonTaskResult[];
+}
+
+export interface ListenProgressResult {
+  lesson: ListenLessonState;
+  task: HomeworkListenState;
+}
+
+export interface SummaryCorrection {
+  kind: 'FLAG' | 'WORD';
+  flag?: 'LISTEN_UNFINISHED' | 'UNFINISHED' | 'NOT_JOINED';
+  word?: string;
+  type?: WordIssueType;
+}
+
+export interface SummaryRow {
+  memberId: string;
+  displayName: string;
+  listenStatus: number;
+  readStatus: number;
+  reciteStatus: number;
+  corrections: SummaryCorrection[];
+  sortOrder: number;
+}
+
+export interface WeeklySummary {
+  id: string;
+  classId: string;
+  className: string;
+  weekStart: string;
+  weekEnd: string;
+  status: number;
+  lessonNames: string[];
+  generatedAt: string;
+  updatedAt: string;
+  finalizedAt?: string | null;
+  rows: SummaryRow[];
+}
+
+export interface SummaryTaskSnapshot {
+  status: number;
+  sentences: SentenceResult[];
+}
+
+export interface SummaryLessonSnapshot {
+  lessonSnapshotId: string;
+  title: string;
+  read: SummaryTaskSnapshot;
+  recite: SummaryTaskSnapshot;
+}
+
+export interface SummaryHomeworkSnapshot {
+  homeworkId: string;
+  title: string;
+  dueAt: string;
+  listen: HomeworkListenState;
+  lessons: SummaryLessonSnapshot[];
+  writing: HomeworkWritingState;
+}
+
+export interface SummaryStudentDetail {
+  memberId: string;
+  displayName: string;
+  weekStart: string;
+  weekEnd: string;
+  listenStatus: number;
+  readStatus: number;
+  reciteStatus: number;
+  homeworks: SummaryHomeworkSnapshot[];
+}
+
+export interface CreateClassRequest {
+  name: string;
+}
+
+export interface JoinClassRequest {
+  inviteCode: string;
+  displayName?: string;
+  claimedMemberId?: string;
+}
+
+export interface PublishHomeworkRequest {
+  classIds: string[];
+  lessons: { lessonId: string }[];
+  writingRequirement: string;
+  dueAt: string;
+}
+
+export interface UpdateHomeworkRequest {
+  lessons: { lessonId: string }[];
+  writingRequirement: string;
+  dueAt: string;
 }

@@ -1,0 +1,42 @@
+package cn.fish.cloud.classbuddy.infrastructure.repository.homework;
+
+import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkWritingEntity;
+
+/**
+ * 作业书写任务资源访问接口。
+ */
+public interface HomeworkWritingDb {
+
+    /**
+     * 查询学生某次作业的书写任务。
+     *
+     * @param homeworkId 作业 id
+     * @param userId     学生用户 id
+     * @return 书写任务实体；不存在返回 null
+     */
+    HomeworkWritingEntity query(Long homeworkId, Long userId);
+
+    /**
+     * 按 id 查询书写任务。
+     *
+     * @param id 书写任务 id
+     * @return 书写任务实体；不存在返回 null
+     */
+    HomeworkWritingEntity queryById(Long id);
+
+    /**
+     * 新增书写任务。
+     *
+     * @param entity 书写任务实体
+     * @return 写入后的实体
+     */
+    HomeworkWritingEntity add(HomeworkWritingEntity entity);
+
+    /**
+     * 更新书写任务。
+     *
+     * @param entity 书写任务实体
+     * @return 影响行数
+     */
+    int update(HomeworkWritingEntity entity);
+}

@@ -166,14 +166,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 export async function requestPage<T>(path: string, options: RequestOptions = {}): Promise<PageResult<T>> {
   const payload = await requestPayload<T[]>(path, options);
+  const raw = payload.pageParam;
+  // 后端 Long 统一字符串化，分页元数据在运行时是字符串；统一转回数字，避免 pageNumber + 1 拼接。
+  const pageParam = {
+    pageNumber: Number(raw?.pageNumber ?? 1) || 1,
+    pageSize: Number(raw?.pageSize ?? 0) || 0,
+    total: Number(raw?.total ?? 0) || 0,
+    totalPage: Number(raw?.totalPage ?? 0) || 0,
+  };
   return {
     records: payload.data ?? [],
-    pageParam: payload.pageParam ?? {
-      pageNumber: 1,
-      pageSize: 0,
-      total: 0,
-      totalPage: 0,
-    },
+    pageParam,
   };
 }
 

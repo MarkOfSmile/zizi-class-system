@@ -65,6 +65,8 @@ serva:
     ffmpeg-command: ${SERVA_AUDIO_FFMPEG:ffmpeg}
     afconvert-command: ${SERVA_AUDIO_AFCONVERT:afconvert}
     temp-dir: ${SERVA_AUDIO_TEMP_DIR:}
+  weekly-summary:
+    test-trigger-enabled: ${SERVA_WEEKLY_SUMMARY_TEST_TRIGGER_ENABLED:false}
 
 management:
   endpoints:

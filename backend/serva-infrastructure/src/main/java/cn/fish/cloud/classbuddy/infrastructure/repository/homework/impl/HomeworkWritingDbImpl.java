@@ -1,0 +1,44 @@
+package cn.fish.cloud.classbuddy.infrastructure.repository.homework.impl;
+
+import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkWritingDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkWritingEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.homework.mapper.HomeworkWritingMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.springframework.stereotype.Repository;
+
+/**
+ * 作业书写任务资源访问实现。
+ */
+@Repository
+public class HomeworkWritingDbImpl implements HomeworkWritingDb {
+
+    private final HomeworkWritingMapper homeworkWritingMapper;
+
+    public HomeworkWritingDbImpl(HomeworkWritingMapper homeworkWritingMapper) {
+        this.homeworkWritingMapper = homeworkWritingMapper;
+    }
+
+    @Override
+    public HomeworkWritingEntity query(Long homeworkId, Long userId) {
+        return homeworkWritingMapper.selectOne(Wrappers.<HomeworkWritingEntity>lambdaQuery()
+                .eq(HomeworkWritingEntity::getHomeworkId, homeworkId)
+                .eq(HomeworkWritingEntity::getUserId, userId)
+                .last("LIMIT 1"));
+    }
+
+    @Override
+    public HomeworkWritingEntity queryById(Long id) {
+        return id == null ? null : homeworkWritingMapper.selectById(id);
+    }
+
+    @Override
+    public HomeworkWritingEntity add(HomeworkWritingEntity entity) {
+        homeworkWritingMapper.insert(entity);
+        return entity;
+    }
+
+    @Override
+    public int update(HomeworkWritingEntity entity) {
+        return homeworkWritingMapper.updateById(entity);
+    }
+}

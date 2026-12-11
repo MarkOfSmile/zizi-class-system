@@ -17,4 +17,7 @@ public class SpeechEvaluationResponse {
 
     /** 问题词列表 */
     private List<SpeechErrorWordResponse> errorWords;
+
+    /** 参考句全部词的逐词状态 */
+    private List<SpeechWordStatusResponse> words;
 }

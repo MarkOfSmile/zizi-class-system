@@ -12,3 +12,13 @@ export type {
 export { useSentenceRecorder } from './recorder.native';
 export type { DemoAudioSource, DemoAudioController } from './demoAudio.native';
 export { useDemoAudio } from './demoAudio.native';
+export type { HomeworkAudioSource, HomeworkAudioController } from './homeworkAudio.native';
+export { useHomeworkAudio } from './homeworkAudio.native';
+export type {
+  ImagePickResult,
+  ImagePickSource,
+  PickedImage,
+} from './imagePicker.native';
+export { pickImage } from './imagePicker.native';
+export type { CaptureAction, CaptureResult, ViewRef } from './summaryCapture.native';
+export { saveOrShareView } from './summaryCapture.native';

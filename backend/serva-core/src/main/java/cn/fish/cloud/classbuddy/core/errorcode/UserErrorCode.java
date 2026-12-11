@@ -13,7 +13,8 @@ import lombok.Getter;
 @Getter
 public enum UserErrorCode implements ErrorCode {
 
-    ADMIN_REQUIRED("11003", "无管理员权限");
+    ADMIN_REQUIRED("11003", "无管理员权限"),
+    TEACHER_REQUIRED("11004", "无老师权限");
 
     private final String code;
 

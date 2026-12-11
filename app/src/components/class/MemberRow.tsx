@@ -1,0 +1,78 @@
+/**
+ * 班级成员行：姓名、加入状态与老师操作。
+ */
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ClassMember } from '../../api/types';
+import { useTheme } from '../../ui/theme';
+import { StatusTag } from '../base/Tags';
+
+export interface MemberRowProps {
+  member: ClassMember;
+  actions?: boolean;
+  onRename?: () => void;
+  onRemove?: () => void;
+}
+
+export function MemberRow({ member, actions, onRename, onRemove }: MemberRowProps) {
+  const { tokens } = useTheme();
+  const styles = useMemo(() => createStyles(tokens), [tokens]);
+  return (
+    <View style={styles.row}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{member.displayName.slice(0, 1)}</Text>
+      </View>
+      <View style={styles.main}>
+        <Text style={styles.name} numberOfLines={1}>
+          {member.displayName}
+        </Text>
+        <StatusTag tone={member.joined ? 'success' : 'neutral'}>
+          {member.joined ? '已加入' : '待加入'}
+        </StatusTag>
+      </View>
+      {actions ? (
+        <View style={styles.actions}>
+          {onRename ? (
+            <Pressable onPress={onRename} hitSlop={8}>
+              <Text style={styles.action}>改名</Text>
+            </Pressable>
+          ) : null}
+          {onRemove ? (
+            <Pressable onPress={onRemove} hitSlop={8}>
+              <Text style={[styles.action, styles.danger]}>移出</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
+  return StyleSheet.create({
+    row: {
+      minHeight: 60,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.colors.line,
+    },
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: tokens.colors.surface3,
+    },
+    avatarText: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg2 },
+    main: { flex: 1, gap: 4 },
+    name: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
+    actions: { flexDirection: 'row', gap: 14 },
+    action: { fontSize: 12, fontWeight: '600', color: tokens.colors.accent },
+    danger: { color: tokens.colors.danger },
+  });
+}

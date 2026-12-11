@@ -5,8 +5,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client';
+import { classesApi } from '../../api/classes';
 import { notesApi } from '../../api/notes';
-import type { Note } from '../../api/types';
+import type { ClassSummary, Note } from '../../api/types';
 import {
   Card,
   EmptyState,
@@ -28,6 +29,7 @@ export default function NotesScreen() {
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [classes, setClasses] = useState<ClassSummary[]>([]);
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPage, setTotalPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -63,6 +65,7 @@ export default function NotesScreen() {
     useCallback(() => {
       setLoading(true);
       void load(1, 'reset');
+      classesApi.list().then(setClasses).catch(() => undefined);
     }, [load]),
   );
 
@@ -80,6 +83,8 @@ export default function NotesScreen() {
 
   const createNote = () => router.push('/notes/new');
   const openTextbooks = () => router.push('/textbooks');
+  const openClasses = () => router.push('/classes');
+  const pendingTotal = classes.reduce((sum, item) => sum + Number(item.pendingHomeworkCount || 0), 0);
 
   return (
     <Page
@@ -97,6 +102,23 @@ export default function NotesScreen() {
         onEndReachedThreshold={0.3}
         ListHeaderComponent={
           <>
+            <Pressable testID="home-class-entry" onPress={openClasses}>
+              <Card padding={16} style={styles.entryCard}>
+                <IconTile icon="users" tone="blue" />
+                <View style={styles.entryMain}>
+                  <Text style={styles.entryTitle}>我的班级</Text>
+                  <Text style={styles.entrySubtitle}>
+                    {classes.length === 0
+                      ? '加入班级，完成老师布置的听读背写作业'
+                      : pendingTotal > 0
+                        ? `${classes.length} 个班级 · ${pendingTotal} 份作业待完成`
+                        : `${classes.length} 个班级 · 作业都完成了`}
+                  </Text>
+                </View>
+                {pendingTotal > 0 ? <View style={styles.pendingDot} /> : null}
+                <Text style={styles.chev}>›</Text>
+              </Card>
+            </Pressable>
             <Pressable testID="home-textbook-entry" onPress={openTextbooks}>
               <Card padding={16} style={styles.entryCard}>
                 <IconTile icon="layers" tone="accent" />
@@ -160,6 +182,7 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     entryMain: { flex: 1, gap: 3 },
     entryTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
     entrySubtitle: { fontSize: 12, lineHeight: 18, color: tokens.colors.fg3 },
+    pendingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.colors.accent },
     chev: { fontSize: 20, color: tokens.colors.fg3, marginTop: -1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 56 },
     emptyWrap: { flex: 1, justifyContent: 'center', paddingVertical: 24 },

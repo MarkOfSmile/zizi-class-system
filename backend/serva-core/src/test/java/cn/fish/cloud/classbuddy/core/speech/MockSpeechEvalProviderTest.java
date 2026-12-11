@@ -3,6 +3,7 @@ package cn.fish.cloud.classbuddy.core.speech;
 import cn.fish.cloud.classbuddy.core.speech.entity.IssueType;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvalRequest;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvalResult;
+import cn.fish.cloud.classbuddy.core.speech.entity.SpeechPurpose;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWord;
 import cn.fish.cloud.classbuddy.core.speech.impl.MockSpeechEvalProvider;
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,27 @@ class MockSpeechEvalProviderTest {
         assertTrue(result.success());
         assertEquals(MockSpeechEvalProvider.TOTAL_SCORE, result.score(), 1e-9);
         assertTrue(result.words().isEmpty());
+    }
+
+    @Test
+    void shouldReturnAllCorrectInHomeworkModeWhenShortAudio() {
+        SpeechEvalResult result = provider.evaluate(new SpeechEvalRequest(
+                "Hello wonderful world", null, null, SpeechPurpose.HOMEWORK, 2000L));
+
+        assertTrue(result.success());
+        assertTrue(result.words().stream().allMatch(word -> word.issueType() == IssueType.NONE));
+    }
+
+    @Test
+    void shouldMarkLongestWordInHomeworkModeWhenLongAudio() {
+        SpeechEvalResult result = provider.evaluate(new SpeechEvalRequest(
+                "Hello wonderful world", null, null, SpeechPurpose.HOMEWORK, 3000L));
+
+        assertTrue(result.words().stream().anyMatch(word -> word.issueType() == IssueType.MISREAD));
+        assertEquals("wonderful", result.words().stream()
+                .filter(word -> word.issueType() == IssueType.MISREAD)
+                .findFirst()
+                .orElseThrow()
+                .word());
     }
 }

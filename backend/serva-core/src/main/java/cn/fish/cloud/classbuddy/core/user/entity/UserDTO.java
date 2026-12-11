@@ -24,6 +24,9 @@ public class UserDTO {
     /** 是否管理员 */
     private boolean admin;
 
+    /** 是否老师 */
+    private boolean teacher;
+
     /** 创建时间 */
     private LocalDateTime createdAt;
 }

@@ -26,6 +26,7 @@ public final class UserConverter {
         response.setPhone(dto.getPhone());
         response.setNickname(dto.getNickname());
         response.setAdmin(dto.isAdmin());
+        response.setTeacher(dto.isTeacher());
         response.setCreatedAt(dto.getCreatedAt());
         return response;
     }

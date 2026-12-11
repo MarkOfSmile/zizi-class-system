@@ -27,6 +27,9 @@
     "android": {
       "package": "cn.fish.cloud.classbuddy",
       "versionCode": 1,
+      "permissions": [
+        "CAMERA"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#F6F5F1",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -48,6 +51,34 @@
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "选择书写照片需要访问相册",
+          "cameraPermission": "拍摄书写照片需要使用相机",
+          "microphonePermission": "朗读录音需要使用麦克风"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "保存周汇总图片需要访问相册",
+          "savePhotosPermission": "保存周汇总图片需要访问相册",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "37.0.0",
+            "usesCleartextTraffic": true
+          }
         }
       ]
     ]

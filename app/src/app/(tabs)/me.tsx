@@ -67,6 +67,18 @@ export default function MeScreen() {
       <SectionHeader title="学习" />
       <Card>
         <Pressable
+          testID="me-classes-entry"
+          onPress={() => router.push('/classes')}
+          style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+        >
+          <IconTile icon="users" tone="blue" size={36} iconSize={20} />
+          <View style={styles.entryMain}>
+            <Text style={styles.entryTitle}>我的班级</Text>
+            <Text style={styles.entrySubtitle}>查看班级作业与完成进度</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
+        <Pressable
           testID="me-records-entry"
           onPress={() => router.push('/records')}
           style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
@@ -79,6 +91,27 @@ export default function MeScreen() {
           <Text style={styles.chev}>›</Text>
         </Pressable>
       </Card>
+
+      {profile?.teacher === true ? (
+        <>
+          <SectionHeader title="教学" />
+          <Card>
+            <Pressable
+              testID="me-teacher-entry"
+              onPress={() => router.push('/teacher/classes')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="layout" tone="accent" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>班级管理</Text>
+                <Text style={styles.entrySubtitle}>建班、发布作业、查看周汇总</Text>
+              </View>
+              <StatusTag tone="accent">仅老师</StatusTag>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          </Card>
+        </>
+      ) : null}
 
       {profile?.admin === true ? (
         <>

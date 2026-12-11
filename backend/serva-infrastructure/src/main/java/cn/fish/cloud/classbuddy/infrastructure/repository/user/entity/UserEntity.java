@@ -32,6 +32,9 @@ public class UserEntity {
     /** 是否管理员：0 否，1 是 */
     private Integer isAdmin;
 
+    /** 是否老师：0 否，1 是（由后台指定） */
+    private Integer isTeacher;
+
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
@@ -46,6 +49,7 @@ public class UserEntity {
 
     public UserEntity() {
         this.isAdmin = 0;
+        this.isTeacher = 0;
         this.deleted = 0;
     }
 }

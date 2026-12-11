@@ -10,7 +10,9 @@ import cn.fish.cloud.classbuddy.core.speech.entity.SpeechErrorWordDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvalRequest;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvalResult;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvaluationDTO;
+import cn.fish.cloud.classbuddy.core.speech.entity.SpeechPurpose;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWord;
+import cn.fish.cloud.classbuddy.core.speech.support.SpeechWordAligner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +49,14 @@ public class SpeechCoreServiceImpl implements SpeechCoreService {
     @Override
     public SpeechEvaluationDTO evaluate(Long userId, Long lessonId, Integer sentenceSeq, String referenceText,
                                         Path sourceAudio, String originalFileName, String contentType, long size) {
+        return evaluate(userId, lessonId, sentenceSeq, referenceText, sourceAudio, originalFileName,
+                contentType, size, SpeechPurpose.SENTENCE);
+    }
+
+    @Override
+    public SpeechEvaluationDTO evaluate(Long userId, Long lessonId, Integer sentenceSeq, String referenceText,
+                                        Path sourceAudio, String originalFileName, String contentType, long size,
+                                        SpeechPurpose purpose) {
         String reference = normalizeReferenceText(referenceText);
         if (lessonId == null || sentenceSeq == null || sentenceSeq <= 0) {
             throw SpeechErrorCode.EVAL_PARAM_INVALID.toException();
@@ -61,8 +71,9 @@ public class SpeechCoreServiceImpl implements SpeechCoreService {
             if (pcm.length == 0) {
                 throw SpeechErrorCode.AUDIO_EMPTY.toException();
             }
-            validateDuration(durationMs(wavPath));
-            return toDto(invokeProvider(reference, wavPath));
+            long durationMs = durationMs(wavPath);
+            validateDuration(durationMs);
+            return toDto(invokeProvider(reference, wavPath, purpose, durationMs), reference, purpose);
         }
         finally {
             if (ownsWav) {
@@ -118,9 +129,11 @@ public class SpeechCoreServiceImpl implements SpeechCoreService {
         }
     }
 
-    private SpeechEvalResult invokeProvider(String referenceText, Path wavPath) {
+    private SpeechEvalResult invokeProvider(String referenceText, Path wavPath, SpeechPurpose purpose,
+                                            long durationMs) {
         try {
-            return speechEvalProvider.evaluate(new SpeechEvalRequest(referenceText, wavPath, null));
+            return speechEvalProvider.evaluate(new SpeechEvalRequest(referenceText, wavPath, null,
+                    purpose, durationMs));
         }
         catch (RuntimeException e) {
             return SpeechEvalResult.failure("PROVIDER_EXCEPTION", e.getMessage());
@@ -129,15 +142,22 @@ public class SpeechCoreServiceImpl implements SpeechCoreService {
 
     /**
      * 把厂商结果转换为业务 DTO；拒绝与失败按 18003/18002 抛出。
+     *
+     * <p>逐词状态按参考句对齐：旧接口问题词保持原有含多读逻辑，作业用途只保留读错/漏读。</p>
      */
-    private SpeechEvaluationDTO toDto(SpeechEvalResult result) {
+    private SpeechEvaluationDTO toDto(SpeechEvalResult result, String referenceText, SpeechPurpose purpose) {
         if (result == null || !result.success()) {
             throw failureException(result);
         }
         if (result.score() == null) {
             throw SpeechErrorCode.AUDIO_NOT_RECOGNIZED.toException();
         }
-        return new SpeechEvaluationDTO(roundScore(result.score()), collectErrorWords(result.words()));
+        SpeechWordAligner.AlignedSpeech aligned = SpeechWordAligner.align(referenceText, result.words());
+        List<SpeechErrorWordDTO> errorWords = purpose == SpeechPurpose.HOMEWORK
+                ? aligned.problemWords() : collectErrorWords(result.words());
+        SpeechEvaluationDTO dto = new SpeechEvaluationDTO(roundScore(result.score()), errorWords);
+        dto.setWords(new ArrayList<>(aligned.words()));
+        return dto;
     }
 
     private BusinessException failureException(SpeechEvalResult result) {
