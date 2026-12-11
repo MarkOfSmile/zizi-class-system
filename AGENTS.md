@@ -37,6 +37,7 @@ class-system（班级小管家）是基于 serva 脚手架重建的「Spring Boo
 - 错误码按 `docs/规范/错误码规范.md` 分段登记（14xxx 班级/学生、15xxx 教材、16xxx 作业、17xxx 打卡、18xxx 语音评测、19xxx 周报、20xxx 词典），抛 `XxxErrorCode.toException()`，Controller 不 try-catch。
 - 目标登录为手机号+密码；当前 serva 示例的手机号登录在 Phase 2/3 替换；API 统一走 `app/src/api/client.ts`；颜色/间距用 `useTheme()` Token。
 - iOS 构建只能在 macOS 上进行，需要完整 Xcode 与 CocoaPods；运行命令见 `docs/规范/项目运行规范.md`，iOS 开发细则见 `.agents/skills/dev-ios/SKILL.md`。
+- APP 真实联调默认使用 iOS 模拟器；Android 仅在需求明确要求时使用。流程见 `docs/规范/需求与交付流程.md`。
 - 文档索引：`docs/README.md`；流程：`docs/规范/需求与交付流程.md`。
 - 不提交 `target/`、`node_modules/`、`dist/`、`data/`、`spike/data/raw/`、`legacy-data/`、本地配置、密钥、日志。
 

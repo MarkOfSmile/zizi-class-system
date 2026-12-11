@@ -1,6 +1,6 @@
 ---
 name: flow-delivery
-description: 按功能点驱动 serva 全栈本地交付：以 flow-task-assets 产出的目标设计与开发计划为输入，依次执行后端开发、APP 开发、真实联调、文档收敛四个阶段，每阶段独立过门禁；开发/联调/收敛路由至 dev-backend / dev-app / test-app-fullstack / flow-docs-merge。全程纯本地，不执行提交与推送。
+description: 按功能点驱动 serva 全栈本地交付：以 flow-task-assets 产出的目标设计与开发计划为输入，依次执行后端开发、APP 开发、真实联调、文档收敛四个阶段，每阶段独立过门禁；开发/联调/收敛路由至 dev-backend / dev-app / dev-ios / test-app-fullstack / flow-docs-merge。全程纯本地，不执行提交与推送。
 ---
 
 # 全栈交付（serva）
@@ -25,7 +25,7 @@ description: 按功能点驱动 serva 全栈本地交付：以 flow-task-assets 
 |---|---|---|
 | 后端开发 | `dev-backend` | 同左 |
 | APP 开发 | 不涉及 | `dev-app`（Android）/ `dev-ios`（iOS） |
-| 真实联调 | 启动真实服务验证请求/响应/持久化 | `test-app-fullstack`（Android）；iOS 按 `dev-ios` 在模拟器/真机验证 |
+| 真实联调 | 启动真实服务验证请求/响应/持久化 | `dev-ios`（默认，iOS 模拟器）；`test-app-fullstack`（Android，按需） |
 | 文档收敛 | `flow-docs-merge` | 同左 |
 
 只有目标设计或计划明确写明某阶段「不涉及」并给出可核对理由，才可跳过。涉及 APP 的交付必须经真实界面操作联调，不得以接口调用替代。
@@ -73,12 +73,12 @@ G0 → 阶段1 后端 → G1 → 阶段2 APP → G2 → 阶段3 真实联调 →
 
 ## 阶段 3：真实联调（G3）
 
-固定 Agent 自主联调，不询问用户联调模式。APP 使用 `test-app-fullstack`：
+固定 Agent 自主联调，不询问用户联调模式。APP 默认在 iOS 模拟器上使用 `dev-ios` 验证；仅当需求明确要求 Android 时使用 `test-app-fullstack`：
 
 1. 启动 PostgreSQL 与后端，健康检查 `UP`；
-2. Android 模拟器/真机安装并启动 APP；
+2. iOS 模拟器构建、安装并启动 APP（`npm run ios` 或 ios-simulator MCP）；
 3. 手机号登录，按目标设计「验证方案」逐场景走通（示例：笔记列表、新建、编辑、删除、我的页）；
-4. 逐场景截图、`logcat`、后端日志落 `logs/app-e2e/<ts>/`；
+4. 逐场景截图、模拟器/后端日志落 `logs/app-e2e/<ts>/`；
 5. 主智能体亲自读关键截图与原始输出裁决，不只看文字报告。
 
 Mock、构建成功、旧手工结果不能替代本次真实证据。联调失败按「失败回路」回到根因阶段。
