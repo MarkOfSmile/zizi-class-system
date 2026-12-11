@@ -14,6 +14,7 @@ import cn.fish.cloud.classbuddy.core.speech.entity.SpeechPurpose;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWord;
 import cn.fish.cloud.classbuddy.core.speech.support.SpeechWordAligner;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
@@ -28,6 +29,7 @@ import java.util.Set;
  * <p>负责参数与录音时长校验、转码临时文件清理、厂商结果到 18xxx 错误码的映射，
  * 以及错词过滤与去重。源录音由 Controller 清理，本类只清理转码产生的 WAV。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SpeechCoreServiceImpl implements SpeechCoreService {
@@ -147,6 +149,9 @@ public class SpeechCoreServiceImpl implements SpeechCoreService {
      */
     private SpeechEvaluationDTO toDto(SpeechEvalResult result, String referenceText, SpeechPurpose purpose) {
         if (result == null || !result.success()) {
+            log.warn("语音评测失败: code={}, message={}",
+                    result == null ? "null" : result.errorCode(),
+                    result == null ? "null" : result.errorMessage());
             throw failureException(result);
         }
         if (result.score() == null) {
