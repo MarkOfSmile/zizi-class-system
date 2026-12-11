@@ -62,6 +62,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "拍摄书写照片需要使用相机",
+          "microphonePermission": "录制朗读音频需要使用麦克风"
+        }
+      ],
+      [
         "expo-media-library",
         {
           "photosPermission": "保存周汇总图片需要访问相册",
