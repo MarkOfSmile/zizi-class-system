@@ -319,11 +319,10 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
         }
         List<HomeworkLessonEntity> lessons = homeworkTaskSupport.lessons(homeworkId);
         HomeworkTaskDTO task = homeworkTaskSupport.task(homework, lessons, userId, type);
-        int missing = task.getTotalSentences() - task.getAttemptedSentences();
-        if (missing > 0) {
+        if (task.getAttemptedSentences() <= 0) {
             String action = type == HomeworkTaskSupport.TASK_READ ? "朗读" : "背诵";
             throw new BusinessException(HomeworkErrorCode.TASK_NOT_COMPLETED.getCode(),
-                    "还有 " + missing + " 句未完成，请先" + action);
+                    "请至少完成 1 句" + action + "后提交");
         }
         HomeworkTaskStatusEntity status = homeworkTaskStatusDb.query(homeworkId, userId, type);
         if (status == null) {

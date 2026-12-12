@@ -1,10 +1,11 @@
 /**
- * 我的：账号资料、朗读记录入口、管理员入口、外观模式与退出登录。
+ * 我的：账号资料、班级与待批改入口、朗读记录、外观模式与退出登录。
  */
-import { useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client';
+import { teacherApi } from '../../api/teacher';
 import {
   Avatar,
   Card,
@@ -29,6 +30,31 @@ export default function MeScreen() {
   const { tokens, mode, setMode } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const profile = session?.profile;
+  const [pendingGrading, setPendingGrading] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (profile?.teacher !== true) {
+        setPendingGrading(0);
+        return undefined;
+      }
+      let active = true;
+      teacherApi.grading.pendingCount()
+        .then((result) => {
+          if (active) {
+            setPendingGrading(Number(result.count) || 0);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setPendingGrading(0);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [profile?.teacher]),
+  );
 
   const onRefresh = async () => {
     try {
@@ -96,6 +122,21 @@ export default function MeScreen() {
         <>
           <SectionHeader title="教学" />
           <Card>
+            <Pressable
+              testID="me-grading-entry"
+              onPress={() => router.push('/teacher/grading')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="image" tone="blue" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>待批改作业</Text>
+                <Text style={styles.entrySubtitle}>查看学生书写照片并批改</Text>
+              </View>
+              <StatusTag tone={pendingGrading > 0 ? 'pending' : 'neutral'}>
+                {pendingGrading > 0 ? `${pendingGrading} 份` : '暂无'}
+              </StatusTag>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
             <Pressable
               testID="me-teacher-entry"
               onPress={() => router.push('/teacher/classes')}

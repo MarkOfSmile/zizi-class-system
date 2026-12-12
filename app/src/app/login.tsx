@@ -1,5 +1,5 @@
 /**
- * 登录页：仅手机号免密登录/注册合一。
+ * 登录页：手机号 + 密码登录/注册合一，默认密码 111111。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ export default function LoginScreen() {
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const params = useLocalSearchParams<{ expired?: string }>();
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('111111');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,9 +48,13 @@ export default function LoginScreen() {
       setError('请输入正确的手机号');
       return;
     }
+    if (!password.trim()) {
+      setError('请输入密码');
+      return;
+    }
     setSubmitting(true);
     try {
-      const result = await authApi.phoneLogin(trimmed);
+      const result = await authApi.phoneLogin(trimmed, password.trim());
       await signIn(result);
       router.replace('/');
     } catch (err) {
@@ -68,9 +73,9 @@ export default function LoginScreen() {
         <Text style={styles.brandName}>zizi英语</Text>
       </View>
 
-      <Text style={styles.title}>手机号登录{'\n'}直接开始</Text>
+      <Text style={styles.title}>手机号 + 密码{'\n'}登录</Text>
       <Text style={styles.subtitle}>
-        免密登录，未注册的手机号将自动创建账号。登录即表示同意用户协议与隐私政策。
+        默认密码 111111，未注册的手机号将自动创建账号。登录即表示同意用户协议与隐私政策。
       </Text>
 
       <View style={styles.form}>
@@ -88,6 +93,20 @@ export default function LoginScreen() {
           maxLength={11}
           editable={!submitting}
           error={error || undefined}
+        />
+        <TextField
+          label="密码"
+          value={password}
+          onChangeText={(text) => {
+            setPassword(text);
+            if (error) {
+              setError('');
+            }
+          }}
+          placeholder="请输入密码"
+          secureTextEntry
+          textContentType="password"
+          editable={!submitting}
         />
         <PrimaryButton
           title="登录 / 注册"

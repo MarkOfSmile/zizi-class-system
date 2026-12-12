@@ -6,6 +6,8 @@ import cn.fish.cloud.classbuddy.infrastructure.repository.homework.mapper.Homewo
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 /**
  * 作业书写任务资源访问实现。
  */
@@ -29,6 +31,18 @@ public class HomeworkWritingDbImpl implements HomeworkWritingDb {
     @Override
     public HomeworkWritingEntity queryById(Long id) {
         return id == null ? null : homeworkWritingMapper.selectById(id);
+    }
+
+    @Override
+    public List<HomeworkWritingEntity> queryPendingByHomeworkIds(List<Long> homeworkIds) {
+        if (homeworkIds == null || homeworkIds.isEmpty()) {
+            return List.of();
+        }
+        return homeworkWritingMapper.selectList(Wrappers.<HomeworkWritingEntity>lambdaQuery()
+                .in(HomeworkWritingEntity::getHomeworkId, homeworkIds)
+                .eq(HomeworkWritingEntity::getStatus, 1)
+                .orderByDesc(HomeworkWritingEntity::getSubmittedAt)
+                .orderByDesc(HomeworkWritingEntity::getId));
     }
 
     @Override

@@ -263,7 +263,7 @@ class WebAdminApplicationTest {
     }
 
     private JsonNode appLoginRaw(String phone) throws Exception {
-        return postJson("/api/v1/auth/phone-login", null, Map.of("phone", phone));
+        return postJson("/api/v1/auth/phone-login", null, Map.of("phone", phone, "password", "111111"));
     }
 
     private JsonNode getJson(String url, String token) throws Exception {

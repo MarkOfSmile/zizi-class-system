@@ -32,11 +32,13 @@ class AuthCoreServiceImplTest {
     @Mock
     private UserDb userDb;
 
+    private final AuthProperties authProperties = new AuthProperties();
+
     private AuthCoreServiceImpl authCoreService;
 
     @BeforeEach
     void setUp() {
-        authCoreService = new AuthCoreServiceImpl(userDb, new AuthProperties());
+        authCoreService = new AuthCoreServiceImpl(userDb, authProperties);
     }
 
     @Test
@@ -47,7 +49,7 @@ class AuthCoreServiceImplTest {
         user.setNickname("老用户");
         when(userDb.queryByPhone(PHONE)).thenReturn(user);
 
-        LoginDTO login = authCoreService.phoneLogin(PHONE);
+        LoginDTO login = authCoreService.phoneLogin(PHONE, authProperties.getDefaultPassword());
 
         assertNotNull(login.getToken());
         assertEquals(100L, login.getUser().getId());
@@ -65,7 +67,7 @@ class AuthCoreServiceImplTest {
             return entity;
         });
 
-        LoginDTO login = authCoreService.phoneLogin(PHONE);
+        LoginDTO login = authCoreService.phoneLogin(PHONE, authProperties.getDefaultPassword());
 
         assertNotNull(login.getToken());
         assertEquals(200L, login.getUser().getId());
@@ -84,7 +86,7 @@ class AuthCoreServiceImplTest {
         when(userDb.queryByPhoneIncludingDeleted(PHONE)).thenReturn(deleted);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> authCoreService.phoneLogin(PHONE));
+                () -> authCoreService.phoneLogin(PHONE, authProperties.getDefaultPassword()));
 
         assertEquals("11006", exception.getCode());
         verify(userDb, never()).add(any());
@@ -93,7 +95,7 @@ class AuthCoreServiceImplTest {
     @Test
     void shouldRejectInvalidPhone() {
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> authCoreService.phoneLogin("12345"));
+                () -> authCoreService.phoneLogin("12345", authProperties.getDefaultPassword()));
 
         assertEquals("11001", exception.getCode());
         verify(userDb, never()).queryByPhone(any());
@@ -102,8 +104,17 @@ class AuthCoreServiceImplTest {
     @Test
     void shouldRejectBlankPhone() {
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> authCoreService.phoneLogin("  "));
+                () -> authCoreService.phoneLogin("  ", authProperties.getDefaultPassword()));
 
         assertEquals("11001", exception.getCode());
+    }
+
+    @Test
+    void shouldRejectWrongPasswordBeforeUserLookup() {
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> authCoreService.phoneLogin(PHONE, "wrong"));
+
+        assertEquals("11005", exception.getCode());
+        verify(userDb, never()).queryByPhone(any());
     }
 }

@@ -29,10 +29,14 @@ public class AuthCoreServiceImpl implements AuthCoreService {
     private final AuthProperties authProperties;
 
     @Override
-    public LoginDTO phoneLogin(String phone) {
+    public LoginDTO phoneLogin(String phone, String password) {
         String normalized = phone == null ? "" : phone.trim();
         if (!PHONE_PATTERN.matcher(normalized).matches()) {
             throw ExampleErrorCode.PHONE_INVALID.toException();
+        }
+        String normalizedPassword = password == null ? "" : password.trim();
+        if (!authProperties.getDefaultPassword().equals(normalizedPassword)) {
+            throw UserErrorCode.LOGIN_FAILED.toException();
         }
         UserEntity user = userDb.queryByPhone(normalized);
         if (user == null) {

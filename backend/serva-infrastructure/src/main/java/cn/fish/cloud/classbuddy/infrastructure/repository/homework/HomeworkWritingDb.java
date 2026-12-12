@@ -2,6 +2,8 @@ package cn.fish.cloud.classbuddy.infrastructure.repository.homework;
 
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkWritingEntity;
 
+import java.util.List;
+
 /**
  * 作业书写任务资源访问接口。
  */
@@ -23,6 +25,14 @@ public interface HomeworkWritingDb {
      * @return 书写任务实体；不存在返回 null
      */
     HomeworkWritingEntity queryById(Long id);
+
+    /**
+     * 查询指定作业下待批改的书写任务，按提交时间倒序。
+     *
+     * @param homeworkIds 作业 id 集合
+     * @return 待批改书写任务列表
+     */
+    List<HomeworkWritingEntity> queryPendingByHomeworkIds(List<Long> homeworkIds);
 
     /**
      * 新增书写任务。

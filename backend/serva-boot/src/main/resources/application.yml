@@ -63,6 +63,7 @@ serva:
     auth:
       token-expiry-seconds: 604800
       token-type: app
+      default-password: ${SERVA_EXAMPLE_AUTH_DEFAULT_PASSWORD:111111}
   web:
     cors:
       allowed-origins: ${SERVA_CORS_ALLOWED_ORIGINS:}

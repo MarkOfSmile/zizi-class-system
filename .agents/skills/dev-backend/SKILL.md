@@ -85,7 +85,7 @@ java -jar backend/serva-boot/target/serva.jar
 
 ```bash
 TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/phone-login \
-  -H 'Content-Type: application/json' -d '{"phone":"13800138000"}' \
+  -H 'Content-Type: application/json' -d '{"phone":"13800138000","password":"111111"}' \
   | python -c "import sys,json;print(json.load(sys.stdin)['data']['token'])")
 curl -s http://127.0.0.1:8080/api/v1/notes -H "Authorization: Bearer $TOKEN"
 ```

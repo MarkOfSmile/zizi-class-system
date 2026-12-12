@@ -134,7 +134,7 @@ class ClassBuddyApplicationTest {
     private String login(String phone) throws Exception {
         String json = mockMvc.perform(post("/api/v1/auth/phone-login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"" + phone + "\"}"))
+                        .content("{\"phone\":\"" + phone + "\",\"password\":\"111111\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("200"))
                 .andExpect(jsonPath("$.data.token").isNotEmpty())

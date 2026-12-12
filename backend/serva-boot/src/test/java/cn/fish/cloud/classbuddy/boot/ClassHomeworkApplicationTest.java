@@ -159,11 +159,52 @@ class ClassHomeworkApplicationTest {
         assertWritingFlow(student.token, homeworkId, joined.path("member").path("id").asLong(),
                 teacher.token);
 
+        JsonNode studentSubmission = readData(getWithToken("/api/v1/teacher/classes/" + classId
+                + "/members/" + joined.path("member").path("id").asLong() + "/submissions", teacher.token));
+        assertEquals("小明", studentSubmission.path("displayName").asText());
+        assertTrue(studentSubmission.path("joined").asBoolean());
+        assertEquals(1, studentSubmission.path("homeworks").size());
+        JsonNode submission = studentSubmission.path("homeworks").get(0);
+        assertEquals(homeworkId, submission.path("homeworkId").asLong());
+        assertEquals(2, submission.path("listen").path("status").asInt());
+        assertEquals(2, submission.path("read").path("task").path("status").asInt());
+        assertEquals(2, submission.path("read").path("lessons").get(0).path("sentences").size());
+        assertEquals(2, submission.path("recite").path("task").path("status").asInt());
+        assertEquals(2, submission.path("writing").path("status").asInt());
+        assertEquals(6, submission.path("writing").path("photos").size());
+
         expectCode(getWithToken("/api/v1/homeworks/" + homeworkId, outsider.token), "16001");
         expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/speech-results", outsider.token,
                 speechBody(2, audioSnapshotId, 1, "I like apples.", 88, null)), "16001");
         expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", outsider.token,
                 photoUploadBody("x.png", "image/png", 12)), "16001");
+    }
+
+    @Test
+    void shouldAllowPartialReadSubmission() throws Exception {
+        Login teacher = teacherLogin(TEACHER_PHONE);
+        Login student = login(STUDENT_PHONE);
+        long firstLessonId = createPlainLesson(teacher.token, "Partial One",
+                List.of("I can read this.", "This is second."));
+        long secondLessonId = createPlainLesson(teacher.token, "Partial Two", List.of("Another sentence."));
+        long classId = createClass(teacher.token, "部分提交班");
+        ObjectNode addStudent = objectMapper.createObjectNode();
+        addStudent.put("phone", STUDENT_PHONE);
+        addStudent.put("displayName", "小明");
+        readData(postJson("/api/v1/teacher/classes/" + classId + "/members/by-phone",
+                teacher.token, addStudent));
+
+        JsonNode homework = publish(teacher.token, classId, firstLessonId, secondLessonId);
+        long homeworkId = homework.path("id").asLong();
+        JsonNode detail = readData(getWithToken("/api/v1/homeworks/" + homeworkId, student.token));
+        long snapshotId = detail.path("lessons").get(0).path("id").asLong();
+        evaluate(student.token, homeworkId, 2, snapshotId, 1, "I can read this.");
+
+        JsonNode submitted = readData(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/2/submit",
+                student.token, null));
+        assertEquals(2, submitted.path("task").path("status").asInt());
+        assertEquals(1, submitted.path("task").path("attemptedSentences").asInt());
+        assertEquals(3, submitted.path("task").path("totalSentences").asInt());
     }
 
     @Test
@@ -211,9 +252,34 @@ class ClassHomeworkApplicationTest {
         assertEquals(1, photo.path("photos").size());
         readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/submit", student.token, null));
 
+        JsonNode coTeacherView = readData(getWithToken("/api/v1/teacher/classes/" + classId
+                + "/members/" + memberId + "/submissions", coTeacher.token));
+        assertEquals("小明", coTeacherView.path("displayName").asText());
+        assertEquals(1, coTeacherView.path("homeworks").size());
+        assertEquals(2, coTeacherView.path("homeworks").get(0).path("read").path("lessons").size());
+
+        JsonNode pending = readData(getWithToken("/api/v1/teacher/grading/pending?pageNum=1&pageSize=20",
+                coTeacher.token));
+        assertEquals(1, pending.size());
+        assertEquals("小明", pending.get(0).path("studentName").asText());
+        assertEquals("协作班", pending.get(0).path("className").asText());
+        assertEquals(homeworkId, pending.get(0).path("homeworkId").asLong());
+        assertEquals(memberId, pending.get(0).path("memberId").asLong());
+        assertEquals(1, readData(getWithToken("/api/v1/teacher/grading/pending/count", coTeacher.token))
+                .path("count").asInt());
+        JsonNode writingDetail = readData(getWithToken("/api/v1/teacher/grading/" + homeworkId
+                + "/members/" + memberId, coTeacher.token));
+        assertEquals(1, writingDetail.path("writing").path("status").asInt());
+        assertEquals(1, writingDetail.path("writing").path("photos").size());
+        assertEquals("小明", writingDetail.path("studentName").asText());
+
         JsonNode graded = readData(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/" + memberId
                 + "/writing/grade", coTeacher.token, objectMapper.createObjectNode().put("passed", true)));
         assertEquals(2, graded.path("status").asInt());
+        assertEquals(0, readData(getWithToken("/api/v1/teacher/grading/pending?pageNum=1&pageSize=20",
+                coTeacher.token)).size());
+        assertEquals(0, readData(getWithToken("/api/v1/teacher/grading/pending/count", coTeacher.token))
+                .path("count").asInt());
         JsonNode summaries = readData(getWithToken("/api/v1/teacher/classes/" + classId
                 + "/weekly-summaries?pageNum=1&pageSize=20", coTeacher.token));
         assertEquals(0, summaries.size());
@@ -513,7 +579,7 @@ class ClassHomeworkApplicationTest {
     private Login login(String phone) throws Exception {
         String json = mockMvc.perform(post("/api/v1/auth/phone-login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"" + phone + "\"}"))
+                        .content("{\"phone\":\"" + phone + "\",\"password\":\"111111\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("200"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

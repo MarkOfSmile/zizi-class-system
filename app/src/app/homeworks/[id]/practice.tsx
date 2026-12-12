@@ -393,13 +393,17 @@ export default function PracticeTaskScreen() {
       footer={
         <View style={styles.footer}>
           <Text style={styles.footerHint}>
-            {submitted ? '已提交，继续重录会更新最好一次' : '每句都要录一次才能提交'}
+            {submitted
+              ? '已提交，继续重录会更新最好一次'
+              : attempted === 0
+                ? '至少完成 1 句后可提交'
+                : `已完成 ${attempted}/${totalSentences} 句，可先提交；未完成句会按未完成计入周汇总`}
           </Text>
           <PrimaryButton
             title={submitted ? '重新提交' : '提交本项'}
             onPress={() => void submit()}
             loading={submitting}
-            disabled={preparing || recording || evaluating}
+            disabled={preparing || recording || evaluating || (!submitted && attempted === 0)}
             block
           />
         </View>

@@ -402,6 +402,7 @@ export default function TeacherClassDetailScreen() {
               key={member.id}
               member={member}
               actions={detail.owner}
+              onPress={() => router.push(`/teacher/classes/${classId}/members/${member.id}`)}
               onRename={() => setEdit({ type: 'member', memberId: member.id, value: member.displayName })}
               onRemove={() => void removeMember(member)}
             />

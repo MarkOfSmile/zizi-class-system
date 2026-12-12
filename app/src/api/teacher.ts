@@ -6,11 +6,15 @@ import type {
   AddMemberByPhoneResult,
   ClassDetail,
   ClassMember,
+  ClassStudentDetail,
   ClassSummary,
   HomeworkEditDetail,
   HomeworkWritingState,
+  PendingWriting,
+  PendingWritingCount,
   PublishHomeworkRequest,
   SummaryStudentDetail,
+  TeacherWritingDetail,
   UpdateHomeworkRequest,
   WeeklySummary,
 } from './types';
@@ -23,6 +27,11 @@ export const teacherApi = {
       request<ClassSummary>('/api/v1/teacher/classes', { method: 'POST', body: { name } }),
 
     detail: (classId: string) => request<ClassDetail>(`/api/v1/teacher/classes/${classId}`),
+
+    memberSubmissions: (classId: string, memberId: string) =>
+      request<ClassStudentDetail>(
+        `/api/v1/teacher/classes/${classId}/members/${memberId}/submissions`,
+      ),
 
     rename: (classId: string, name: string) =>
       request<ClassSummary>(`/api/v1/teacher/classes/${classId}`, { method: 'PUT', body: { name } }),
@@ -79,6 +88,20 @@ export const teacherApi = {
 
     detail: (homeworkId: string) =>
       request<HomeworkEditDetail>(`/api/v1/teacher/homeworks/${homeworkId}`),
+  },
+
+  grading: {
+    pending: (pageNum = 1, pageSize = 20) =>
+      requestPage<PendingWriting>('/api/v1/teacher/grading/pending', {
+        query: { pageNum, pageSize },
+      }),
+
+    pendingCount: () => request<PendingWritingCount>('/api/v1/teacher/grading/pending/count'),
+
+    writing: (homeworkId: string, memberId: string) =>
+      request<TeacherWritingDetail>(
+        `/api/v1/teacher/grading/${homeworkId}/members/${memberId}`,
+      ),
   },
 
   summaries: {

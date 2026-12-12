@@ -23,14 +23,15 @@ public class AuthController extends BaseController {
     private final AuthCoreService authCoreService;
 
     /**
-     * 手机号免密登录：未注册手机号自动创建账号。
+     * 手机号 + 密码登录：未注册手机号自动创建账号。
      *
      * @param request 登录请求
      * @return 令牌与用户资料
      */
     @PostMapping("/phone-login")
-    public ResponseResult<LoginResponse> phoneLogin(@RequestBody PhoneLoginRequest request) {
+    public ResponseResult<LoginResponse> phoneLogin(@RequestBody(required = false) PhoneLoginRequest request) {
         String phone = request == null ? null : request.getPhone();
-        return result(AuthConverter.toResponse(authCoreService.phoneLogin(phone)));
+        String password = request == null ? null : request.getPassword();
+        return result(AuthConverter.toResponse(authCoreService.phoneLogin(phone, password)));
     }
 }

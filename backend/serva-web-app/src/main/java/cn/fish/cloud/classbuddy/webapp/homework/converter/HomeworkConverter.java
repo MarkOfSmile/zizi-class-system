@@ -2,6 +2,8 @@ package cn.fish.cloud.classbuddy.webapp.homework.converter;
 
 import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.ClassBriefDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.ClassStudentDetailDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.ClassStudentHomeworkDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkDetailDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkEditDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkLessonDTO;
@@ -16,7 +18,9 @@ import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.LessonTaskResultDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.ListenLessonStateDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.ListenProgressResultDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.PendingWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.PublishHomeworkCommand;
+import cn.fish.cloud.classbuddy.core.homework.entity.TeacherWritingDetailDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.SentenceResultDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.UpdateHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.entity.WritingPhotoDTO;
@@ -24,6 +28,8 @@ import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechErrorWordDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWordStatusDTO;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ClassBriefResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.ClassStudentDetailResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.ClassStudentHomeworkResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkAudioLinkResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkEditResponse;
@@ -41,7 +47,9 @@ import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkWritingResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.LessonTaskResultResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenLessonStateResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenProgressResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.PendingWritingResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.SentenceResultResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.TeacherWritingDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoUploadResponse;
 import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechErrorWordResponse;
@@ -137,6 +145,82 @@ public final class HomeworkConverter {
         response.setListen(toListenTaskResponse(dto.getListen()));
         response.setRead(toTaskResponse(dto.getRead()));
         response.setRecite(toTaskResponse(dto.getRecite()));
+        response.setWriting(toWritingResponse(dto.getWriting()));
+        return response;
+    }
+
+    /**
+     * 班级学生提交详情转响应。
+     *
+     * @param dto 学生提交详情
+     * @return 响应；入参为空时返回 null
+     */
+    public static ClassStudentDetailResponse toClassStudentDetailResponse(ClassStudentDetailDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        ClassStudentDetailResponse response = new ClassStudentDetailResponse();
+        response.setClassId(dto.getClassId());
+        response.setClassName(dto.getClassName());
+        response.setMemberId(dto.getMemberId());
+        response.setDisplayName(dto.getDisplayName());
+        response.setJoined(dto.isJoined());
+        response.setJoinedAt(dto.getJoinedAt());
+        for (ClassStudentHomeworkDTO homework : dto.getHomeworks()) {
+            response.getHomeworks().add(toClassStudentHomeworkResponse(homework));
+        }
+        return response;
+    }
+
+    /**
+     * 学生单次作业提交详情转响应。
+     *
+     * @param dto 单次作业提交详情
+     * @return 响应；入参为空时返回 null
+     */
+    public static ClassStudentHomeworkResponse toClassStudentHomeworkResponse(ClassStudentHomeworkDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        ClassStudentHomeworkResponse response = new ClassStudentHomeworkResponse();
+        response.setHomeworkId(dto.getHomeworkId());
+        response.setTitle(dto.getTitle());
+        response.setPublishedAt(dto.getPublishedAt());
+        response.setDueAt(dto.getDueAt());
+        response.setListen(toListenTaskResponse(dto.getListen()));
+        response.setRead(toTaskResultsResponse(dto.getRead()));
+        response.setRecite(toTaskResultsResponse(dto.getRecite()));
+        response.setWriting(toWritingResponse(dto.getWriting()));
+        return response;
+    }
+
+    /**
+     * 待批改书写任务转响应。
+     *
+     * @param dto 待批改书写任务
+     * @return 响应；入参为空时返回 null
+     */
+    public static PendingWritingResponse toPendingWritingResponse(PendingWritingDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        PendingWritingResponse response = new PendingWritingResponse();
+        copyPendingWriting(dto, response);
+        return response;
+    }
+
+    /**
+     * 老师直接批改书写详情转响应。
+     *
+     * @param dto 书写详情
+     * @return 响应；入参为空时返回 null
+     */
+    public static TeacherWritingDetailResponse toTeacherWritingDetailResponse(TeacherWritingDetailDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        TeacherWritingDetailResponse response = new TeacherWritingDetailResponse();
+        copyPendingWriting(dto, response);
         response.setWriting(toWritingResponse(dto.getWriting()));
         return response;
     }
@@ -278,6 +362,16 @@ public final class HomeworkConverter {
             response.getLessons().add(lessonResponse);
         }
         return response;
+    }
+
+    private static void copyPendingWriting(PendingWritingDTO dto, PendingWritingResponse response) {
+        response.setHomeworkId(dto.getHomeworkId());
+        response.setHomeworkTitle(dto.getHomeworkTitle());
+        response.setClassId(dto.getClassId());
+        response.setClassName(dto.getClassName());
+        response.setMemberId(dto.getMemberId());
+        response.setStudentName(dto.getStudentName());
+        response.setSubmittedAt(dto.getSubmittedAt());
     }
 
     private static void copyEdit(HomeworkEditDTO dto, HomeworkEditResponse response) {

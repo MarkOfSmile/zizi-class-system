@@ -1,6 +1,7 @@
 package cn.fish.cloud.classbuddy.webapp.clazz.controller;
 
 import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
+import cn.fish.cloud.classbuddy.core.homework.TeacherHomeworkCoreService;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webapp.clazz.converter.ClassConverter;
@@ -13,6 +14,8 @@ import cn.fish.cloud.classbuddy.webapp.clazz.entity.MemberNameRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.MemberResponse;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
 import cn.fish.cloud.classbuddy.webapp.common.TeacherGuard;
+import cn.fish.cloud.classbuddy.webapp.homework.converter.HomeworkConverter;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.ClassStudentDetailResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +37,8 @@ import java.util.List;
 public class TeacherClassController extends BaseController {
 
     private final ClazzCoreService clazzCoreService;
+
+    private final TeacherHomeworkCoreService teacherHomeworkCoreService;
 
     private final TeacherGuard teacherGuard;
 
@@ -74,6 +79,22 @@ public class TeacherClassController extends BaseController {
         teacherGuard.requireTeacher();
         return result(ClassConverter.toDetailResponse(
                 clazzCoreService.detailForTeacher(CurrentUser.id(), id)));
+    }
+
+    /**
+     * 查看班级内某学生的作业提交情况与内容。
+     *
+     * @param classId  班级 id
+     * @param memberId 学生成员 id
+     * @return 学生提交详情
+     */
+    @GetMapping("/{classId}/members/{memberId}/submissions")
+    public ResponseResult<ClassStudentDetailResponse> memberSubmissions(
+            @PathVariable Long classId,
+            @PathVariable Long memberId) {
+        teacherGuard.requireTeacher();
+        return result(HomeworkConverter.toClassStudentDetailResponse(
+                teacherHomeworkCoreService.detailForClassMember(CurrentUser.id(), classId, memberId)));
     }
 
     /**

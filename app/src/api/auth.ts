@@ -5,11 +5,11 @@ import { request } from './client';
 import type { LoginResult, User } from './types';
 
 export const authApi = {
-  /** 手机号免密登录：未注册手机号自动创建账号。 */
-  phoneLogin: (phone: string) =>
+  /** 手机号 + 密码登录：未注册手机号自动创建账号。 */
+  phoneLogin: (phone: string, password: string) =>
     request<LoginResult>('/api/v1/auth/phone-login', {
       method: 'POST',
-      body: { phone },
+      body: { phone, password },
     }),
 
   /** 查询当前登录用户资料。 */

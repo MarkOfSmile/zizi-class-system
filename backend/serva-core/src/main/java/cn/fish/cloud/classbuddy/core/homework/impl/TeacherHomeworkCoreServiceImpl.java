@@ -2,13 +2,22 @@ package cn.fish.cloud.classbuddy.core.homework.impl;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.core.clazz.support.ClassTeacherAccessSupport;
+import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.HomeworkErrorCode;
 import cn.fish.cloud.classbuddy.core.file.FileCoreService;
 import cn.fish.cloud.classbuddy.core.homework.TeacherHomeworkCoreService;
 import cn.fish.cloud.classbuddy.core.homework.entity.ClassBriefDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.ClassStudentDetailDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.ClassStudentHomeworkDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkEditDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSentenceDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkTaskResultsDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.LessonTaskResultDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.SentenceResultDTO;
+import cn.fish.cloud.classbuddy.core.homework.entity.PendingWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.PublishHomeworkCommand;
+import cn.fish.cloud.classbuddy.core.homework.entity.TeacherWritingDetailDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.UpdateHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkAccessSupport;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkSnapshotSupport;
@@ -43,6 +52,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +71,9 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
 
     /** 单次作业课文上限 */
     private static final int LESSON_LIMIT = 20;
+
+    /** 学生作业扫描页大小 */
+    private static final long VISIBLE_SCAN_PAGE_SIZE = 100;
 
     private final HomeworkDb homeworkDb;
 
@@ -203,6 +216,74 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
                 .map(this::toEditDto)
                 .toList();
         return PageData.of(records, pageNum, pageSize, all.size());
+    }
+
+    @Override
+    public ClassStudentDetailDTO detailForClassMember(Long teacherId, Long classId, Long memberId) {
+        ClassEntity clazz = classId == null ? null : classDb.queryById(classId);
+        if (!classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
+            throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+        }
+        ClassMemberEntity member = memberId == null ? null : classMemberDb.queryById(memberId);
+        if (member == null || !classId.equals(member.getClassId())) {
+            throw ClassErrorCode.MEMBER_NOT_FOUND.toException();
+        }
+        ClassStudentDetailDTO detail = new ClassStudentDetailDTO();
+        detail.setClassId(classId);
+        detail.setClassName(clazz.getName());
+        detail.setMemberId(member.getId());
+        detail.setDisplayName(member.getDisplayName());
+        detail.setJoined(member.getJoined() != null && member.getJoined() == 1);
+        detail.setJoinedAt(member.getJoinedAt());
+        if (!detail.isJoined() || member.getUserId() == null || member.getJoinedAt() == null) {
+            return detail;
+        }
+        long total = homeworkDb.countVisible(classId, member.getJoinedAt());
+        long pageNum = 1;
+        while (true) {
+            List<HomeworkEntity> page = homeworkDb.queryVisiblePage(classId, member.getJoinedAt(), pageNum,
+                    VISIBLE_SCAN_PAGE_SIZE);
+            for (HomeworkEntity homework : page) {
+                detail.getHomeworks().add(toClassStudentHomework(homework, member.getUserId()));
+            }
+            if (page.isEmpty() || pageNum * VISIBLE_SCAN_PAGE_SIZE >= total) {
+                break;
+            }
+            pageNum++;
+        }
+        return detail;
+    }
+
+    @Override
+    public PageData<PendingWritingDTO> listPendingWritings(Long teacherId, long pageNum, long pageSize) {
+        if (pageNum < 1 || pageSize < 1 || pageSize > 100) {
+            throw HomeworkErrorCode.PAGE_INVALID.toException();
+        }
+        List<PendingWritingDTO> all = collectPendingWritings(teacherId);
+        int from = (int) Math.min(all.size(), (pageNum - 1) * pageSize);
+        int to = (int) Math.min(all.size(), from + pageSize);
+        return PageData.of(all.subList(from, to), pageNum, pageSize, all.size());
+    }
+
+    @Override
+    public long countPendingWritings(Long teacherId) {
+        return collectPendingWritings(teacherId).size();
+    }
+
+    @Override
+    public TeacherWritingDetailDTO writingForTeacher(Long teacherId, Long homeworkId, Long memberId) {
+        HomeworkEntity homework = homeworkAccessSupport.requireTeacherHomework(teacherId, homeworkId);
+        ClassMemberEntity member = requireStudentMember(teacherId, homework, memberId);
+        ClassEntity clazz = classDb.queryById(member.getClassId());
+        TeacherWritingDetailDTO detail = new TeacherWritingDetailDTO();
+        detail.setHomeworkId(homework.getId());
+        detail.setHomeworkTitle(homework.getTitle());
+        detail.setClassId(member.getClassId());
+        detail.setClassName(clazz == null ? "" : clazz.getName());
+        detail.setMemberId(member.getId());
+        detail.setStudentName(member.getDisplayName());
+        detail.setWriting(homeworkTaskSupport.writing(homework, member.getUserId()));
+        return detail;
     }
 
     @Override
@@ -397,6 +478,140 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
             }
         }
         return true;
+    }
+
+    private ClassStudentHomeworkDTO toClassStudentHomework(HomeworkEntity homework, Long userId) {
+        ClassStudentHomeworkDTO dto = new ClassStudentHomeworkDTO();
+        dto.setHomeworkId(homework.getId());
+        dto.setTitle(homework.getTitle());
+        dto.setPublishedAt(homework.getPublishedAt());
+        dto.setDueAt(homework.getDueAt());
+        List<HomeworkLessonEntity> lessons = homeworkTaskSupport.lessons(homework.getId());
+        dto.setListen(homeworkTaskSupport.listenTask(homework, lessons, userId));
+        HomeworkTaskResultsDTO read = homeworkTaskSupport.taskResults(homework, lessons, userId,
+                HomeworkTaskSupport.TASK_READ);
+        HomeworkTaskResultsDTO recite = homeworkTaskSupport.taskResults(homework, lessons, userId,
+                HomeworkTaskSupport.TASK_RECITE);
+        fillMissingSentences(lessons, read);
+        fillMissingSentences(lessons, recite);
+        dto.setRead(read);
+        dto.setRecite(recite);
+        dto.setWriting(homeworkTaskSupport.writing(homework, userId));
+        return dto;
+    }
+
+    private void fillMissingSentences(List<HomeworkLessonEntity> lessons, HomeworkTaskResultsDTO results) {
+        Map<Long, LessonTaskResultDTO> byLesson = new HashMap<>();
+        for (LessonTaskResultDTO lesson : results.getLessons()) {
+            byLesson.put(lesson.getLessonSnapshotId(), lesson);
+        }
+        List<LessonTaskResultDTO> filledLessons = new ArrayList<>();
+        for (HomeworkLessonEntity lesson : lessons) {
+            LessonTaskResultDTO source = byLesson.get(lesson.getId());
+            if (source == null) {
+                source = new LessonTaskResultDTO();
+                source.setLessonSnapshotId(lesson.getId());
+                source.setTitle(lesson.getLessonTitle());
+            }
+            Map<Integer, SentenceResultDTO> bySeq = new HashMap<>();
+            for (SentenceResultDTO sentence : source.getSentences()) {
+                bySeq.put(sentence.getSeq(), sentence);
+            }
+            List<SentenceResultDTO> filled = new ArrayList<>();
+            for (HomeworkSentenceDTO sentence : HomeworkSnapshotSupport.parse(lesson.getSentenceSnapshot())) {
+                SentenceResultDTO result = bySeq.get(sentence.getSeq());
+                if (result == null) {
+                    result = new SentenceResultDTO();
+                    result.setSeq(sentence.getSeq());
+                    result.setText(sentence.getText());
+                    result.setAttempts(0);
+                }
+                else if (result.getText() == null) {
+                    result.setText(sentence.getText());
+                }
+                filled.add(result);
+            }
+            source.setSentences(filled);
+            filledLessons.add(source);
+        }
+        results.setLessons(filledLessons);
+    }
+
+    private List<PendingWritingDTO> collectPendingWritings(Long teacherId) {
+        List<ClassEntity> classes = classTeacherAccessSupport.listTeacherClasses(teacherId);
+        if (classes.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, ClassEntity> classById = new LinkedHashMap<>();
+        Map<Long, Set<Long>> classIdsByHomework = new LinkedHashMap<>();
+        for (ClassEntity clazz : classes) {
+            classById.put(clazz.getId(), clazz);
+            for (HomeworkClassEntity target : homeworkClassDb.queryByClass(clazz.getId())) {
+                if (target.getHomeworkId() == null) {
+                    continue;
+                }
+                classIdsByHomework.computeIfAbsent(target.getHomeworkId(), key -> new LinkedHashSet<>())
+                        .add(clazz.getId());
+            }
+        }
+        if (classIdsByHomework.isEmpty()) {
+            return List.of();
+        }
+        List<HomeworkWritingEntity> writings = homeworkWritingDb.queryPendingByHomeworkIds(
+                new ArrayList<>(classIdsByHomework.keySet()));
+        List<PendingWritingDTO> result = new ArrayList<>();
+        Map<Long, HomeworkEntity> homeworkCache = new HashMap<>();
+        Map<String, ClassMemberEntity> memberCache = new HashMap<>();
+        for (HomeworkWritingEntity writing : writings) {
+            if (writing.getUserId() == null) {
+                continue;
+            }
+            Set<Long> classIds = classIdsByHomework.get(writing.getHomeworkId());
+            if (classIds == null) {
+                continue;
+            }
+            HomeworkEntity homework = homeworkCache.get(writing.getHomeworkId());
+            if (homework == null) {
+                homework = homeworkDb.queryById(writing.getHomeworkId());
+                if (homework == null) {
+                    continue;
+                }
+                homeworkCache.put(writing.getHomeworkId(), homework);
+            }
+            for (Long classId : classIds) {
+                ClassEntity clazz = classById.get(classId);
+                if (clazz == null) {
+                    continue;
+                }
+                String memberKey = classId + ":" + writing.getUserId();
+                ClassMemberEntity member = memberCache.get(memberKey);
+                if (member == null) {
+                    member = classMemberDb.queryByClassAndUser(classId, writing.getUserId());
+                    if (member == null) {
+                        continue;
+                    }
+                    memberCache.put(memberKey, member);
+                }
+                if (member.getJoined() == null || member.getJoined() != 1) {
+                    continue;
+                }
+                if (homework.getPublishedAt() != null && member.getJoinedAt() != null
+                        && homework.getPublishedAt().isBefore(member.getJoinedAt())) {
+                    continue;
+                }
+                PendingWritingDTO dto = new PendingWritingDTO();
+                dto.setHomeworkId(homework.getId());
+                dto.setHomeworkTitle(homework.getTitle());
+                dto.setClassId(clazz.getId());
+                dto.setClassName(clazz.getName());
+                dto.setMemberId(member.getId());
+                dto.setStudentName(member.getDisplayName());
+                dto.setSubmittedAt(writing.getSubmittedAt());
+                result.add(dto);
+                break;
+            }
+        }
+        return result;
     }
 
     private ClassMemberEntity requireStudentMember(Long teacherId, HomeworkEntity homework, Long memberId) {

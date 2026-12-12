@@ -11,7 +11,7 @@
 |---|---|
 | 框架 | Expo SDK 58 / React Native 0.88 / TypeScript |
 | 路由 | Expo Router（文件路由） |
-| 登录 | 手机号免密登录（示例） |
+| 登录 | 手机号+密码登录，默认密码 `111111` |
 | 状态 | React Context（会话、主题、反馈） |
 | 安全存储 | `expo-secure-store` + 应用私有文件兜底 |
 | UI | 语义 Token + `src/components/base` 基座组件 |
@@ -54,7 +54,7 @@ app/
 |---|---|---|
 | `/` | `src/app/(tabs)/index.tsx` | 笔记列表（登录后首页） |
 | `/me` | `src/app/(tabs)/me.tsx` | 我的 |
-| `/login` | `src/app/login.tsx` | 手机号登录 |
+| `/login` | `src/app/login.tsx` | 手机号 + 密码登录（默认密码 `111111`） |
 | `/notes/new` | `src/app/notes/new.tsx` | 新建笔记 |
 | `/notes/[id]` | `src/app/notes/[id].tsx` | 笔记详情/编辑 |
 
@@ -82,7 +82,7 @@ app/
 - `SessionProvider` 负责恢复、登录、退出、刷新资料；
 - 登录态双写 SecureStore + 私有 JSON 文件，启动时取过期时间最晚的有效副本；
 - 登录失效由 `setUnauthorizedHandler` 统一清会话并跳转登录页；
-- 登录页只保留手机号免密登录；未注册手机号由后端自动创建账号。
+- 登录页使用手机号+密码登录，默认密码 `111111`；未注册手机号由后端自动创建账号。
 
 ## 6. UI 规范
 

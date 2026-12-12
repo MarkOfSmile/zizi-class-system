@@ -299,6 +299,46 @@ export interface HomeworkWritingState {
   photos: WritingPhoto[];
 }
 
+export interface PendingWriting {
+  homeworkId: string;
+  homeworkTitle: string;
+  classId: string;
+  className: string;
+  memberId: string;
+  studentName: string;
+  submittedAt?: string | null;
+}
+
+export interface PendingWritingCount {
+  /** 后端 Long 序列化为字符串 */
+  count: string;
+}
+
+export interface TeacherWritingDetail extends PendingWriting {
+  writing: HomeworkWritingState;
+}
+
+export interface ClassStudentHomework {
+  homeworkId: string;
+  title: string;
+  publishedAt: string;
+  dueAt: string;
+  listen: HomeworkListenState;
+  read: HomeworkTaskResults;
+  recite: HomeworkTaskResults;
+  writing: HomeworkWritingState;
+}
+
+export interface ClassStudentDetail {
+  classId: string;
+  className: string;
+  memberId: string;
+  displayName: string;
+  joined: boolean;
+  joinedAt?: string | null;
+  homeworks: ClassStudentHomework[];
+}
+
 export interface HomeworkSummary {
   id: string;
   classId: string;

@@ -94,7 +94,7 @@ G0 → 阶段1 后端 → G1 → 阶段2 APP/Web 开发 → G2（APP）/ G2W（W
 
 1. 启动 PostgreSQL 与后端，健康检查 `UP`；使用独立测试库或可重置本地库，测试数据自建自清，不动开发库真实数据；
 2. 按涉及端执行：
-   - APP：默认在 iOS 模拟器上使用 `dev-ios` 验证；仅当需求明确要求 Android 时使用 `test-app-fullstack`。构建、安装并启动 APP，手机号登录，按目标设计「验证方案」逐场景走通；
+   - APP：默认在 iOS 模拟器上使用 `dev-ios` 验证；仅当需求明确要求 Android 时使用 `test-app-fullstack`。构建、安装并启动 APP，手机号+密码登录，按目标设计「验证方案」逐场景走通；
    - Web 管理端：`cd admin-web && npm run dev`，用会话可用的浏览器自动化打开 `http://localhost:5173`，固定账号登录后逐场景走通；音频等场景按 WEB 开发规范留存证据；
 3. 逐场景截图、Network/接口响应、模拟器/浏览器/后端日志落 `logs/app-e2e/<ts>/` 或 `logs/web-e2e/<ts>/`；数据库核对结果一并留存；
 4. 主智能体亲自读子智能体回传的关键截图与原始输出裁决，不只看文字总结。

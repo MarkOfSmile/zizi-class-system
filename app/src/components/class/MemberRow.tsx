@@ -10,26 +10,34 @@ import { StatusTag } from '../base/Tags';
 export interface MemberRowProps {
   member: ClassMember;
   actions?: boolean;
+  onPress?: () => void;
   onRename?: () => void;
   onRemove?: () => void;
 }
 
-export function MemberRow({ member, actions, onRename, onRemove }: MemberRowProps) {
+export function MemberRow({ member, actions, onPress, onRename, onRemove }: MemberRowProps) {
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   return (
     <View style={styles.row}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{member.displayName.slice(0, 1)}</Text>
-      </View>
-      <View style={styles.main}>
-        <Text style={styles.name} numberOfLines={1}>
-          {member.displayName}
-        </Text>
-        <StatusTag tone={member.joined ? 'success' : 'neutral'}>
-          {member.joined ? '已加入' : '待加入'}
-        </StatusTag>
-      </View>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        style={({ pressed }) => [styles.mainTouch, pressed && onPress && styles.mainPressed]}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{member.displayName.slice(0, 1)}</Text>
+        </View>
+        <View style={styles.main}>
+          <Text style={styles.name} numberOfLines={1}>
+            {member.displayName}
+          </Text>
+          <StatusTag tone={member.joined ? 'success' : 'neutral'}>
+            {member.joined ? '已加入' : '待加入'}
+          </StatusTag>
+        </View>
+        {onPress ? <Text style={styles.chev}>›</Text> : null}
+      </Pressable>
       {actions ? (
         <View style={styles.actions}>
           {onRename ? (
@@ -60,6 +68,9 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: tokens.colors.line,
     },
+    mainTouch: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+    mainPressed: { opacity: 0.65 },
+    chev: { fontSize: 20, color: tokens.colors.fg3, marginTop: -1 },
     avatar: {
       width: 34,
       height: 34,

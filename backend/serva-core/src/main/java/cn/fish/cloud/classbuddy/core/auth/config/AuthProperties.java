@@ -19,4 +19,7 @@ public class AuthProperties {
 
     /** 令牌类型，写入 JWT 的 type 字段 */
     private String tokenType = "app";
+
+    /** APP 用户默认登录密码 */
+    private String defaultPassword = "111111";
 }
