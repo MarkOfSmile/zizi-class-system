@@ -21,8 +21,7 @@
 ```text
 backend/          Spring Boot 多模块后端（serva-boot 为启动模块，产物 classbuddy.jar）
 app/              Expo APP（Expo Router，src/ 结构）
-db/schema/pg/     PostgreSQL 结构脚本（001_init.sql）
-deploy/           本地 docker-compose 等运行资产
+db/schema/pg/     PostgreSQL 结构脚本（按序号执行）
 docs/规范/        研发规范（索引见 docs/README.md）
 docs/legacy/      旧 P1 文档
 legacy-data/      旧 P1 上传数据（不入 Git）
@@ -32,8 +31,10 @@ spike/data/       Phase 1 spike 素材说明（raw 不入 Git）
 ## 快速开始
 
 ```bash
-# 1. 数据库（首次启动自动执行 db/schema/pg/*.sql）
-docker compose -f deploy/docker-compose.yml up -d
+# 1. 数据库（本机 PostgreSQL 16；首次按序号执行全部结构脚本）
+for f in db/schema/pg/*.sql; do
+  psql "postgresql://classbuddy:classbuddy@127.0.0.1:5432/classbuddy" -f "$f"
+done
 
 # 2. 后端（默认 8080）
 mvn -f backend/pom.xml clean package -DskipTests

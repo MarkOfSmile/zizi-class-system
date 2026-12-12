@@ -11,7 +11,7 @@ description: serva 全栈真实联调：启动 PostgreSQL 与后端，在 Androi
 
 ## 前置
 
-- PostgreSQL 16：`docker compose -f deploy/docker-compose.yml up -d`（首次执行 `db/schema/pg/001_init.sql`）；
+- PostgreSQL 16：本机直接安装并已启动；首次按序号执行 `db/schema/pg/*.sql`；
 - 后端：`mvn -f backend/pom.xml clean package -DskipTests`；
 - Android：模拟器已启动且 `adb devices` 为 `device`，或真机已连接并开启 USB 调试；
 - APP：`cd app && npm install`。
@@ -40,7 +40,8 @@ logs/app-e2e/20261209-110000/
 ### 1. 启动数据库与后端
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d
+# 确认本机 PostgreSQL 16 可连接；首次按序号执行 db/schema/pg/*.sql
+psql "postgresql://classbuddy:classbuddy@127.0.0.1:5432/classbuddy" -c 'SELECT 1'
 mvn -f backend/pom.xml clean package -DskipTests
 java -jar backend/serva-boot/target/serva.jar > logs/app-e2e/<ts>/backend.log 2>&1 &
 ```

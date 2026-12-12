@@ -59,4 +59,4 @@ description: 编写、重构、审查或瘦身本仓库的 Markdown 文档（doc
 | 需求文档格式（PRD、用例、Gherkin） | `flow-prd` |
 | 领域术语表与 ADR | `doc-domain-modeling` |
 | 联调后 dated 设计文档并入权威设计 | `flow-docs-merge`（见 docs/规范/需求与交付流程.md）|
-| 其余 Markdown（docs/规范、docs/设计、模块 README、ci/*/README.md、deploy/README.md 等） | 本技能 |
+| 其余 Markdown（docs/规范、docs/设计、模块 README、ci/*/README.md 等） | 本技能 |

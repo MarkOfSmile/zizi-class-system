@@ -23,7 +23,6 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - `app/`：Expo Router APP（应用名「zizi英语」，Android package / iOS bundle id `cn.fish.cloud.classbuddy`）；`android/`、`ios/` 为生成目录，不入库；本地原生模块放 `app/modules/`。
 - `admin-web/`：React 19 + Vite + TypeScript + Ant Design 5 Web 管理端；`dist/`、`node_modules/` 不入库。
 - `db/schema/pg/`：PostgreSQL 结构脚本；表前缀 `cs_`。
-- `deploy/`：本地 docker-compose 等运行资产。
 - `docs/规范/`：研发规范，索引见 `docs/README.md`。
 - `docs/legacy/`：旧 P1 时期文档（LEARNING_REPORT_PLAN、BACKEND_REFACTOR 等），仅作历史参考。
 - `legacy-data/`：旧 P1 上传数据迁移处（不入 Git）。
@@ -34,7 +33,7 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 
 - 后端 Java 包名 `cn.fish.cloud.classbuddy`；后端分层与依赖铁律见 `docs/规范/后端模块架构规范.md`；端模块不直连 Mapper/Db，core 不知道端。
 - 配置前缀：`serva.file.*`、`serva.auth.*`、`serva.example.auth.*`、`serva.speech.*`、`serva.web-admin.*`；敏感值用环境变量（模板见 `.env.example`）。
-- 数据库固定 PostgreSQL 16，库 `classbuddy`，本地账号 `classbuddy`/`classbuddy`，schema `public`，结构脚本 `db/schema/pg/`；启动不自动迁移。
+- 数据库固定 PostgreSQL 16，直接安装在本机（不使用 Docker），库 `classbuddy`，本地账号 `classbuddy`/`classbuddy`，schema `public`，结构脚本 `db/schema/pg/`；启动不自动迁移，按序号用 `psql` 手动执行。
 - 接口统一 `/api/v1/**`，响应 `{code,message,traceId,data,pageParam}`；成功码字符串 `"200"`；Long 主键字符串化。
 - 文件一律客户端直传对象存储（申请登记凭证 → `PUT` 预签名地址 → 登记），读取走带时效的签名直链；服务器不接收、不中转文件，不写 multipart 接口。见 `docs/规范/文件存储规范.md`。
 - 错误码按 `docs/规范/错误码规范.md` 分段登记（11xxx 用户/认证、13xxx 文件、14xxx 班级/学生、15xxx 教材、16xxx 作业、17xxx 打卡、18xxx 语音评测、19xxx 周报、20xxx 词典），抛 `XxxErrorCode.toException()`，Controller 不 try-catch。

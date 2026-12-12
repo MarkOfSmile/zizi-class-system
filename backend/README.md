@@ -19,8 +19,10 @@ Spring Boot 3.5.7 / Java 17 多模块后端。模块职责、依赖矩阵与新�
 ## 运行
 
 ```bash
-# 数据库（仓库根目录执行）
-docker compose -f deploy/docker-compose.yml up -d
+# 数据库（仓库根目录执行；本机 PostgreSQL 16）
+for f in db/schema/pg/*.sql; do
+  psql "postgresql://classbuddy:classbuddy@127.0.0.1:5432/classbuddy" -f "$f"
+done
 
 # 编译 + 单测
 cd backend
