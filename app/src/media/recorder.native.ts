@@ -113,8 +113,10 @@ export function useSentenceRecorder(options: SentenceRecorderOptions = {}): Sent
     }
   }, []);
 
+  // setAudioModeAsync 在 iOS 是整体覆盖而非合并：复位时必须带上 playsInSilentMode，
+  // 否则会退回默认的 ambient 类别，录完一句后示范播放又被静音键压掉。
   const resetAudioMode = useCallback(() => {
-    setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+    setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
   }, []);
 
   const finish = useCallback(async (durationOverrideMs?: number): Promise<RecordedClip | null> => {
@@ -251,7 +253,7 @@ export function useSentenceRecorder(options: SentenceRecorderOptions = {}): Sent
     if (recordingRef.current) {
       recordingRef.current = false;
       recorder.stop().catch(() => undefined);
-      setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
     }
   }, [clearTimer, recorder]);
 

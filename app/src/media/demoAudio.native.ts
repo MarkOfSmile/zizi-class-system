@@ -1,7 +1,7 @@
 /**
  * 原生态范音频播放：expo-audio 播放整篇音频的指定区间。
  */
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface DemoAudioSource {
@@ -30,6 +30,11 @@ export function useDemoAudio(source: DemoAudioSource | null): DemoAudioControlle
       clearTimeout(endTimerRef.current);
       endTimerRef.current = null;
     }
+  }, []);
+
+  // iOS 上 expo-audio 默认是 ambient 类别，会被静音键压掉；示范音频在静音下也必须出声。
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
   }, []);
 
   useEffect(() => {

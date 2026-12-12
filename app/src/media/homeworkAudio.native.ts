@@ -1,7 +1,7 @@
 /**
  * 作业整篇音频播放：expo-audio 播放/暂停，不提供拖动进度。
  */
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface HomeworkAudioSource {
@@ -26,6 +26,11 @@ export function useHomeworkAudio(source: HomeworkAudioSource | null): HomeworkAu
   const [error, setError] = useState<string | null>(null);
   const sourceUriRef = useRef<string | null>(source?.uri ?? null);
   const mountedRef = useRef(true);
+
+  // iOS 上 expo-audio 默认是 ambient 类别，会被静音键压掉；课文音频在静音下也必须出声。
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const uri = source?.uri ?? null;
