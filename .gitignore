@@ -27,6 +27,7 @@ backend/**/target/
 *.key
 *.p12
 *.jks
+*密钥.csv
 
 # Android 产物与签名
 *.apk
