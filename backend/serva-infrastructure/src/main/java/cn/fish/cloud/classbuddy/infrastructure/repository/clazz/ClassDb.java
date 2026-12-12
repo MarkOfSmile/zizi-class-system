@@ -1,5 +1,7 @@
 package cn.fish.cloud.classbuddy.infrastructure.repository.clazz;
 
+import cn.fish.cloud.classbuddy.common.page.PageData;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 
 import java.util.List;
@@ -88,4 +90,22 @@ public interface ClassDb {
      * @return 影响行数
      */
     int remove(Long id);
+
+    /**
+     * 管理端班级分页查询。
+     *
+     * @param keyword  班级名/老师手机号/老师昵称模糊关键字，可为空
+     * @param pageNum  页码，从 1 开始
+     * @param pageSize 每页记录数
+     * @return 分页投影
+     */
+    PageData<ClassAdminRow> queryAdminPage(String keyword, long pageNum, long pageSize);
+
+    /**
+     * 按 id 查询管理端班级投影。
+     *
+     * @param id 班级 id
+     * @return 分页投影；不存在或已删除返回 null
+     */
+    ClassAdminRow queryAdminById(Long id);
 }

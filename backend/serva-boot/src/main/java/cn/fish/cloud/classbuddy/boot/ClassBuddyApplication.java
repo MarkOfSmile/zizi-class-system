@@ -15,7 +15,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
         "cn.fish.cloud.classbuddy.boot",
         "cn.fish.cloud.classbuddy.infrastructure",
         "cn.fish.cloud.classbuddy.core",
-        "cn.fish.cloud.classbuddy.webapp"
+        "cn.fish.cloud.classbuddy.webapp",
+        "cn.fish.cloud.classbuddy.webadmin"
 })
 @MapperScan(basePackages = "cn.fish.cloud.classbuddy.infrastructure.repository", markerInterface = BaseMapper.class)
 public class ClassBuddyApplication {

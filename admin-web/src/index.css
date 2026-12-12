@@ -1,0 +1,132 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #f5f5f5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+.admin-layout {
+  min-height: 100%;
+}
+
+.admin-sider {
+  border-right: 1px solid #f0f0f0;
+}
+
+.admin-brand {
+  padding: 20px 24px 16px;
+}
+
+.admin-brand-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f1f1f;
+}
+
+.admin-brand-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  padding: 0 24px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.admin-content {
+  padding: 24px;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.page-header-main {
+  min-width: 0;
+}
+
+.page-header-description {
+  display: block;
+  margin-top: 6px;
+}
+
+.page-header-extra {
+  flex-shrink: 0;
+}
+
+.page-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #fff5ef 0%, #f5f5f5 100%);
+}
+
+.login-card {
+  width: 400px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+.login-title {
+  margin-bottom: 4px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.login-subtitle {
+  margin-bottom: 24px;
+  color: #8c8c8c;
+}
+
+.sentence-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sentence-seq {
+  width: 32px;
+  padding-top: 6px;
+  color: #8c8c8c;
+  text-align: right;
+}
+
+.sentence-input {
+  flex: 1;
+}
+
+.timing-text {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unit-section + .unit-section {
+  margin-top: 24px;
+}

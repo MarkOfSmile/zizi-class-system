@@ -12,6 +12,11 @@ spring:
 serva:
   file:
     resources-path: ./target/test-files
+  web-admin:
+    username: admin
+    password: local-test-pw-2026
+    token-expiry-seconds: 43200
+    token-type: web-admin
   speech:
     provider: mock
   weekly-summary:

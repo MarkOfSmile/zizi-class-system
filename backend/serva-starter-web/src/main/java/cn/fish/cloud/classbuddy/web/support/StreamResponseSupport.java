@@ -1,4 +1,4 @@
-package cn.fish.cloud.classbuddy.webapp.common;
+package cn.fish.cloud.classbuddy.web.support;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
@@ -10,6 +10,8 @@ import java.io.OutputStream;
 
 /**
  * 媒体流响应工具：支持 HTTP Range 的音频流与整文件图片流。
+ *
+ * <p>位于 starter-web，供各端入口共用；不包含业务概念。</p>
  */
 public final class StreamResponseSupport {
 

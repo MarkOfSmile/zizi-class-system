@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.core.auth.AuthCoreService;
 import cn.fish.cloud.classbuddy.core.auth.config.AuthProperties;
 import cn.fish.cloud.classbuddy.core.auth.entity.LoginDTO;
 import cn.fish.cloud.classbuddy.core.errorcode.ExampleErrorCode;
+import cn.fish.cloud.classbuddy.core.errorcode.UserErrorCode;
 import cn.fish.cloud.classbuddy.core.user.support.UserConverter;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserEntity;
@@ -35,6 +36,10 @@ public class AuthCoreServiceImpl implements AuthCoreService {
         }
         UserEntity user = userDb.queryByPhone(normalized);
         if (user == null) {
+            // 已删除手机号不再自动注册，返回停用提示
+            if (userDb.queryByPhoneIncludingDeleted(normalized) != null) {
+                throw UserErrorCode.ACCOUNT_DISABLED.toException();
+            }
             user = register(normalized);
         }
         String token = JWTUtils.createToken(String.valueOf(user.getId()), authProperties.getTokenType(),

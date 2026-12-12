@@ -84,6 +84,14 @@ public interface ClassMemberDb {
     int removeByClass(Long classId);
 
     /**
+     * 逻辑删除用户全部班级成员关系（删除用户时使用）。
+     *
+     * @param userId 用户 id
+     * @return 影响行数
+     */
+    int removeByUserId(Long userId);
+
+    /**
      * 条件认领占位姓名。
      *
      * @param memberId    成员 id

@@ -57,6 +57,7 @@ class AuthCoreServiceImplTest {
     @Test
     void shouldRegisterWhenPhoneAbsent() {
         when(userDb.queryByPhone(PHONE)).thenReturn(null);
+        when(userDb.queryByPhoneIncludingDeleted(PHONE)).thenReturn(null);
         when(userDb.add(any(UserEntity.class))).thenAnswer(invocation -> {
             UserEntity entity = invocation.getArgument(0);
             entity.setId(200L);
@@ -69,6 +70,22 @@ class AuthCoreServiceImplTest {
         assertEquals(200L, login.getUser().getId());
         assertEquals(PHONE, login.getUser().getPhone());
         verify(userDb).add(any(UserEntity.class));
+    }
+
+    @Test
+    void shouldRejectDeletedPhoneWithoutRegister() {
+        UserEntity deleted = new UserEntity();
+        deleted.setId(300L);
+        deleted.setPhone(PHONE);
+        deleted.setDeleted(1);
+        when(userDb.queryByPhone(PHONE)).thenReturn(null);
+        when(userDb.queryByPhoneIncludingDeleted(PHONE)).thenReturn(deleted);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> authCoreService.phoneLogin(PHONE));
+
+        assertEquals("11006", exception.getCode());
+        verify(userDb, never()).add(any());
     }
 
     @Test

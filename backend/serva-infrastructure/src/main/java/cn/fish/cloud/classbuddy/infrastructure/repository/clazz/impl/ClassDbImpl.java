@@ -1,9 +1,13 @@
 package cn.fish.cloud.classbuddy.infrastructure.repository.clazz.impl;
 
+import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.mapper.ClassMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -81,5 +85,16 @@ public class ClassDbImpl implements ClassDb {
     @Override
     public int remove(Long id) {
         return id == null ? 0 : classMapper.deleteById(id);
+    }
+
+    @Override
+    public PageData<ClassAdminRow> queryAdminPage(String keyword, long pageNum, long pageSize) {
+        IPage<ClassAdminRow> result = classMapper.selectAdminPage(new Page<>(pageNum, pageSize), keyword);
+        return PageData.of(result.getRecords(), result.getCurrent(), result.getSize(), result.getTotal());
+    }
+
+    @Override
+    public ClassAdminRow queryAdminById(Long id) {
+        return id == null ? null : classMapper.selectAdminById(id);
     }
 }

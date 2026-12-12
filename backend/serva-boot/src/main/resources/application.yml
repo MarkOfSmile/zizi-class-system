@@ -45,8 +45,14 @@ serva:
     required-type: app
     exclude-paths:
       - /api/v1/auth/**
+      - /api/v1/web-admin/**
       - /actuator/**
       - /error
+  web-admin:
+    username: ${SERVA_WEB_ADMIN_USERNAME:admin}
+    password: ${SERVA_WEB_ADMIN_PASSWORD:admin123}
+    token-expiry-seconds: 43200
+    token-type: web-admin
   example:
     auth:
       token-expiry-seconds: 604800

@@ -18,6 +18,7 @@
         <module>serva-infrastructure</module>
         <module>serva-core</module>
         <module>serva-web-app</module>
+        <module>serva-web-admin</module>
         <module>serva-boot</module>
     </modules>
 

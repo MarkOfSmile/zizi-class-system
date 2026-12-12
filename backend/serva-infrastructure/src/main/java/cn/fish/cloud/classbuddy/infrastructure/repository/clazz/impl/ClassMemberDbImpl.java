@@ -84,6 +84,15 @@ public class ClassMemberDbImpl implements ClassMemberDb {
     }
 
     @Override
+    public int removeByUserId(Long userId) {
+        if (userId == null) {
+            return 0;
+        }
+        return classMemberMapper.delete(Wrappers.<ClassMemberEntity>lambdaQuery()
+                .eq(ClassMemberEntity::getUserId, userId));
+    }
+
+    @Override
     public int claim(Long memberId, Long classId, Long userId, String displayName, String nameSort,
                      LocalDateTime joinedAt) {
         return classMemberMapper.claim(memberId, classId, userId, displayName, nameSort, joinedAt);

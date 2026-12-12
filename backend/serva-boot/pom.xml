@@ -19,6 +19,10 @@
         </dependency>
         <dependency>
             <groupId>cn.fish.cloud</groupId>
+            <artifactId>serva-web-admin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.fish.cloud</groupId>
             <artifactId>serva-starter-web</artifactId>
         </dependency>
         <dependency>
