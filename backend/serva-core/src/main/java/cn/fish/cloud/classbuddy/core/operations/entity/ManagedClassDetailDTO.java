@@ -13,6 +13,9 @@ import java.util.List;
 @Setter
 public class ManagedClassDetailDTO extends ManagedClassDTO {
 
+    /** 班级教师，创建者在前 */
+    private List<ManagedClassTeacherDTO> teachers = new ArrayList<>();
+
     /** 成员列表（含待加入占位），按姓名排序键升序 */
     private List<ManagedClassMemberDTO> members = new ArrayList<>();
 }

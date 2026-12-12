@@ -129,7 +129,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="用户管理"
-        description="按手机号或昵称搜索；教师标记可随时调整，删除用户不可恢复。"
+        description="手机号首次登录默认为学生；可在此升级为教师。教师标记可随时调整，删除用户不可恢复。"
         extra={
           <Input.Search
             allowClear

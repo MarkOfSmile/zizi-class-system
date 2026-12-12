@@ -9,13 +9,16 @@ import cn.fish.cloud.classbuddy.core.operations.OperationsCoreService;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.core.operations.support.OperationsConverter;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTeacherEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserEntity;
@@ -24,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +48,8 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
 
     private final ClassMemberDb classMemberDb;
 
+    private final ClassTeacherDb classTeacherDb;
+
     private final ClazzCoreService clazzCoreService;
 
     private final TransactionTemplate transactionTemplate;
@@ -58,7 +64,7 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
     @Override
     public ManagedUserDTO setTeacher(Long userId, boolean teacher) {
         UserEntity user = requireUser(userId);
-        if (!teacher && classDb.countByTeacher(userId) > 0) {
+        if (!teacher && hasTeachingClasses(userId)) {
             throw UserErrorCode.HAS_CLASSES.toException();
         }
         user.setIsTeacher(teacher ? 1 : 0);
@@ -69,11 +75,12 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
     @Override
     public void deleteUser(Long userId) {
         requireUser(userId);
-        if (classDb.countByTeacher(userId) > 0) {
+        if (hasTeachingClasses(userId)) {
             throw UserErrorCode.HAS_CLASSES.toException();
         }
         transactionTemplate.executeWithoutResult(status -> {
             classMemberDb.removeByUserId(userId);
+            classTeacherDb.removeByUser(userId);
             if (userDb.remove(userId) == 0) {
                 throw ExampleErrorCode.USER_NOT_FOUND.toException();
             }
@@ -104,7 +111,37 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
         List<ManagedClassMemberDTO> memberDtos = members.stream()
                 .map(member -> OperationsConverter.toManagedMember(member, users.get(member.getUserId())))
                 .toList();
-        return OperationsConverter.toManagedClassDetail(row, memberDtos);
+        List<ManagedClassTeacherDTO> teachers = new ArrayList<>();
+        ManagedClassTeacherDTO owner = new ManagedClassTeacherDTO();
+        owner.setUserId(row.getTeacherId());
+        owner.setPhone(row.getTeacherPhone());
+        owner.setNickname(row.getTeacherNickname());
+        owner.setOwner(true);
+        teachers.add(owner);
+        List<ClassTeacherEntity> relations = classTeacherDb.queryByClass(classId);
+        if (!relations.isEmpty()) {
+            List<Long> teacherIds = relations.stream()
+                    .map(ClassTeacherEntity::getUserId)
+                    .distinct()
+                    .toList();
+            Map<Long, UserEntity> teacherUsers = new HashMap<>();
+            for (UserEntity user : userDb.queryByIds(teacherIds)) {
+                teacherUsers.put(user.getId(), user);
+            }
+            for (ClassTeacherEntity relation : relations) {
+                UserEntity user = teacherUsers.get(relation.getUserId());
+                if (user == null) {
+                    continue;
+                }
+                ManagedClassTeacherDTO teacher = new ManagedClassTeacherDTO();
+                teacher.setUserId(user.getId());
+                teacher.setPhone(user.getPhone());
+                teacher.setNickname(user.getNickname());
+                teacher.setOwner(false);
+                teachers.add(teacher);
+            }
+        }
+        return OperationsConverter.toManagedClassDetail(row, teachers, memberDtos);
     }
 
     @Override
@@ -125,6 +162,10 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
     public void deleteClass(Long classId) {
         ClassEntity entity = requireClass(classId);
         clazzCoreService.delete(entity.getTeacherId(), classId);
+    }
+
+    private boolean hasTeachingClasses(Long userId) {
+        return classDb.countByTeacher(userId) > 0 || classTeacherDb.countByUser(userId) > 0;
     }
 
     private UserEntity requireUser(Long userId) {

@@ -13,6 +13,9 @@ import java.util.List;
 @Setter
 public class WebAdminClassDetailResponse extends WebAdminClassResponse {
 
+    /** 班级教师，创建者在前 */
+    private List<WebAdminClassTeacherResponse> teachers = new ArrayList<>();
+
     /** 成员列表（含待加入占位） */
     private List<WebAdminClassMemberResponse> members = new ArrayList<>();
 }

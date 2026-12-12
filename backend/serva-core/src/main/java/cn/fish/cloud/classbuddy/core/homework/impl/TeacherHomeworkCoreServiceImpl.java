@@ -1,6 +1,7 @@
 package cn.fish.cloud.classbuddy.core.homework.impl;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
+import cn.fish.cloud.classbuddy.core.clazz.support.ClassTeacherAccessSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.HomeworkErrorCode;
 import cn.fish.cloud.classbuddy.core.file.FileCoreService;
 import cn.fish.cloud.classbuddy.core.homework.TeacherHomeworkCoreService;
@@ -72,6 +73,8 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
     private final ClassDb classDb;
 
     private final ClassMemberDb classMemberDb;
+
+    private final ClassTeacherAccessSupport classTeacherAccessSupport;
 
     private final LessonDb lessonDb;
 
@@ -184,7 +187,7 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
             throw HomeworkErrorCode.PAGE_INVALID.toException();
         }
         ClassEntity clazz = classId == null ? null : classDb.queryById(classId);
-        if (clazz == null || teacherId == null || !teacherId.equals(clazz.getTeacherId())) {
+        if (!classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
             throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
         }
         List<Long> homeworkIds = homeworkClassDb.queryByClass(classId).stream()
@@ -204,7 +207,7 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
 
     @Override
     public HomeworkWritingDTO gradeWriting(Long teacherId, Long homeworkId, Long memberId, Boolean passed) {
-        HomeworkEntity homework = homeworkAccessSupport.requireOwnedHomework(teacherId, homeworkId);
+        HomeworkEntity homework = homeworkAccessSupport.requireTeacherHomework(teacherId, homeworkId);
         ClassMemberEntity member = requireStudentMember(teacherId, homework, memberId);
         if (passed == null) {
             throw HomeworkErrorCode.WRITING_GRADE_INVALID.toException();
@@ -403,7 +406,8 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
             throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
         }
         for (ClassEntity clazz : homeworkAccessSupport.targetClasses(homework.getId())) {
-            if (!clazz.getId().equals(member.getClassId()) || !teacherId.equals(clazz.getTeacherId())) {
+            if (!clazz.getId().equals(member.getClassId())
+                    || !classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
                 continue;
             }
             return member;

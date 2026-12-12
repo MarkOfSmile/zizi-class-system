@@ -6,7 +6,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../api/client';
 import { teacherApi } from '../../../api/teacher';
-import type { ClassDetail, ClassMember, HomeworkEditDetail } from '../../../api/types';
+import type { ClassDetail, ClassMember, ClassTeacher, HomeworkEditDetail } from '../../../api/types';
 import {
   Card,
   DangerButton,
@@ -43,8 +43,10 @@ export default function TeacherClassDetailScreen() {
   const [homeworks, setHomeworks] = useState<HomeworkEditDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [addMode, setAddMode] = useState<'phone' | 'placeholder' | null>(null);
   const [newMemberName, setNewMemberName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newStudentName, setNewStudentName] = useState('');
   const [savingMember, setSavingMember] = useState(false);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -82,13 +84,53 @@ export default function TeacherClassDetailScreen() {
     try {
       await teacherApi.members.add(classId, name);
       setNewMemberName('');
-      setAdding(false);
+      setAddMode(null);
       await load();
       toast('已添加待加入学生');
     } catch (err) {
       toast(errorMessage(err));
     } finally {
       setSavingMember(false);
+    }
+  };
+
+  const addMemberByPhone = async () => {
+    const phone = newPhone.trim();
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      toast('请输入正确的手机号');
+      return;
+    }
+    setSavingMember(true);
+    try {
+      const result = await teacherApi.members.addByPhone(classId, phone, newStudentName.trim() || undefined);
+      setNewPhone('');
+      setNewStudentName('');
+      setAddMode(null);
+      await load();
+      toast(result.type === 'teacher' ? '已添加班级教师' : '已添加学生');
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setSavingMember(false);
+    }
+  };
+
+  const removeTeacher = async (teacher: ClassTeacher) => {
+    const confirmed = await confirm({
+      title: '移出教师',
+      message: '移出后该教师将无法查看本班作业和周汇总，也无法再批改本班作业。',
+      confirmText: '移出',
+      danger: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await teacherApi.teachers.remove(classId, teacher.userId);
+      await load();
+      toast('已移出教师');
+    } catch (err) {
+      toast(errorMessage(err));
     }
   };
 
@@ -197,19 +239,21 @@ export default function TeacherClassDetailScreen() {
       header={
         <NavBar
           title={detail.name}
-          subtitle={`${detail.memberCount} 人 · 已加入 ${detail.joinedCount}`}
+          subtitle={`${detail.memberCount} 人 · 已加入 ${detail.joinedCount}${detail.owner ? '' : ' · 协作班级'}`}
           onBack={() => router.back()}
-          rightText="改名"
-          onRight={() => setEdit({ type: 'class', value: detail.name })}
+          rightText={detail.owner ? '改名' : undefined}
+          onRight={detail.owner ? () => setEdit({ type: 'class', value: detail.name }) : undefined}
         />
       }
     >
       <View style={styles.actionRow}>
-        <SecondaryButton
-          title="发布作业"
-          onPress={() => router.push(`/teacher/homeworks/edit?classId=${classId}`)}
-          style={styles.actionButton}
-        />
+        {detail.owner ? (
+          <SecondaryButton
+            title="发布作业"
+            onPress={() => router.push(`/teacher/homeworks/edit?classId=${classId}`)}
+            style={styles.actionButton}
+          />
+        ) : null}
         <SecondaryButton
           title="周汇总"
           onPress={() => router.push(`/teacher/classes/${classId}/summary`)}
@@ -219,14 +263,104 @@ export default function TeacherClassDetailScreen() {
 
       <InviteCodeCard className={detail.name} inviteCode={detail.inviteCode} />
 
+      <SectionHeader
+        title="班级教师"
+        rightNode={
+          detail.owner ? (
+            <Pressable onPress={() => setAddMode((current) => (current ? null : 'phone'))} hitSlop={8}>
+              <Text style={styles.link}>{addMode ? '取消' : '添加成员'}</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
+      {addMode ? (
+        <Card padding={12} style={styles.addCard}>
+          <View style={styles.modeRow}>
+            <Pressable onPress={() => setAddMode('phone')} hitSlop={6}>
+              <Text style={[styles.modeText, addMode === 'phone' && styles.modeTextActive]}>手机号添加</Text>
+            </Pressable>
+            <Pressable onPress={() => setAddMode('placeholder')} hitSlop={6}>
+              <Text style={[styles.modeText, addMode === 'placeholder' && styles.modeTextActive]}>
+                预录学生姓名
+              </Text>
+            </Pressable>
+          </View>
+          {addMode === 'phone' ? (
+            <>
+              <TextField
+                label="手机号"
+                value={newPhone}
+                onChangeText={setNewPhone}
+                placeholder="输入教师或学生手机号"
+                keyboardType="phone-pad"
+                maxLength={11}
+              />
+              <TextField
+                label="学生姓名（可选）"
+                value={newStudentName}
+                onChangeText={setNewStudentName}
+                placeholder="不填则使用用户昵称"
+                maxLength={20}
+              />
+              <Text style={styles.hint}>教师账号自动加入为班级教师，普通账号直接加入为学生。</Text>
+              <PrimaryButton
+                title="添加成员"
+                onPress={() => void addMemberByPhone()}
+                loading={savingMember}
+                block
+              />
+            </>
+          ) : (
+            <>
+              <TextField
+                label="学生姓名"
+                value={newMemberName}
+                onChangeText={setNewMemberName}
+                placeholder="预录姓名，学生加入时可认领"
+                maxLength={20}
+              />
+              <PrimaryButton
+                title="添加待加入学生"
+                onPress={() => void addMember()}
+                loading={savingMember}
+                block
+              />
+            </>
+          )}
+        </Card>
+      ) : null}
+      <Card padding={2}>
+        {detail.teachers.map((teacher) => (
+          <View key={teacher.userId} style={styles.teacherRow}>
+            <View style={styles.teacherMain}>
+              <View style={styles.teacherNameRow}>
+                <Text style={styles.teacherName}>{teacher.displayName}</Text>
+                <StatusTag tone={teacher.owner ? 'accent' : 'success'}>
+                  {teacher.owner ? '创建者' : '教师'}
+                </StatusTag>
+              </View>
+              <Text style={styles.teacherPhone}>{teacher.phone}</Text>
+            </View>
+            {detail.owner && !teacher.owner ? (
+              <Pressable onPress={() => void removeTeacher(teacher)} hitSlop={8}>
+                <Text style={styles.removeLink}>移出</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+      </Card>
+
       <SectionHeader title="已发布作业" />
       <Card padding={2}>
         {homeworks.length === 0 ? (
-          <Text style={styles.emptyText}>还没有发布作业，点上方「发布作业」开始。</Text>
+          <Text style={styles.emptyText}>
+            {detail.owner ? '还没有发布作业，点上方「发布作业」开始。' : '本班还没有发布作业。'}
+          </Text>
         ) : (
           homeworks.map((homework) => (
             <Pressable
               key={homework.id}
+              disabled={!detail.owner}
               onPress={() => router.push(`/teacher/homeworks/edit?homeworkId=${homework.id}`)}
               style={({ pressed }) => [styles.homeworkRow, pressed && styles.homeworkPressed]}
             >
@@ -238,7 +372,7 @@ export default function TeacherClassDetailScreen() {
                   {formatDateTime(homework.publishedAt)} · {homework.lessons.length} 篇课文
                 </Text>
               </View>
-              <Text style={styles.link}>编辑</Text>
+              {detail.owner ? <Text style={styles.link}>编辑</Text> : null}
             </Pressable>
           ))
         )}
@@ -247,32 +381,27 @@ export default function TeacherClassDetailScreen() {
       <SectionHeader
         title="学生名单"
         rightNode={
-          <Pressable onPress={() => setAdding((current) => !current)} hitSlop={8}>
-            <Text style={styles.link}>{adding ? '取消' : '添加学生'}</Text>
-          </Pressable>
+          detail.owner ? (
+            <Pressable
+              onPress={() => setAddMode((current) => (current === 'placeholder' ? null : 'placeholder'))}
+              hitSlop={8}
+            >
+              <Text style={styles.link}>预录姓名</Text>
+            </Pressable>
+          ) : undefined
         }
       />
-      {adding ? (
-        <Card padding={12} style={styles.addCard}>
-          <TextField
-            label="学生姓名"
-            value={newMemberName}
-            onChangeText={setNewMemberName}
-            placeholder="预录姓名，学生加入时可认领"
-            maxLength={20}
-          />
-          <PrimaryButton title="添加" onPress={() => void addMember()} loading={savingMember} block />
-        </Card>
-      ) : null}
       <Card padding={2}>
         {detail.members.length === 0 ? (
-          <Text style={styles.emptyText}>还没有学生，点右上「添加学生」预录姓名，或直接分享邀请码。</Text>
+          <Text style={styles.emptyText}>
+            {detail.owner ? '还没有学生，可添加成员、预录姓名，或直接分享邀请码。' : '本班还没有学生。'}
+          </Text>
         ) : (
           detail.members.map((member) => (
             <MemberRow
               key={member.id}
               member={member}
-              actions
+              actions={detail.owner}
               onRename={() => setEdit({ type: 'member', memberId: member.id, value: member.displayName })}
               onRemove={() => void removeMember(member)}
             />
@@ -280,16 +409,20 @@ export default function TeacherClassDetailScreen() {
         )}
       </Card>
 
-      <SectionHeader title="班级设置" />
-      <Card padding={16} style={styles.settings}>
-        <SecondaryButton title="重新生成邀请码" onPress={() => void regenerate()} block />
-        <DangerButton title="删除班级" onPress={() => void removeClass()} block />
-        {detail.latestSummaryStatus !== null && detail.latestSummaryStatus !== undefined ? (
-          <StatusTag tone={detail.latestSummaryStatus === 1 ? 'success' : 'pending'}>
-            最近汇总{detail.latestSummaryStatus === 1 ? '已定稿' : '更新中'}
-          </StatusTag>
-        ) : null}
-      </Card>
+      {detail.owner ? (
+        <>
+          <SectionHeader title="班级设置" />
+          <Card padding={16} style={styles.settings}>
+            <SecondaryButton title="重新生成邀请码" onPress={() => void regenerate()} block />
+            <DangerButton title="删除班级" onPress={() => void removeClass()} block />
+            {detail.latestSummaryStatus !== null && detail.latestSummaryStatus !== undefined ? (
+              <StatusTag tone={detail.latestSummaryStatus === 1 ? 'success' : 'pending'}>
+                最近汇总{detail.latestSummaryStatus === 1 ? '已定稿' : '更新中'}
+              </StatusTag>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
 
       <Modal visible={edit !== null} transparent animationType="fade" onRequestClose={() => setEdit(null)}>
         <View style={styles.mask}>
@@ -324,6 +457,29 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     actionButton: { flex: 1 },
     link: { fontSize: 12, fontWeight: '600', color: tokens.colors.accent },
     addCard: { gap: 10 },
+    hint: { fontSize: 11, lineHeight: 17, color: tokens.colors.fg3 },
+    modeRow: { flexDirection: 'row', gap: 18 },
+    modeText: { fontSize: 13, fontWeight: '600', color: tokens.colors.fg3, paddingBottom: 4 },
+    modeTextActive: {
+      color: tokens.colors.accent,
+      borderBottomWidth: 2,
+      borderBottomColor: tokens.colors.accent,
+    },
+    teacherRow: {
+      minHeight: 58,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.colors.line,
+    },
+    teacherMain: { flex: 1, gap: 4 },
+    teacherNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    teacherName: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
+    teacherPhone: { fontSize: 11, color: tokens.colors.fg3 },
+    removeLink: { fontSize: 12, fontWeight: '600', color: tokens.colors.danger },
     emptyText: { padding: 16, fontSize: 12, lineHeight: 19, color: tokens.colors.fg3 },
     homeworkRow: {
       minHeight: 56,

@@ -20,7 +20,11 @@ public enum ClassErrorCode implements ErrorCode {
     MEMBER_NOT_FOUND("14008", "成员不存在或无权访问"),
     MEMBER_NAME_INVALID("14009", "请填写学生姓名（不超过20个字）"),
     PLACEHOLDER_CLAIMED("14010", "该姓名已被认领，请刷新后重试"),
-    PAGE_INVALID("14011", "分页参数不合法");
+    PAGE_INVALID("14011", "分页参数不合法"),
+    TEACHER_ALREADY_IN_CLASS("14012", "该教师已在班级中"),
+    TEACHER_LIMIT_REACHED("14013", "班级教师数量已达上限"),
+    USER_ALREADY_IN_CLASS("14014", "该用户已在班级中"),
+    TEACHER_NOT_FOUND("14015", "班级教师不存在");
 
     private final String code;
 

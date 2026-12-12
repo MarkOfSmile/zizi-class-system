@@ -17,7 +17,7 @@ public enum UserErrorCode implements ErrorCode {
     TEACHER_REQUIRED("11004", "无老师权限"),
     LOGIN_FAILED("11005", "账号或密码错误"),
     ACCOUNT_DISABLED("11006", "账号已停用"),
-    HAS_CLASSES("11007", "该用户名下有班级，请先删除班级"),
+    HAS_CLASSES("11007", "该用户名下有班级，请先处理班级"),
     PAGE_INVALID("11008", "分页参数不合法");
 
     private final String code;

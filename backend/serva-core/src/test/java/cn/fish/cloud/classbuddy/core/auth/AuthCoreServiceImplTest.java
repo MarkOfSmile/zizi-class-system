@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,6 +70,7 @@ class AuthCoreServiceImplTest {
         assertNotNull(login.getToken());
         assertEquals(200L, login.getUser().getId());
         assertEquals(PHONE, login.getUser().getPhone());
+        assertFalse(login.getUser().isTeacher());
         verify(userDb).add(any(UserEntity.class));
     }
 

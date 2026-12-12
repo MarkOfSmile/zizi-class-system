@@ -3,9 +3,11 @@ package cn.fish.cloud.classbuddy.webadmin.clazz.converter;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassTeacherDTO;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassDetailResponse;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassMemberResponse;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassResponse;
+import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassTeacherResponse;
 
 /**
  * 管理端班级响应转换器。
@@ -42,8 +44,28 @@ public final class WebAdminClassConverter {
         }
         WebAdminClassDetailResponse response = new WebAdminClassDetailResponse();
         fill(response, dto);
+        response.setTeachers(dto.getTeachers() == null ? null
+                : dto.getTeachers().stream().map(WebAdminClassConverter::toTeacherResponse).toList());
         response.setMembers(dto.getMembers() == null ? null
                 : dto.getMembers().stream().map(WebAdminClassConverter::toMemberResponse).toList());
+        return response;
+    }
+
+    /**
+     * 教师业务对象转响应。
+     *
+     * @param dto 教师业务对象
+     * @return 教师响应；入参为空时返回 null
+     */
+    public static WebAdminClassTeacherResponse toTeacherResponse(ManagedClassTeacherDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        WebAdminClassTeacherResponse response = new WebAdminClassTeacherResponse();
+        response.setUserId(dto.getUserId());
+        response.setPhone(dto.getPhone());
+        response.setNickname(dto.getNickname());
+        response.setOwner(dto.isOwner());
         return response;
     }
 

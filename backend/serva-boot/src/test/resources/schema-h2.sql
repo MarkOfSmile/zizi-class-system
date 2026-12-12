@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS cs_homework_lesson;
 DROP TABLE IF EXISTS cs_homework_class;
 DROP TABLE IF EXISTS cs_homework;
 DROP TABLE IF EXISTS cs_class_member;
+DROP TABLE IF EXISTS cs_class_teacher;
 DROP TABLE IF EXISTS cs_class;
 DROP TABLE IF EXISTS cs_reading_record;
 DROP TABLE IF EXISTS cs_lesson_sentence;
@@ -139,6 +140,19 @@ CREATE TABLE cs_class
 
 CREATE INDEX idx_cs_class_teacher_name ON cs_class (teacher_id, name);
 CREATE INDEX idx_cs_class_invite_code ON cs_class (invite_code);
+
+CREATE TABLE cs_class_teacher
+(
+    id         BIGINT PRIMARY KEY,
+    class_id   BIGINT    NOT NULL,
+    user_id    BIGINT    NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted    SMALLINT  NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_cs_class_teacher_class_user ON cs_class_teacher (class_id, user_id);
+CREATE INDEX idx_cs_class_teacher_user ON cs_class_teacher (user_id);
 
 CREATE TABLE cs_class_member
 (

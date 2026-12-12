@@ -95,7 +95,7 @@ export function ClassesPage() {
   const columns: ColumnsType<AdminClass> = [
     { title: '班级名称', dataIndex: 'name', width: 180 },
     {
-      title: '老师',
+      title: '创建老师',
       width: 200,
       render: (_, row) => (
         <div>

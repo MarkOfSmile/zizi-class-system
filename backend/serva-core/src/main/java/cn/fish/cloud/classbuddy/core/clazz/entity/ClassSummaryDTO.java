@@ -33,6 +33,9 @@ public class ClassSummaryDTO {
     /** 最近周汇总状态：0 更新中，1 已定稿，空表示无汇总 */
     private Integer latestSummaryStatus;
 
+    /** 当前查看者是否班级创建者 */
+    private boolean owner;
+
     /** 创建时间 */
     private LocalDateTime createdAt;
 }

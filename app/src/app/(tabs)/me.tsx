@@ -113,27 +113,6 @@ export default function MeScreen() {
         </>
       ) : null}
 
-      {profile?.admin === true ? (
-        <>
-          <SectionHeader title="管理" />
-          <Card>
-            <Pressable
-              testID="me-admin-entry"
-              onPress={() => router.push('/admin/textbooks')}
-              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
-            >
-              <IconTile icon="layers" tone="blue" size={36} iconSize={20} />
-              <View style={styles.entryMain}>
-                <Text style={styles.entryTitle}>课本管理</Text>
-                <Text style={styles.entrySubtitle}>维护课本、课文和示范音频</Text>
-              </View>
-              <StatusTag tone="accent">仅管理员</StatusTag>
-              <Text style={styles.chev}>›</Text>
-            </Pressable>
-          </Card>
-        </>
-      ) : null}
-
       <SectionHeader title="外观" />
       <Card padding={16}>
         <Segmented<ThemeMode>

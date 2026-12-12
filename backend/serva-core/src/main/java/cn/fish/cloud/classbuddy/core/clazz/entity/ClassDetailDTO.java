@@ -13,6 +13,9 @@ import java.util.List;
 @Setter
 public class ClassDetailDTO extends ClassSummaryDTO {
 
-    /** 成员名单（含待加入占位），按姓名排序键升序 */
+    /** 班级教师，创建者在前 */
+    private List<ClassTeacherDTO> teachers = new ArrayList<>();
+
+    /** 学生名单（含待加入占位），按姓名排序键升序 */
     private List<ClassMemberDTO> members = new ArrayList<>();
 }

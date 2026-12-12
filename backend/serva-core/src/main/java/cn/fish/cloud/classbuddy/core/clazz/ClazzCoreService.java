@@ -1,6 +1,7 @@
 package cn.fish.cloud.classbuddy.core.clazz;
 
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
@@ -76,6 +77,26 @@ public interface ClazzCoreService {
      * @return 新建成员
      */
     ClassMemberDTO addPlaceholder(Long teacherId, Long classId, String displayName);
+
+    /**
+     * 按手机号添加班级成员：教师账号加入为协作教师，普通账号加入为学生。
+     *
+     * @param teacherId   操作老师用户 id（须为班级创建者）
+     * @param classId     班级 id
+     * @param phone       目标用户手机号
+     * @param displayName 学生显示姓名，可为空；为空时使用用户昵称
+     * @return 添加结果
+     */
+    ClassMemberAddResultDTO addMemberByPhone(Long teacherId, Long classId, String phone, String displayName);
+
+    /**
+     * 移出协作教师：仅班级创建者可操作，创建者本人不可移出。
+     *
+     * @param teacherId 操作老师用户 id（须为班级创建者）
+     * @param classId   班级 id
+     * @param userId    被移出的教师用户 id
+     */
+    void removeTeacher(Long teacherId, Long classId, Long userId);
 
     /**
      * 修改成员显示姓名。

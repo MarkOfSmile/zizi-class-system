@@ -1,13 +1,17 @@
 package cn.fish.cloud.classbuddy.webapp.clazz.converter;
 
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinPreviewDTO;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.AddMemberByPhoneResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassTeacherResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinPreviewResponse;
@@ -48,8 +52,45 @@ public final class ClassConverter {
         }
         ClassDetailResponse response = new ClassDetailResponse();
         copy(dto, response);
+        response.setTeachers(dto.getTeachers() == null ? java.util.List.of()
+                : dto.getTeachers().stream().map(ClassConverter::toTeacherResponse).toList());
         response.setMembers(dto.getMembers() == null ? java.util.List.of()
                 : dto.getMembers().stream().map(ClassConverter::toMemberResponse).toList());
+        return response;
+    }
+
+    /**
+     * 班级教师业务对象转响应。
+     *
+     * @param dto 班级教师
+     * @return 班级教师响应；入参为空时返回 null
+     */
+    public static ClassTeacherResponse toTeacherResponse(ClassTeacherDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        ClassTeacherResponse response = new ClassTeacherResponse();
+        response.setUserId(dto.getUserId());
+        response.setDisplayName(dto.getDisplayName());
+        response.setPhone(dto.getPhone());
+        response.setOwner(dto.isOwner());
+        return response;
+    }
+
+    /**
+     * 按手机号添加成员结果转响应。
+     *
+     * @param dto 添加结果
+     * @return 添加响应；入参为空时返回 null
+     */
+    public static AddMemberByPhoneResponse toAddMemberResponse(ClassMemberAddResultDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        AddMemberByPhoneResponse response = new AddMemberByPhoneResponse();
+        response.setType(dto.getType());
+        response.setTeacher(toTeacherResponse(dto.getTeacher()));
+        response.setMember(toMemberResponse(dto.getMember()));
         return response;
     }
 
@@ -131,6 +172,7 @@ public final class ClassConverter {
         response.setJoinedCount(dto.getJoinedCount());
         response.setPendingHomeworkCount(dto.getPendingHomeworkCount());
         response.setLatestSummaryStatus(dto.getLatestSummaryStatus());
+        response.setOwner(dto.isOwner());
         response.setCreatedAt(dto.getCreatedAt());
     }
 }

@@ -1,6 +1,7 @@
 package cn.fish.cloud.classbuddy.core.summary.impl;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
+import cn.fish.cloud.classbuddy.core.clazz.support.ClassTeacherAccessSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.SummaryErrorCode;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkTaskSupport;
@@ -49,19 +50,21 @@ public class WeeklySummaryQueryCoreServiceImpl implements WeeklySummaryQueryCore
 
     private final HomeworkTaskSupport homeworkTaskSupport;
 
+    private final ClassTeacherAccessSupport classTeacherAccessSupport;
+
     @Override
     public PageData<WeeklySummaryDTO> listForTeacher(Long teacherId, Long classId, long pageNum, long pageSize) {
         if (pageNum < 1 || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
             throw SummaryErrorCode.PAGE_INVALID.toException();
         }
-        ClassEntity clazz = requireOwnedClass(teacherId, classId);
+        ClassEntity clazz = requireTeacherClass(teacherId, classId);
         PageData<WeeklySummaryEntity> page = weeklySummaryDb.queryPageByClass(classId, pageNum, pageSize);
         return page.map(entity -> toDto(entity, clazz.getName(), List.of()));
     }
 
     @Override
     public WeeklySummaryDTO detailForTeacher(Long teacherId, Long summaryId) {
-        WeeklySummaryEntity summary = requireOwnedSummary(teacherId, summaryId);
+        WeeklySummaryEntity summary = requireTeacherSummary(teacherId, summaryId);
         ClassEntity clazz = classDb.queryById(summary.getClassId());
         List<SummaryRowDTO> rows = new ArrayList<>();
         for (WeeklySummaryRowEntity row : weeklySummaryRowDb.queryBySummary(summaryId)) {
@@ -72,7 +75,7 @@ public class WeeklySummaryQueryCoreServiceImpl implements WeeklySummaryQueryCore
 
     @Override
     public SummaryStudentDetailDTO studentDetailForTeacher(Long teacherId, Long summaryId, Long memberId) {
-        WeeklySummaryEntity summary = requireOwnedSummary(teacherId, summaryId);
+        WeeklySummaryEntity summary = requireTeacherSummary(teacherId, summaryId);
         WeeklySummaryRowEntity row = memberId == null ? null
                 : weeklySummaryRowDb.queryBySummaryAndMember(summaryId, memberId);
         ClassMemberEntity member = memberId == null ? null : classMemberDb.queryById(memberId);
@@ -108,21 +111,21 @@ public class WeeklySummaryQueryCoreServiceImpl implements WeeklySummaryQueryCore
         return detail;
     }
 
-    private WeeklySummaryEntity requireOwnedSummary(Long teacherId, Long summaryId) {
+    private WeeklySummaryEntity requireTeacherSummary(Long teacherId, Long summaryId) {
         WeeklySummaryEntity summary = summaryId == null ? null : weeklySummaryDb.queryById(summaryId);
         if (summary == null) {
             throw SummaryErrorCode.SUMMARY_NOT_FOUND.toException();
         }
         ClassEntity clazz = classDb.queryById(summary.getClassId());
-        if (clazz == null || teacherId == null || !teacherId.equals(clazz.getTeacherId())) {
+        if (!classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
             throw SummaryErrorCode.SUMMARY_NOT_FOUND.toException();
         }
         return summary;
     }
 
-    private ClassEntity requireOwnedClass(Long teacherId, Long classId) {
+    private ClassEntity requireTeacherClass(Long teacherId, Long classId) {
         ClassEntity clazz = classId == null ? null : classDb.queryById(classId);
-        if (clazz == null || teacherId == null || !teacherId.equals(clazz.getTeacherId())) {
+        if (!classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
             throw SummaryErrorCode.SUMMARY_NOT_FOUND.toException();
         }
         return clazz;

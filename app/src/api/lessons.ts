@@ -22,6 +22,4 @@ export const lessonsApi = {
     id,
     () => request<LessonDetail>(`/api/v1/lessons/${id}`),
   ),
-
-  fetchAudio: fetchLessonAudio,
 };

@@ -10,6 +10,7 @@ import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.core.operations.impl.OperationsCoreServiceImpl;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
@@ -60,6 +61,9 @@ class OperationsCoreServiceImplTest {
     private ClassMemberDb classMemberDb;
 
     @Mock
+    private ClassTeacherDb classTeacherDb;
+
+    @Mock
     private ClazzCoreService clazzCoreService;
 
     @Mock
@@ -70,7 +74,7 @@ class OperationsCoreServiceImplTest {
     @BeforeEach
     void setUp() {
         operationsCoreService = new OperationsCoreServiceImpl(userDb, classDb, classMemberDb,
-                clazzCoreService, transactionTemplate);
+                classTeacherDb, clazzCoreService, transactionTemplate);
     }
 
     @Test
@@ -99,6 +103,19 @@ class OperationsCoreServiceImplTest {
     void shouldRejectCancelTeacherWhenHasClasses() {
         when(userDb.queryById(USER_ID)).thenReturn(user());
         when(classDb.countByTeacher(USER_ID)).thenReturn(1L);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> operationsCoreService.setTeacher(USER_ID, false));
+
+        assertEquals("11007", exception.getCode());
+        verify(userDb, never()).update(any());
+    }
+
+    @Test
+    void shouldRejectCancelTeacherWhenOnlyCoTeaches() {
+        when(userDb.queryById(USER_ID)).thenReturn(user());
+        when(classDb.countByTeacher(USER_ID)).thenReturn(0L);
+        when(classTeacherDb.countByUser(USER_ID)).thenReturn(1L);
 
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> operationsCoreService.setTeacher(USER_ID, false));
@@ -144,6 +161,7 @@ class OperationsCoreServiceImplTest {
         operationsCoreService.deleteUser(USER_ID);
 
         verify(classMemberDb).removeByUserId(USER_ID);
+        verify(classTeacherDb).removeByUser(USER_ID);
         verify(userDb).remove(USER_ID);
     }
 

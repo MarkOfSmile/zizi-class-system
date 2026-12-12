@@ -25,7 +25,11 @@ public interface UserMapper extends BaseMapper<UserEntity> {
     @Select("""
             SELECT u.id, u.phone, u.nickname, u.is_admin, u.is_teacher, u.created_at,
                    (SELECT COUNT(*) FROM cs_class c
-                     WHERE c.teacher_id = u.id AND c.deleted = 0) AS teacher_class_count,
+                     WHERE c.deleted = 0
+                       AND (c.teacher_id = u.id
+                            OR EXISTS (SELECT 1 FROM cs_class_teacher ct
+                                        WHERE ct.class_id = c.id AND ct.user_id = u.id
+                                          AND ct.deleted = 0))) AS teacher_class_count,
                    (SELECT COUNT(*) FROM cs_class_member m
                      WHERE m.user_id = u.id AND m.joined = 1 AND m.deleted = 0) AS student_class_count
             FROM cs_user u
@@ -46,7 +50,11 @@ public interface UserMapper extends BaseMapper<UserEntity> {
     @Select("""
             SELECT u.id, u.phone, u.nickname, u.is_admin, u.is_teacher, u.created_at,
                    (SELECT COUNT(*) FROM cs_class c
-                     WHERE c.teacher_id = u.id AND c.deleted = 0) AS teacher_class_count,
+                     WHERE c.deleted = 0
+                       AND (c.teacher_id = u.id
+                            OR EXISTS (SELECT 1 FROM cs_class_teacher ct
+                                        WHERE ct.class_id = c.id AND ct.user_id = u.id
+                                          AND ct.deleted = 0))) AS teacher_class_count,
                    (SELECT COUNT(*) FROM cs_class_member m
                      WHERE m.user_id = u.id AND m.joined = 1 AND m.deleted = 0) AS student_class_count
             FROM cs_user u

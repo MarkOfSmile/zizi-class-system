@@ -80,7 +80,7 @@ export default function TeacherClassesScreen() {
             <View style={styles.empty}>
               <EmptyState
                 title="还没有班级"
-                description="新建班级后，把邀请码发给学生，就能发布朗读作业。"
+                description="新建班级后，可直接拉学生和教师，也能分享邀请码，然后发布朗读作业。"
                 actionLabel="新建班级"
                 onAction={() => router.push('/teacher/classes/new')}
                 icon="users"

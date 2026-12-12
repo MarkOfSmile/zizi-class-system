@@ -19,7 +19,7 @@ affected_modules: [backend, admin-web]
 
 - 固定单一账号登录，独立 `web-admin` 令牌；
 - 课本资源：课本列表/新建/编辑/删除；课文与句子编辑；示范音频直传上传/替换、签名直链预览、整篇与逐句试听、毫秒级时间轴；
-- 用户管理：分页搜索、查看角色与班级数、设置/取消教师标记、删除用户；
+- 用户管理：分页搜索、查看角色与班级数、设置/取消教师标记、删除用户；手机号首次登录注册为学生，升级教师只能由管理端操作；
 - 班级管理：全部老师班级的分页搜索、详情、改名、重新生成邀请码、删除；
 - 后端 `serva-web-admin` 模块与前端 `admin-web/` 工程；
 - 交付流程正式纳入 `admin-web` 端（`dev-web` 技能、G2W 门禁、浏览器联调）。
@@ -47,7 +47,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 后端入口 | `/api/v1/web-admin/**`，由独立拦截器校验 `type=web-admin` 令牌 |
 | 前端工程 | `admin-web/`，React 19 + Vite + TypeScript + Ant Design 5 |
 | 前端入口 | Vite dev `http://localhost:5173`，`/api` 代理到 `http://127.0.0.1:8080`；生产由 Nginx 托管并反代 |
-| APP 管理端 | `app/src/app/admin/**` 与 `/api/v1/admin/**` 保留现状，Web 管理端是持续维护入口，APP 管理端仅应急 |
+| APP 管理端 | APP 已删除课本管理入口与 `app/src/app/admin/**` 路由；用户与资源管理统一由 Web 管理端承担 |
 
 依赖约束：
 
@@ -101,14 +101,15 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | `ClassAdminRow` | infrastructure | `id`、`name`、`teacherId`、`teacherPhone`、`teacherNickname`、`inviteCode`、`memberCount`、`joinedCount`、`createdAt` |
 | `ManagedUserDTO` | core/operations | 同 `UserAdminRow`，布尔化 `admin`/`teacher` |
 | `ManagedClassDTO` | core/operations | 同 `ClassAdminRow` |
-| `ManagedClassDetailDTO` | core/operations | 班级字段 + `members` |
+| `ManagedClassDetailDTO` | core/operations | 班级字段 + `teachers` + `members` |
+| `ManagedClassTeacherDTO` | core/operations | `userId`、`phone`、`nickname`、`owner` |
 | `ManagedClassMemberDTO` | core/operations | `id`、`userId`、`displayName`、`joined`、`joinedAt`、`phone`、`nickname` |
 | `WebAdminAuthProperties` | serva-web-admin | 固定账号配置 |
 | `WebAdminLoginDTO` | serva-web-admin | `token`、`expiresIn`、`username` |
 
 统计口径：
 
-- `teacherClassCount`：`cs_class` 中 `teacher_id=用户` 且 `deleted=0` 的数量；
+- `teacherClassCount`：用户创建或协作的未删除班级数（`cs_class.teacher_id=用户` 或 `cs_class_teacher` 中存在有效关系）；
 - `studentClassCount`：`cs_class_member` 中 `user_id=用户`、`joined=1` 且 `deleted=0` 的数量；
 - `memberCount`：班级未删除成员数（含占位）；
 - `joinedCount`：班级 `joined=1` 且未删除成员数。
@@ -125,8 +126,8 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 搜索 | 手机号/昵称模糊匹配；关键字为空不过滤 |
 | 列表范围 | 排除 `deleted=1`；管理员标记只读；教师标记可写 |
 | 设置教师 | 任意未删除用户可设为老师 |
-| 取消教师 | 名下未删除班级数 > 0 时返回 11007，标记不变 |
-| 删除用户 | 名下未删除班级数 > 0 时返回 11007；否则逻辑删除用户与全部班级成员关系 |
+| 取消教师 | 创建或协作的未删除班级数 > 0 时返回 11007，标记不变 |
+| 删除用户 | 创建或协作的未删除班级数 > 0 时返回 11007；否则逻辑删除用户、班级成员关系与协作教师关系 |
 | 历史数据 | 删除用户不级联物理删除朗读记录、作业结果、历史周汇总快照 |
 | 停用登录 | 已删除手机号再次手机号登录返回 11006「账号已停用」，不自动注册；不提供恢复入口 |
 
@@ -136,7 +137,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 |---|---|
 | 列表范围 | 全部老师的未删除班级，按创建时间倒序 |
 | 搜索 | 班级名/老师手机号/老师昵称模糊匹配；关键字为空不过滤 |
-| 详情 | 返回老师、邀请码、成员（姓名、加入状态、手机号、昵称、加入时间）；占位成员手机号/昵称为空 |
+| 详情 | 返回创建者、全部协作教师、邀请码、成员（姓名、加入状态、手机号、昵称、加入时间）；占位成员手机号/昵称为空 |
 | 改名 | 复用 `ClazzCoreService.rename`，传入班级实际 `teacherId`，沿用名称长度/重名校验 |
 | 邀请码 | 复用 `ClazzCoreService.regenerateInviteCode`，旧码立即失效 |
 | 删除 | 复用 `ClazzCoreService.delete`，传入班级实际 `teacherId` |
@@ -215,7 +216,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | GET | `/api/v1/web-admin/classes?keyword=&pageNum=&pageSize=` | 全部班级分页 |
-| GET | `/api/v1/web-admin/classes/{id}` | 班级详情 + 成员列表 |
+| GET | `/api/v1/web-admin/classes/{id}` | 班级详情 + 教师列表（创建者在前）+ 成员列表 |
 | PUT | `/api/v1/web-admin/classes/{id}` | 修改班级名称 |
 | POST | `/api/v1/web-admin/classes/{id}/invite-code` | 重新生成邀请码 |
 | DELETE | `/api/v1/web-admin/classes/{id}` | 删除班级 |
@@ -252,7 +253,7 @@ flowchart TD
   B -- 是 --> C{取消教师标记或删除?}
   C -- 否 --> D[更新 is_teacher=1]
   C -- 是 --> F{名下班级数 > 0?}
-  F -- 是 --> G[11007 请先删除班级]
+  F -- 是 --> G[11007 请先处理班级]
   F -- 否 --> H[逻辑删除用户]
   H --> I[逻辑删除全部班级成员关系]
   I --> J[历史朗读/作业结果保留]
@@ -306,7 +307,7 @@ flowchart TD
 |---|---|---|
 | 11005 | 账号或密码错误 | `UserErrorCode.LOGIN_FAILED` |
 | 11006 | 账号已停用 | `UserErrorCode.ACCOUNT_DISABLED` |
-| 11007 | 该用户名下有班级，请先删除班级 | `UserErrorCode.HAS_CLASSES` |
+| 11007 | 该用户名下有班级，请先处理班级 | `UserErrorCode.HAS_CLASSES` |
 | 11008 | 分页参数不合法 | `UserErrorCode.PAGE_INVALID` |
 | 11002 | 用户不存在 | `ExampleErrorCode.USER_NOT_FOUND` |
 | 14001 | 班级不存在或无权访问 | `ClassErrorCode.CLASS_NOT_FOUND` |
@@ -376,5 +377,5 @@ admin-web/
 | 不可逆 | 删除用户软删除后无恢复入口，同手机号不可重新注册 | 二次确认；历史结果保留；后续如需恢复另做需求 |
 | 不可逆 | 删除班级逻辑删除成员/作业关联/周汇总，作业主体保留 | 二次确认；沿用既有语义并在文档说明 |
 | 性能 | 手机号/昵称/班级名模糊搜索无法命中普通索引 | 当前规模可接受；后续按需加 trigram/搜索索引 |
-| 维护 | APP 管理端保留不维护，两套界面可能分叉 | Web 为唯一持续维护入口；APP 仅应急 |
+| 维护 | APP 管理端已删除，用户/课本/班级管理只在 Web 维护 | 避免两套界面分叉；APP 专注学生与老师教学功能 |
 | 环境 | iOS 模拟器无 UI 自动化后端 | 页面回归使用真实接口会话 + 应用内路由验证 |

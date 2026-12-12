@@ -159,7 +159,9 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
     @Override
     public AudioLinkDTO audioLink(Long userId, Long homeworkId, Long lessonSnapshotId) {
         HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
-        if (userId == null || !userId.equals(homework.getTeacherId())) {
+        if (userId == null
+                || (!userId.equals(homework.getTeacherId())
+                    && !homeworkAccessSupport.isClassTeacherOfHomework(homework, userId))) {
             homeworkAccessSupport.requireVisibleMember(homework, userId);
         }
         HomeworkLessonEntity snapshot = lessonSnapshotId == null ? null

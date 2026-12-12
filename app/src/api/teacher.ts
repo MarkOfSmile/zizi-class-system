@@ -3,6 +3,7 @@
  */
 import { request, requestPage } from './client';
 import type {
+  AddMemberByPhoneResult,
   ClassDetail,
   ClassMember,
   ClassSummary,
@@ -40,6 +41,12 @@ export const teacherApi = {
         body: { displayName },
       }),
 
+    addByPhone: (classId: string, phone: string, displayName?: string) =>
+      request<AddMemberByPhoneResult>(`/api/v1/teacher/classes/${classId}/members/by-phone`, {
+        method: 'POST',
+        body: { phone, displayName },
+      }),
+
     rename: (classId: string, memberId: string, displayName: string) =>
       request<ClassMember>(`/api/v1/teacher/classes/${classId}/members/${memberId}`, {
         method: 'PUT',
@@ -48,6 +55,11 @@ export const teacherApi = {
 
     remove: (classId: string, memberId: string) =>
       request<void>(`/api/v1/teacher/classes/${classId}/members/${memberId}`, { method: 'DELETE' }),
+  },
+
+  teachers: {
+    remove: (classId: string, userId: string) =>
+      request<void>(`/api/v1/teacher/classes/${classId}/teachers/${userId}`, { method: 'DELETE' }),
   },
 
   homeworks: {

@@ -155,7 +155,7 @@ export function ClassDetailPage() {
     <>
       <PageHeader
         title={detail?.name ?? '班级详情'}
-        description="查看老师、邀请码与成员；支持改名、重新生成邀请码和删除班级。"
+        description="查看班级教师、邀请码与成员；支持改名、重新生成邀请码和删除班级。"
         onBack={() => navigate('/classes')}
         extra={
           <Space>
@@ -180,8 +180,8 @@ export function ClassDetailPage() {
       {detail ? (
         <Card style={{ marginBottom: 16 }}>
           <Descriptions column={3} size="small">
-            <Descriptions.Item label="老师">{detail.teacherNickname}</Descriptions.Item>
-            <Descriptions.Item label="老师手机号">{detail.teacherPhone}</Descriptions.Item>
+            <Descriptions.Item label="创建老师">{detail.teacherNickname}</Descriptions.Item>
+            <Descriptions.Item label="创建老师手机号">{detail.teacherPhone}</Descriptions.Item>
             <Descriptions.Item label="邀请码">
               <Typography.Text copyable>{detail.inviteCode}</Typography.Text>
             </Descriptions.Item>
@@ -193,6 +193,21 @@ export function ClassDetailPage() {
           </Descriptions>
         </Card>
       ) : null}
+      <Card title="班级教师" style={{ marginBottom: 16 }}>
+        <Space direction="vertical" size={10}>
+          {(detail?.teachers ?? []).map((teacher) => (
+            <Space key={teacher.userId} size={10}>
+              <Typography.Text strong>
+                {teacher.nickname || teacher.phone || teacher.userId}
+              </Typography.Text>
+              <Tag color={teacher.owner ? 'blue' : 'green'}>
+                {teacher.owner ? '创建者' : '教师'}
+              </Tag>
+              <Typography.Text type="secondary">{teacher.phone ?? '—'}</Typography.Text>
+            </Space>
+          ))}
+        </Space>
+      </Card>
       <Card title="成员名单">
         <Table<AdminClassMember>
           rowKey="id"

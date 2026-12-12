@@ -3,6 +3,7 @@ package cn.fish.cloud.classbuddy.core.operations.support;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
@@ -60,16 +61,19 @@ public final class OperationsConverter {
      * 班级分页投影与成员列表转详情业务对象。
      *
      * @param row     班级分页投影
+     * @param teachers 教师列表
      * @param members 成员列表
      * @return 管理端班级详情；入参为空时返回 null
      */
     public static ManagedClassDetailDTO toManagedClassDetail(ClassAdminRow row,
+                                                             List<ManagedClassTeacherDTO> teachers,
                                                              List<ManagedClassMemberDTO> members) {
         if (row == null) {
             return null;
         }
         ManagedClassDetailDTO dto = new ManagedClassDetailDTO();
         fillClass(dto, row);
+        dto.setTeachers(teachers == null ? List.of() : List.copyOf(teachers));
         dto.setMembers(members == null ? List.of() : List.copyOf(members));
         return dto;
     }

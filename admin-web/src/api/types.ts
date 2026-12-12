@@ -63,7 +63,15 @@ export interface AdminClassMember {
   nickname?: string | null;
 }
 
+export interface AdminClassTeacher {
+  userId: string;
+  phone?: string | null;
+  nickname?: string | null;
+  owner: boolean;
+}
+
 export interface AdminClassDetail extends AdminClass {
+  teachers: AdminClassTeacher[];
   members: AdminClassMember[];
 }
 

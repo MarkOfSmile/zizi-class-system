@@ -13,6 +13,9 @@ import java.util.List;
 @Setter
 public class ClassDetailResponse extends ClassResponse {
 
+    /** 班级教师，创建者在前 */
+    private List<ClassTeacherResponse> teachers = new ArrayList<>();
+
     /** 成员名单（含待加入占位） */
     private List<MemberResponse> members = new ArrayList<>();
 }

@@ -41,6 +41,7 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - 目标登录为手机号+密码；当前 serva 示例的手机号登录在 Phase 2/3 替换；API 统一走 `app/src/api/client.ts`；颜色/间距用 `useTheme()` Token。
 - 朗读评测在 iOS 端完成（本地原生模块 `app/modules/classbuddy-speech`，录音只发往腾讯云），结果上报服务器解析；Android 上跟读与读/背评测不可用。后端 `serva.speech.provider` 默认 `mock`。
 - Web 管理端只走 `/api/v1/web-admin/**`，固定账号登录（配置 `serva.web-admin.*`，不写 `cs_user`），令牌存 `localStorage`；API 统一走 `admin-web/src/api/client.ts`，基础路径相对 `/api`。
+- 用户首次手机号登录默认为学生，教师身份只在 Web 管理端升级；APP 不提供管理功能（无课本/用户管理入口）。班级创建者可拉学生/教师、维护班级设置；协作教师及创建者均可批改本班作业。
 - iOS 构建只能在 macOS 上进行，需要完整 Xcode 与 CocoaPods；运行命令见 `docs/规范/项目运行规范.md`，iOS 开发细则见 `.agents/skills/dev-ios/SKILL.md`。
 - APP 真实联调默认使用 iOS 模拟器；Android 仅在需求明确要求时使用。Web 管理端联调使用 Vite dev server + 浏览器自动化。流程见 `docs/规范/需求与交付流程.md`。
 - 文档索引：`docs/README.md`；流程：`docs/规范/需求与交付流程.md`。

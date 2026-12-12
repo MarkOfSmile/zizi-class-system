@@ -2,23 +2,31 @@ package cn.fish.cloud.classbuddy.core.clazz.impl;
 
 import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinPreviewDTO;
 import cn.fish.cloud.classbuddy.core.clazz.support.ClassConverter;
 import cn.fish.cloud.classbuddy.core.clazz.support.NameSortSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
+import cn.fish.cloud.classbuddy.core.errorcode.ExampleErrorCode;
+import cn.fish.cloud.classbuddy.core.errorcode.UserErrorCode;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkPendingSupport;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTeacherEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.summary.WeeklySummaryDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.summary.WeeklySummaryRowDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.summary.entity.WeeklySummaryEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -27,10 +35,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 班级核心服务实现。
@@ -51,6 +62,12 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
     /** 班级成员上限（含占位） */
     private static final int MEMBER_LIMIT = 100;
 
+    /** 班级教师上限（含创建者） */
+    private static final int TEACHER_LIMIT = 10;
+
+    /** 手机号格式 */
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+
     /** 邀请码长度 */
     private static final int INVITE_CODE_LENGTH = 8;
 
@@ -62,6 +79,10 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
     private final ClassDb classDb;
 
     private final ClassMemberDb classMemberDb;
+
+    private final ClassTeacherDb classTeacherDb;
+
+    private final UserDb userDb;
 
     private final HomeworkClassDb homeworkClassDb;
 
@@ -77,16 +98,34 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
 
     @Override
     public List<ClassSummaryDTO> listForTeacher(Long teacherId) {
-        return classDb.queryByTeacher(teacherId).stream()
-                .map(this::toTeacherSummary)
+        Map<Long, ClassEntity> classes = new LinkedHashMap<>();
+        for (ClassEntity entity : classDb.queryByTeacher(teacherId)) {
+            classes.put(entity.getId(), entity);
+        }
+        List<Long> coClassIds = classTeacherDb.queryByUser(teacherId).stream()
+                .map(ClassTeacherEntity::getClassId)
+                .distinct()
+                .toList();
+        if (!coClassIds.isEmpty()) {
+            for (ClassEntity entity : classDb.queryByIds(coClassIds)) {
+                classes.putIfAbsent(entity.getId(), entity);
+            }
+        }
+        return classes.values().stream()
+                .sorted(Comparator.comparing(ClassEntity::getCreatedAt,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(ClassEntity::getId)
+                        .reversed())
+                .map(entity -> toTeacherSummary(entity, teacherId))
                 .toList();
     }
 
     @Override
     public ClassDetailDTO detailForTeacher(Long teacherId, Long classId) {
-        ClassEntity entity = requireOwnedClass(teacherId, classId);
+        ClassEntity entity = requireTeacherClass(teacherId, classId);
         ClassDetailDTO detail = new ClassDetailDTO();
-        copySummary(entity, detail);
+        copySummary(entity, detail, teacherId);
+        detail.setTeachers(new ArrayList<>(teachersOf(entity)));
         List<ClassMemberDTO> members = classMemberDb.queryByClass(classId).stream()
                 .map(ClassConverter::toMember)
                 .toList();
@@ -110,7 +149,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             entity.setInviteCode(generateInviteCode());
             try {
                 classDb.add(entity);
-                return toTeacherSummary(entity);
+                return toTeacherSummary(entity, teacherId);
             }
             catch (DuplicateKeyException e) {
                 if (classDb.queryByTeacherAndName(teacherId, normalized) != null) {
@@ -139,7 +178,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         catch (DuplicateKeyException e) {
             throw ClassErrorCode.CLASS_NAME_EXISTS.toException();
         }
-        return toTeacherSummary(entity);
+        return toTeacherSummary(entity, teacherId);
     }
 
     @Override
@@ -147,6 +186,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         transactionTemplate.executeWithoutResult(status -> {
             ClassEntity entity = requireOwnedClass(teacherId, classId);
             classMemberDb.removeByClass(classId);
+            classTeacherDb.removeByClass(classId);
             homeworkClassDb.removeByClass(classId);
             for (WeeklySummaryEntity summary : weeklySummaryDb.queryByClass(classId)) {
                 weeklySummaryRowDb.removeBySummary(summary.getId());
@@ -171,7 +211,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 if (classDb.update(entity) == 0) {
                     throw ClassErrorCode.CLASS_NOT_FOUND.toException();
                 }
-                return toTeacherSummary(entity);
+                return toTeacherSummary(entity, teacherId);
             }
             catch (DuplicateKeyException ignored) {
                 // 并发生成撞码时继续尝试
@@ -194,6 +234,36 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         member.setJoined(0);
         classMemberDb.add(member);
         return ClassConverter.toMember(member);
+    }
+
+    @Override
+    public ClassMemberAddResultDTO addMemberByPhone(Long teacherId, Long classId, String phone,
+                                                    String displayName) {
+        ClassEntity entity = requireOwnedClass(teacherId, classId);
+        String normalizedPhone = normalizePhone(phone);
+        UserEntity target = userDb.queryByPhone(normalizedPhone);
+        if (target == null) {
+            if (userDb.queryByPhoneIncludingDeleted(normalizedPhone) != null) {
+                throw UserErrorCode.ACCOUNT_DISABLED.toException();
+            }
+            throw ExampleErrorCode.USER_NOT_FOUND.toException();
+        }
+        if (target.getId().equals(entity.getTeacherId())) {
+            throw ClassErrorCode.TEACHER_ALREADY_IN_CLASS.toException();
+        }
+        if (target.getIsTeacher() != null && target.getIsTeacher() == 1) {
+            return addTeacher(entity, target);
+        }
+        return addStudent(entity, target, displayName);
+    }
+
+    @Override
+    public void removeTeacher(Long teacherId, Long classId, Long userId) {
+        ClassEntity entity = requireOwnedClass(teacherId, classId);
+        if (userId == null || userId.equals(entity.getTeacherId())
+                || classTeacherDb.removeByClassAndUser(classId, userId) == 0) {
+            throw ClassErrorCode.TEACHER_NOT_FOUND.toException();
+        }
     }
 
     @Override
@@ -240,7 +310,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             if (entity == null) {
                 continue;
             }
-            ClassSummaryDTO summary = toTeacherSummary(entity);
+            ClassSummaryDTO summary = toTeacherSummary(entity, null);
             summary.setPendingHomeworkCount(homeworkPendingSupport.countPending(userId, entity.getId()));
             result.add(summary);
         }
@@ -266,7 +336,9 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
     public JoinClassResultDTO join(Long userId, JoinClassCommand command) {
         JoinClassCommand body = command == null ? new JoinClassCommand() : command;
         ClassEntity entity = requireClassByInviteCode(body.getInviteCode());
-        if (classMemberDb.queryByClassAndUser(entity.getId(), userId) != null) {
+        if ((userId != null && userId.equals(entity.getTeacherId()))
+                || classTeacherDb.queryByClassAndUser(entity.getId(), userId) != null
+                || classMemberDb.queryByClassAndUser(entity.getId(), userId) != null) {
             throw ClassErrorCode.ALREADY_IN_CLASS.toException();
         }
         LocalDateTime now = LocalDateTime.now();
@@ -322,6 +394,18 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         return entity;
     }
 
+    private ClassEntity requireTeacherClass(Long teacherId, Long classId) {
+        ClassEntity entity = classId == null ? null : classDb.queryById(classId);
+        if (entity == null || teacherId == null) {
+            throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+        }
+        if (!teacherId.equals(entity.getTeacherId())
+                && classTeacherDb.queryByClassAndUser(classId, teacherId) == null) {
+            throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+        }
+        return entity;
+    }
+
     private ClassEntity requireClassByInviteCode(String inviteCode) {
         String code = inviteCode == null ? "" : inviteCode.trim().toUpperCase(Locale.ROOT);
         ClassEntity entity = code.isEmpty() ? null : classDb.queryByInviteCode(code);
@@ -339,7 +423,99 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         return member;
     }
 
-    private ClassSummaryDTO toTeacherSummary(ClassEntity entity) {
+    private ClassMemberAddResultDTO addTeacher(ClassEntity entity, UserEntity target) {
+        if (classMemberDb.queryByClassAndUser(entity.getId(), target.getId()) != null) {
+            throw ClassErrorCode.USER_ALREADY_IN_CLASS.toException();
+        }
+        if (classTeacherDb.queryByClassAndUser(entity.getId(), target.getId()) != null) {
+            throw ClassErrorCode.TEACHER_ALREADY_IN_CLASS.toException();
+        }
+        if (1 + classTeacherDb.countByClass(entity.getId()) >= TEACHER_LIMIT) {
+            throw ClassErrorCode.TEACHER_LIMIT_REACHED.toException();
+        }
+        ClassTeacherEntity relation = new ClassTeacherEntity();
+        relation.setClassId(entity.getId());
+        relation.setUserId(target.getId());
+        try {
+            classTeacherDb.add(relation);
+        }
+        catch (DuplicateKeyException e) {
+            throw ClassErrorCode.TEACHER_ALREADY_IN_CLASS.toException();
+        }
+        ClassMemberAddResultDTO result = new ClassMemberAddResultDTO();
+        result.setType("teacher");
+        result.setTeacher(toTeacherDto(target, false));
+        return result;
+    }
+
+    private ClassMemberAddResultDTO addStudent(ClassEntity entity, UserEntity target, String displayName) {
+        if (classTeacherDb.queryByClassAndUser(entity.getId(), target.getId()) != null) {
+            throw ClassErrorCode.TEACHER_ALREADY_IN_CLASS.toException();
+        }
+        if (classMemberDb.queryByClassAndUser(entity.getId(), target.getId()) != null) {
+            throw ClassErrorCode.USER_ALREADY_IN_CLASS.toException();
+        }
+        if (classMemberDb.countByClass(entity.getId()) >= MEMBER_LIMIT) {
+            throw ClassErrorCode.MEMBER_LIMIT_REACHED.toException();
+        }
+        String name = resolveMemberName(displayName, target);
+        ClassMemberEntity member = new ClassMemberEntity();
+        member.setClassId(entity.getId());
+        member.setUserId(target.getId());
+        member.setDisplayName(name);
+        member.setNameSort(NameSortSupport.sortKey(name));
+        member.setJoined(1);
+        member.setJoinedAt(LocalDateTime.now());
+        try {
+            classMemberDb.add(member);
+        }
+        catch (DuplicateKeyException e) {
+            throw ClassErrorCode.USER_ALREADY_IN_CLASS.toException();
+        }
+        ClassMemberAddResultDTO result = new ClassMemberAddResultDTO();
+        result.setType("student");
+        result.setMember(ClassConverter.toMember(member));
+        return result;
+    }
+
+    private List<ClassTeacherDTO> teachersOf(ClassEntity entity) {
+        List<ClassTeacherDTO> result = new ArrayList<>();
+        UserEntity owner = userDb.queryById(entity.getTeacherId());
+        if (owner != null) {
+            result.add(toTeacherDto(owner, true));
+        }
+        List<ClassTeacherEntity> relations = classTeacherDb.queryByClass(entity.getId());
+        if (relations.isEmpty()) {
+            return result;
+        }
+        List<Long> userIds = relations.stream()
+                .map(ClassTeacherEntity::getUserId)
+                .distinct()
+                .toList();
+        Map<Long, UserEntity> users = new HashMap<>();
+        for (UserEntity user : userDb.queryByIds(userIds)) {
+            users.put(user.getId(), user);
+        }
+        for (ClassTeacherEntity relation : relations) {
+            UserEntity user = users.get(relation.getUserId());
+            if (user != null) {
+                result.add(toTeacherDto(user, false));
+            }
+        }
+        return result;
+    }
+
+    private static ClassTeacherDTO toTeacherDto(UserEntity user, boolean owner) {
+        ClassTeacherDTO dto = new ClassTeacherDTO();
+        dto.setUserId(user.getId());
+        dto.setPhone(user.getPhone());
+        String nickname = user.getNickname() == null ? "" : user.getNickname().trim();
+        dto.setDisplayName(nickname.isEmpty() ? user.getPhone() : nickname);
+        dto.setOwner(owner);
+        return dto;
+    }
+
+    private ClassSummaryDTO toTeacherSummary(ClassEntity entity, Long viewerId) {
         ClassSummaryDTO summary = ClassConverter.toSummary(entity);
         if (summary == null) {
             return null;
@@ -350,13 +526,14 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 .count();
         summary.setMemberCount(total);
         summary.setJoinedCount(joined);
+        summary.setOwner(viewerId != null && viewerId.equals(entity.getTeacherId()));
         WeeklySummaryEntity latest = weeklySummaryDb.queryLatestByClass(entity.getId());
         summary.setLatestSummaryStatus(latest == null ? null : latest.getStatus());
         return summary;
     }
 
-    private void copySummary(ClassEntity entity, ClassSummaryDTO target) {
-        ClassSummaryDTO summary = toTeacherSummary(entity);
+    private void copySummary(ClassEntity entity, ClassSummaryDTO target, Long viewerId) {
+        ClassSummaryDTO summary = toTeacherSummary(entity, viewerId);
         target.setId(summary.getId());
         target.setName(summary.getName());
         target.setInviteCode(summary.getInviteCode());
@@ -364,6 +541,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         target.setJoinedCount(summary.getJoinedCount());
         target.setPendingHomeworkCount(summary.getPendingHomeworkCount());
         target.setLatestSummaryStatus(summary.getLatestSummaryStatus());
+        target.setOwner(summary.isOwner());
         target.setCreatedAt(summary.getCreatedAt());
     }
 
@@ -400,5 +578,28 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             throw ClassErrorCode.MEMBER_NAME_INVALID.toException();
         }
         return text;
+    }
+
+    private static String normalizePhone(String phone) {
+        String text = phone == null ? "" : phone.trim();
+        if (!PHONE_PATTERN.matcher(text).matches()) {
+            throw ExampleErrorCode.PHONE_INVALID.toException();
+        }
+        return text;
+    }
+
+    private static String resolveMemberName(String displayName, UserEntity user) {
+        String provided = displayName == null ? "" : displayName.trim();
+        if (!provided.isEmpty()) {
+            return normalizeMemberName(provided);
+        }
+        String nickname = user.getNickname() == null ? "" : user.getNickname().trim();
+        if (nickname.isEmpty()) {
+            nickname = user.getPhone();
+        }
+        if (nickname.length() > MEMBER_NAME_MAX_LENGTH) {
+            nickname = nickname.substring(0, MEMBER_NAME_MAX_LENGTH);
+        }
+        return normalizeMemberName(nickname);
     }
 }

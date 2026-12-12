@@ -31,6 +31,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -60,6 +61,8 @@ class ClassHomeworkApplicationTest {
     private static final String LATE_STUDENT_PHONE = "13900000003";
 
     private static final String OUTSIDER_PHONE = "13900000005";
+
+    private static final String CO_TEACHER_PHONE = "13900000007";
 
     private static final String UNIT = "Unit 1";
 
@@ -94,6 +97,7 @@ class ClassHomeworkApplicationTest {
         jdbcTemplate.update("DELETE FROM cs_homework_class");
         jdbcTemplate.update("DELETE FROM cs_homework");
         jdbcTemplate.update("DELETE FROM cs_class_member");
+        jdbcTemplate.update("DELETE FROM cs_class_teacher");
         jdbcTemplate.update("DELETE FROM cs_class");
         jdbcTemplate.update("DELETE FROM cs_reading_record");
         jdbcTemplate.update("DELETE FROM cs_lesson_sentence");
@@ -160,6 +164,71 @@ class ClassHomeworkApplicationTest {
                 speechBody(2, audioSnapshotId, 1, "I like apples.", 88, null)), "16001");
         expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", outsider.token,
                 photoUploadBody("x.png", "image/png", 12)), "16001");
+    }
+
+    @Test
+    void shouldAllowCoTeacherToViewClassAndGradeHomework() throws Exception {
+        Login owner = teacherLogin("13900000011");
+        Login coTeacher = teacherLogin(CO_TEACHER_PHONE);
+        Login outsider = teacherLogin("13900000012");
+        Login student = login(STUDENT_PHONE);
+        long firstLessonId = createPlainLesson(owner.token, "Together", List.of("We read together."));
+        long secondLessonId = createPlainLesson(owner.token, "Again", List.of("Read it again."));
+        long classId = createClass(owner.token, "协作班");
+
+        ObjectNode addStudent = objectMapper.createObjectNode();
+        addStudent.put("phone", STUDENT_PHONE);
+        addStudent.put("displayName", "小明");
+        JsonNode studentAdded = readData(postJson("/api/v1/teacher/classes/" + classId
+                + "/members/by-phone", owner.token, addStudent));
+        assertEquals("student", studentAdded.path("type").asText());
+        long memberId = studentAdded.path("member").path("id").asLong();
+
+        ObjectNode addTeacher = objectMapper.createObjectNode();
+        addTeacher.put("phone", CO_TEACHER_PHONE);
+        JsonNode teacherAdded = readData(postJson("/api/v1/teacher/classes/" + classId
+                + "/members/by-phone", owner.token, addTeacher));
+        assertEquals("teacher", teacherAdded.path("type").asText());
+
+        JsonNode ownerDetail = readData(getWithToken("/api/v1/teacher/classes/" + classId, owner.token));
+        assertEquals(2, ownerDetail.path("teachers").size());
+        assertTrue(ownerDetail.path("owner").asBoolean());
+        assertFalse(ownerDetail.path("teachers").get(1).path("owner").asBoolean());
+
+        JsonNode coClasses = readData(getWithToken("/api/v1/teacher/classes", coTeacher.token));
+        assertEquals(1, coClasses.size());
+        assertFalse(coClasses.get(0).path("owner").asBoolean());
+        JsonNode coDetail = readData(getWithToken("/api/v1/teacher/classes/" + classId, coTeacher.token));
+        assertEquals(2, coDetail.path("teachers").size());
+        assertFalse(coDetail.path("owner").asBoolean());
+
+        expectCode(putJson("/api/v1/teacher/classes/" + classId, coTeacher.token,
+                objectMapper.createObjectNode().put("name", "协作班改名")), "14001");
+
+        JsonNode homework = publish(owner.token, classId, firstLessonId, secondLessonId);
+        long homeworkId = homework.path("id").asLong();
+        JsonNode photo = uploadPhoto(student.token, homeworkId, "co-teacher.png", "image/png", png());
+        assertEquals(1, photo.path("photos").size());
+        readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/submit", student.token, null));
+
+        JsonNode graded = readData(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/" + memberId
+                + "/writing/grade", coTeacher.token, objectMapper.createObjectNode().put("passed", true)));
+        assertEquals(2, graded.path("status").asInt());
+        JsonNode summaries = readData(getWithToken("/api/v1/teacher/classes/" + classId
+                + "/weekly-summaries?pageNum=1&pageSize=20", coTeacher.token));
+        assertEquals(0, summaries.size());
+
+        expectCode(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/" + memberId
+                + "/writing/grade", outsider.token,
+                objectMapper.createObjectNode().put("passed", true)), "16001");
+
+        expectCode(deleteWithToken("/api/v1/teacher/classes/" + classId + "/teachers/"
+                + coTeacher.userId(), owner.token), "200");
+        expectCode(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/" + memberId
+                + "/writing/grade", coTeacher.token,
+                objectMapper.createObjectNode().put("passed", true)), "16001");
+        expectCode(getWithToken("/api/v1/teacher/classes/" + classId + "/weekly-summaries"
+                + "?pageNum=1&pageSize=20", coTeacher.token), "19001");
     }
 
     @Test
@@ -411,6 +480,10 @@ class ClassHomeworkApplicationTest {
 
     private ResultActions getWithToken(String path, String token) throws Exception {
         return mockMvc.perform(get(path).header(AUTH, bearer(token)));
+    }
+
+    private ResultActions deleteWithToken(String path, String token) throws Exception {
+        return mockMvc.perform(delete(path).header(AUTH, bearer(token)));
     }
 
     private JsonNode readPage(String token, long classId, long pageNum, long pageSize) throws Exception {

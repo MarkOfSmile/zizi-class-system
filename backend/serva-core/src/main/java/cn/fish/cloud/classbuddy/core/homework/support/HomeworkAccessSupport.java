@@ -1,5 +1,6 @@
 package cn.fish.cloud.classbuddy.core.homework.support;
 
+import cn.fish.cloud.classbuddy.core.clazz.support.ClassTeacherAccessSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.HomeworkErrorCode;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
@@ -30,6 +31,8 @@ public class HomeworkAccessSupport {
 
     private final ClassMemberDb classMemberDb;
 
+    private final ClassTeacherAccessSupport classTeacherAccessSupport;
+
     /**
      * 查询未删除作业，不存在返回 16001。
      *
@@ -57,6 +60,40 @@ public class HomeworkAccessSupport {
             throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
         }
         return homework;
+    }
+
+    /**
+     * 校验老师是作业任一目标班级的教师（创建者或协作教师）。
+     *
+     * @param teacherId  老师用户 id
+     * @param homeworkId 作业 id
+     * @return 作业实体
+     */
+    public HomeworkEntity requireTeacherHomework(Long teacherId, Long homeworkId) {
+        HomeworkEntity homework = requireHomework(homeworkId);
+        if (!isClassTeacherOfHomework(homework, teacherId)) {
+            throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
+        }
+        return homework;
+    }
+
+    /**
+     * 判断老师是否为作业任一目标班级的教师。
+     *
+     * @param homework  作业
+     * @param teacherId 老师用户 id
+     * @return 是返回 true
+     */
+    public boolean isClassTeacherOfHomework(HomeworkEntity homework, Long teacherId) {
+        if (homework == null || teacherId == null) {
+            return false;
+        }
+        for (ClassEntity clazz : targetClasses(homework.getId())) {
+            if (classTeacherAccessSupport.isClassTeacher(clazz, teacherId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

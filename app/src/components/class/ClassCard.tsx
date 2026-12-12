@@ -26,6 +26,7 @@ export function ClassCard({ clazz, mode, onPress }: ClassCardProps) {
             {clazz.name}
           </Text>
           <Text style={styles.meta}>
+            {mode === 'teacher' && clazz.owner === false ? '协作教师 · ' : ''}
             {clazz.memberCount} 人 · 已加入 {clazz.joinedCount}
           </Text>
         </View>

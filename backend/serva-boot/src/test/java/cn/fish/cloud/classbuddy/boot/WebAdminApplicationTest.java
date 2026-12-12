@@ -94,6 +94,23 @@ class WebAdminApplicationTest {
                 Map.of("inviteCode", inviteCode, "displayName", "学生乙"));
         assertEquals("200", join.path("code").asText());
 
+        String coTeacherPhone = "13800138104";
+        appLogin(coTeacherPhone);
+        JsonNode coTeacherUsers = getJson("/api/v1/web-admin/users?keyword=" + coTeacherPhone
+                + "&pageNum=1&pageSize=20", adminToken);
+        long coTeacherId = coTeacherUsers.path("data").get(0).path("id").asLong();
+        assertEquals("200", putJson("/api/v1/web-admin/users/" + coTeacherId + "/teacher", adminToken,
+                Map.of("teacher", true)).path("code").asText());
+        JsonNode addedCoTeacher = postJson("/api/v1/teacher/classes/" + classId + "/members/by-phone",
+                teacherToken, Map.of("phone", coTeacherPhone));
+        assertEquals("200", addedCoTeacher.path("code").asText());
+        assertEquals("teacher", addedCoTeacher.path("data").path("type").asText());
+        JsonNode coTeacherAfterAdd = getJson("/api/v1/web-admin/users?keyword=" + coTeacherPhone
+                + "&pageNum=1&pageSize=20", adminToken);
+        assertEquals(1, coTeacherAfterAdd.path("data").get(0).path("teacherClassCount").asLong());
+        expectCode(putJson("/api/v1/web-admin/users/" + coTeacherId + "/teacher", adminToken,
+                Map.of("teacher", false)), "11007");
+
         JsonNode studentUsers = getJson("/api/v1/web-admin/users?keyword=" + studentPhone
                 + "&pageNum=1&pageSize=20", adminToken);
         long studentId = studentUsers.path("data").get(0).path("id").asLong();
@@ -112,6 +129,9 @@ class WebAdminApplicationTest {
         JsonNode detail = getJson("/api/v1/web-admin/classes/" + classId, adminToken);
         assertEquals(1, detail.path("data").path("members").size());
         assertEquals(studentPhone, detail.path("data").path("members").get(0).path("phone").asText());
+        assertEquals(2, detail.path("data").path("teachers").size());
+        assertEquals(coTeacherPhone, detail.path("data").path("teachers").get(1).path("phone").asText());
+        assertEquals(false, detail.path("data").path("teachers").get(1).path("owner").asBoolean());
 
         JsonNode renamed = putJson("/api/v1/web-admin/classes/" + classId, adminToken,
                 Map.of("name", "管理测试班改"));
@@ -134,6 +154,8 @@ class WebAdminApplicationTest {
         assertEquals(0, getJson("/api/v1/web-admin/classes?keyword=管理测试班&pageNum=1&pageSize=20",
                 adminToken).path("data").size());
 
+        assertEquals("200", putJson("/api/v1/web-admin/users/" + coTeacherId + "/teacher", adminToken,
+                Map.of("teacher", false)).path("code").asText());
         JsonNode unsetTeacher = putJson("/api/v1/web-admin/users/" + teacherId + "/teacher", adminToken,
                 Map.of("teacher", false));
         assertEquals(false, unsetTeacher.path("data").path("teacher").asBoolean());

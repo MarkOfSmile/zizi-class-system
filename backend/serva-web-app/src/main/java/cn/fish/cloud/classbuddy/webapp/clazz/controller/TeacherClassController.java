@@ -4,6 +4,8 @@ import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webapp.clazz.converter.ClassConverter;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.AddMemberByPhoneRequest;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.AddMemberByPhoneResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassNameRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
@@ -127,6 +129,38 @@ public class TeacherClassController extends BaseController {
         teacherGuard.requireTeacher();
         return result(ClassConverter.toMemberResponse(clazzCoreService.addPlaceholder(CurrentUser.id(), id,
                 request == null ? null : request.getDisplayName())));
+    }
+
+    /**
+     * 按手机号添加班级成员：教师加入为协作教师，普通用户加入为学生。
+     *
+     * @param id      班级 id
+     * @param request 手机号与可选姓名
+     * @return 添加结果
+     */
+    @PostMapping("/{id}/members/by-phone")
+    public ResponseResult<AddMemberByPhoneResponse> addMemberByPhone(
+            @PathVariable Long id,
+            @RequestBody(required = false) AddMemberByPhoneRequest request) {
+        teacherGuard.requireTeacher();
+        return result(ClassConverter.toAddMemberResponse(clazzCoreService.addMemberByPhone(
+                CurrentUser.id(), id,
+                request == null ? null : request.getPhone(),
+                request == null ? null : request.getDisplayName())));
+    }
+
+    /**
+     * 移出协作教师。
+     *
+     * @param id     班级 id
+     * @param userId 教师用户 id
+     * @return 空响应
+     */
+    @DeleteMapping("/{id}/teachers/{userId}")
+    public ResponseResult<Void> removeTeacher(@PathVariable Long id, @PathVariable Long userId) {
+        teacherGuard.requireTeacher();
+        clazzCoreService.removeTeacher(CurrentUser.id(), id, userId);
+        return result();
     }
 
     /**

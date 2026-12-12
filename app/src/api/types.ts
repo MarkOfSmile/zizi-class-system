@@ -9,8 +9,6 @@ export interface User {
   phone: string;
   nickname?: string;
   createdAt?: string;
-  /** 是否管理员；仅后端 users/me 与登录响应返回。 */
-  admin?: boolean;
   /** 是否老师；仅后端 users/me 与登录响应返回。 */
   teacher?: boolean;
 }
@@ -95,15 +93,6 @@ export interface LessonDetail {
   sentences: LessonSentence[];
 }
 
-/** 管理端课文详情：附加示范音频元数据。 */
-export interface AdminLessonDetail extends LessonDetail {
-  audioFileName?: string;
-  /** 后端 Long 序列化为字符串 */
-  audioSize?: string;
-  audioContentType?: string;
-  audioUploadedAt?: string;
-}
-
 /* -------------------------------------------------------------------------- */
 /* 存储直链与直传                                                              */
 /* -------------------------------------------------------------------------- */
@@ -182,32 +171,6 @@ export interface ReadingRecordAggregate {
 /* 朗读课本：请求体                                                            */
 /* -------------------------------------------------------------------------- */
 
-export interface SaveTextbookRequest {
-  grade: number;
-  semester: number;
-}
-
-export interface LessonSentenceInput {
-  /** 编辑前的句子 id；用于后端保留时间轴 */
-  id?: string;
-  text: string;
-}
-
-export interface SaveLessonRequest {
-  unitName: string;
-  title: string;
-  content: string;
-  sentences: LessonSentenceInput[];
-}
-
-export interface SaveTimingsRequest {
-  timings: {
-    sentenceId: string;
-    startMs: number;
-    endMs: number;
-  }[];
-}
-
 export interface CreateReadingRecordRequest {
   lessonId: string;
   textbookName: string;
@@ -231,6 +194,8 @@ export interface ClassSummary {
   pendingHomeworkCount: string;
   /** 最近周汇总状态：0 更新中，1 已定稿，null 无汇总 */
   latestSummaryStatus?: number | null;
+  /** 当前查看者是否班级创建者 */
+  owner?: boolean;
   createdAt?: string;
 }
 
@@ -242,8 +207,22 @@ export interface ClassMember {
   joinedAt?: string | null;
 }
 
+export interface ClassTeacher {
+  userId: string;
+  displayName: string;
+  phone: string;
+  owner: boolean;
+}
+
 export interface ClassDetail extends ClassSummary {
+  teachers: ClassTeacher[];
   members: ClassMember[];
+}
+
+export interface AddMemberByPhoneResult {
+  type: 'teacher' | 'student';
+  teacher?: ClassTeacher | null;
+  member?: ClassMember | null;
 }
 
 export interface JoinPreview {

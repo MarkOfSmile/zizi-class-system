@@ -64,6 +64,7 @@ class HomeworkWritingQuotaApplicationTest {
         jdbcTemplate.update("DELETE FROM cs_homework_class");
         jdbcTemplate.update("DELETE FROM cs_homework");
         jdbcTemplate.update("DELETE FROM cs_class_member");
+        jdbcTemplate.update("DELETE FROM cs_class_teacher");
         jdbcTemplate.update("DELETE FROM cs_class");
         jdbcTemplate.update("DELETE FROM cs_lesson_sentence");
         jdbcTemplate.update("DELETE FROM cs_lesson");
