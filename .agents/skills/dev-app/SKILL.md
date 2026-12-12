@@ -1,6 +1,6 @@
 ---
 name: dev-app
-description: 开发或修改 app/ 下的跨平台业务代码与 Android 端（Expo SDK 58 / React Native 0.88）：工程结构、页面与组件、手机号+密码登录、API 地址、类型检查/Lint/Jest、Android 模拟器与真机调试及构建时使用。iOS 构建与平台差异见 dev-ios 技能。
+description: 开发或修改 app/ 下的跨平台业务代码与 Android 端（Expo SDK 58 / React Native 0.88）：工程结构、页面与组件、手机号登录、API 地址、类型检查/Lint/Jest、Android 模拟器与真机调试及构建时使用。iOS 构建与平台差异见 dev-ios 技能。
 ---
 
 # APP 开发（app/）
@@ -53,7 +53,7 @@ app/
 
 ## 登录
 
-- 手机号 + 密码登录：`POST /api/v1/auth/phone-login`，默认密码 `111111`；
+- 手机号登录：`POST /api/v1/auth/phone-login`；
 - 未注册手机号自动创建账号；
 - 资料 `GET /api/v1/users/me`；
 - 登录态双写 SecureStore + 私有 JSON，启动恢复后再渲染受保护页面；
@@ -102,7 +102,7 @@ iOS 构建、模拟器自动化与平台差异（ATS、麦克风、静音键、K
 ## Completion Gate
 
 - `npm run typecheck`、`npm run lint`、`npm test` 通过（保留原始输出）；
-- 涉及登录时只走手机号+密码登录；
+- 涉及登录时只走手机号登录；
 - API_BASE 指向正确（Android 模拟器 `10.0.2.2:8080`，Android 真机 `127.0.0.1:8080` + `adb reverse`，iOS 见 `dev-ios`）；
 - 界面改动在 Android 模拟器或真机实际操作验证，留存截图/logcat；
 - 未手改 `android/` 或 `ios/`；

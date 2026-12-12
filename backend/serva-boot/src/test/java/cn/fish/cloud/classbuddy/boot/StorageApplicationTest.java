@@ -181,7 +181,7 @@ class StorageApplicationTest {
     private String login() throws Exception {
         String json = mockMvc.perform(post("/api/v1/auth/phone-login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"" + PHONE + "\",\"password\":\"111111\"}"))
+                        .content("{\"phone\":\"" + PHONE + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("200"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

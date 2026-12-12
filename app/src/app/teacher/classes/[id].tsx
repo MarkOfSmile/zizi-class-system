@@ -1,9 +1,10 @@
 /**
  * 老师班级详情：邀请码/二维码、名单管理、发布作业、周汇总与删班。
  */
+import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../api/client';
 import { teacherApi } from '../../../api/teacher';
 import type { ClassDetail, ClassMember, ClassTeacher, HomeworkEditDetail } from '../../../api/types';
@@ -131,6 +132,27 @@ export default function TeacherClassDetailScreen() {
       toast('已移出教师');
     } catch (err) {
       toast(errorMessage(err));
+    }
+  };
+
+  const nudgeMember = async (member: ClassMember) => {
+    if (!detail || !member.joined || member.pendingHomework !== true) {
+      return;
+    }
+    const message = `【作业提醒】${member.displayName}家长您好，${detail.name}还有作业待完成，请提醒孩子尽快完成。`;
+    if (Platform.OS === 'web') {
+      try {
+        await Clipboard.setStringAsync(message);
+        toast('催办文案已复制');
+      } catch {
+        toast('复制失败，请重试');
+      }
+      return;
+    }
+    try {
+      await Share.share({ message }, { dialogTitle: '催办作业' });
+    } catch {
+      toast('催办失败，请重试');
     }
   };
 
@@ -403,6 +425,7 @@ export default function TeacherClassDetailScreen() {
               member={member}
               actions={detail.owner}
               onPress={() => router.push(`/teacher/classes/${classId}/members/${member.id}`)}
+              onNudge={() => void nudgeMember(member)}
               onRename={() => setEdit({ type: 'member', memberId: member.id, value: member.displayName })}
               onRemove={() => void removeMember(member)}
             />

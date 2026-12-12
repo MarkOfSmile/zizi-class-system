@@ -26,4 +26,7 @@ public class ClassMemberDTO {
 
     /** 加入时间 */
     private LocalDateTime joinedAt;
+
+    /** 是否存在待完成作业；未加入为 false */
+    private boolean pendingHomework;
 }

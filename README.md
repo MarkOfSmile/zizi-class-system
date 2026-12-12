@@ -8,7 +8,7 @@
 
 - 旧 P1 实现（React Web + Spring Boot/MySQL + 微信小程序）保留在 `main` 分支与 `legacy-p1` 标签，本分支已移除；
 - 旧文档迁入 `docs/legacy/`，旧上传数据在 `legacy-data/`（不入 Git）；
-- 当前保留 serva 示例（手机号 + 密码登录 + 笔记 CRUD + 文件上传）作为骨架基线，Phase 2 起替换为班级业务。
+- 当前保留 serva 示例（手机号登录 + 笔记 CRUD + 文件上传）作为骨架基线，Phase 2 起替换为班级业务。
 
 ## 技术栈
 

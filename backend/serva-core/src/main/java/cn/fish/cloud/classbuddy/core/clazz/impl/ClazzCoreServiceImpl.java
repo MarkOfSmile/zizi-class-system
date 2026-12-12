@@ -127,7 +127,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         copySummary(entity, detail, teacherId);
         detail.setTeachers(new ArrayList<>(teachersOf(entity)));
         List<ClassMemberDTO> members = classMemberDb.queryByClass(classId).stream()
-                .map(ClassConverter::toMember)
+                .map(member -> toMemberWithPending(member, classId))
                 .toList();
         detail.setMembers(new ArrayList<>(members));
         return detail;
@@ -421,6 +421,14 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             throw ClassErrorCode.MEMBER_NOT_FOUND.toException();
         }
         return member;
+    }
+
+    private ClassMemberDTO toMemberWithPending(ClassMemberEntity member, Long classId) {
+        ClassMemberDTO dto = ClassConverter.toMember(member);
+        if (dto != null && dto.isJoined() && dto.getUserId() != null) {
+            dto.setPendingHomework(homeworkPendingSupport.hasPending(dto.getUserId(), classId));
+        }
+        return dto;
     }
 
     private ClassMemberAddResultDTO addTeacher(ClassEntity entity, UserEntity target) {

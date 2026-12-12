@@ -205,6 +205,8 @@ export interface ClassMember {
   displayName: string;
   joined: boolean;
   joinedAt?: string | null;
+  /** 是否存在待完成作业；未加入为 false */
+  pendingHomework?: boolean;
 }
 
 export interface ClassTeacher {

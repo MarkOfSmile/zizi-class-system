@@ -26,4 +26,7 @@ public class MemberResponse {
 
     /** 加入时间 */
     private LocalDateTime joinedAt;
+
+    /** 是否存在待完成作业 */
+    private boolean pendingHomework;
 }

@@ -132,6 +132,8 @@ class ClassHomeworkApplicationTest {
         assertEquals(2, homework.path("lessons").size());
         assertEquals(audioLesson.audioVersion(), homework.path("lessons").get(0).path("audioVersion").asText());
         assertTrue(homework.path("lessons").get(0).path("audioReady").asBoolean());
+        JsonNode classBeforeSubmit = readData(getWithToken("/api/v1/teacher/classes/" + classId, teacher.token));
+        assertTrue(classBeforeSubmit.path("members").get(0).path("pendingHomework").asBoolean());
 
         JsonNode classes = readData(getWithToken("/api/v1/classes", student.token));
         assertEquals(1, classes.get(0).path("pendingHomeworkCount").asInt());
@@ -158,6 +160,8 @@ class ClassHomeworkApplicationTest {
         assertReciteFlow(student.token, homeworkId, audioSnapshotId, plainSnapshotId);
         assertWritingFlow(student.token, homeworkId, joined.path("member").path("id").asLong(),
                 teacher.token);
+        JsonNode classAfterSubmit = readData(getWithToken("/api/v1/teacher/classes/" + classId, teacher.token));
+        assertFalse(classAfterSubmit.path("members").get(0).path("pendingHomework").asBoolean());
 
         JsonNode studentSubmission = readData(getWithToken("/api/v1/teacher/classes/" + classId
                 + "/members/" + joined.path("member").path("id").asLong() + "/submissions", teacher.token));
@@ -579,7 +583,7 @@ class ClassHomeworkApplicationTest {
     private Login login(String phone) throws Exception {
         String json = mockMvc.perform(post("/api/v1/auth/phone-login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phone\":\"" + phone + "\",\"password\":\"111111\"}"))
+                        .content("{\"phone\":\"" + phone + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("200"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

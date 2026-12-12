@@ -11,13 +11,15 @@ export interface MemberRowProps {
   member: ClassMember;
   actions?: boolean;
   onPress?: () => void;
+  onNudge?: () => void;
   onRename?: () => void;
   onRemove?: () => void;
 }
 
-export function MemberRow({ member, actions, onPress, onRename, onRemove }: MemberRowProps) {
+export function MemberRow({ member, actions, onPress, onNudge, onRename, onRemove }: MemberRowProps) {
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
+  const pending = member.joined && member.pendingHomework === true;
   return (
     <View style={styles.row}>
       <Pressable
@@ -32,20 +34,25 @@ export function MemberRow({ member, actions, onPress, onRename, onRemove }: Memb
           <Text style={styles.name} numberOfLines={1}>
             {member.displayName}
           </Text>
-          <StatusTag tone={member.joined ? 'success' : 'neutral'}>
-            {member.joined ? '已加入' : '待加入'}
+          <StatusTag tone={!member.joined ? 'neutral' : pending ? 'pending' : 'success'}>
+            {!member.joined ? '待加入' : pending ? '待完成' : '已完成'}
           </StatusTag>
         </View>
         {onPress ? <Text style={styles.chev}>›</Text> : null}
       </Pressable>
-      {actions ? (
+      {actions || (onNudge && pending) ? (
         <View style={styles.actions}>
-          {onRename ? (
+          {onNudge && pending ? (
+            <Pressable onPress={onNudge} hitSlop={8}>
+              <Text style={styles.action}>催办</Text>
+            </Pressable>
+          ) : null}
+          {actions && onRename ? (
             <Pressable onPress={onRename} hitSlop={8}>
               <Text style={styles.action}>改名</Text>
             </Pressable>
           ) : null}
-          {onRemove ? (
+          {actions && onRemove ? (
             <Pressable onPress={onRemove} hitSlop={8}>
               <Text style={[styles.action, styles.danger]}>移出</Text>
             </Pressable>

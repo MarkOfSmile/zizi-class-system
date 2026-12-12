@@ -2,7 +2,7 @@
 
 class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后端 + Android/iOS APP + Web 管理端」项目：后端 `backend/`（Spring Boot 3.5.7 / Java 17）+ APP `app/`（Expo SDK 58 / RN 0.88）+ Web 管理端 `admin-web/`（React 19 / Vite / Ant Design 5）。业务方向：班级管理、作业打卡、手写周报、语音评测。
 
-当前分支 `rebuild/serva` 处于重建期：旧 P1（React Web + Spring Boot/MySQL）保留在 `main` 分支与 `legacy-p1` 标签，旧文档迁入 `docs/legacy/`，旧上传数据迁入 `legacy-data/`（不入 Git）。当前保留 serva 示例（手机号+密码登录 + 笔记 CRUD + 文件）作为骨架基线，Phase 2 起逐步替换为班级业务。
+当前分支 `rebuild/serva` 处于重建期：旧 P1（React Web + Spring Boot/MySQL）保留在 `main` 分支与 `legacy-p1` 标签，旧文档迁入 `docs/legacy/`，旧上传数据迁入 `legacy-data/`（不入 Git）。当前保留 serva 示例（手机号登录 + 笔记 CRUD + 文件）作为骨架基线，Phase 2 起逐步替换为班级业务。
 
 结构变更先修订 `docs/规范/`。
 
@@ -37,10 +37,10 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - 接口统一 `/api/v1/**`，响应 `{code,message,traceId,data,pageParam}`；成功码字符串 `"200"`；Long 主键字符串化。
 - 文件一律客户端直传对象存储（申请登记凭证 → `PUT` 预签名地址 → 登记），读取走带时效的签名直链；服务器不接收、不中转文件，不写 multipart 接口。见 `docs/规范/文件存储规范.md`。
 - 错误码按 `docs/规范/错误码规范.md` 分段登记（11xxx 用户/认证、13xxx 文件、14xxx 班级/学生、15xxx 教材、16xxx 作业、17xxx 打卡、18xxx 语音评测、19xxx 周报、20xxx 词典），抛 `XxxErrorCode.toException()`，Controller 不 try-catch。
-- APP 登录为手机号+密码，默认密码 `111111`（`serva.example.auth.default-password`，可用环境变量覆盖）；未注册手机号首次登录自动创建学生账号；API 统一走 `app/src/api/client.ts`；颜色/间距用 `useTheme()` Token。
+- APP 登录为手机号登录；未注册手机号首次登录自动创建学生账号；API 统一走 `app/src/api/client.ts`；颜色/间距用 `useTheme()` Token。
 - 朗读评测在 iOS 端完成（本地原生模块 `app/modules/classbuddy-speech`，录音只发往腾讯云），结果上报服务器解析；Android 上跟读与读/背评测不可用。后端 `serva.speech.provider` 默认 `mock`。
 - Web 管理端只走 `/api/v1/web-admin/**`，固定账号登录（配置 `serva.web-admin.*`，不写 `cs_user`），令牌存 `localStorage`；API 统一走 `admin-web/src/api/client.ts`，基础路径相对 `/api`。
-- 用户首次手机号+密码登录默认为学生，教师身份只在 Web 管理端升级；APP 不提供管理功能（无课本/用户管理入口）。班级创建者可拉学生/教师、维护班级设置；协作教师及创建者均可批改本班作业。
+- 用户首次手机号登录默认为学生，教师身份只在 Web 管理端升级；APP 不提供管理功能（无课本/用户管理入口）。班级创建者可拉学生/教师、维护班级设置；协作教师及创建者均可批改本班作业。
 - iOS 构建只能在 macOS 上进行，需要完整 Xcode 与 CocoaPods；运行命令见 `docs/规范/项目运行规范.md`，iOS 开发细则见 `.agents/skills/dev-ios/SKILL.md`。
 - APP 真实联调默认使用 iOS 模拟器；Android 仅在需求明确要求时使用。Web 管理端联调使用 Vite dev server + 浏览器自动化。流程见 `docs/规范/需求与交付流程.md`。
 - 文档索引：`docs/README.md`；流程：`docs/规范/需求与交付流程.md`。

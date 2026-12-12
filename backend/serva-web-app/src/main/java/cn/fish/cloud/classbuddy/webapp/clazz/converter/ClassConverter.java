@@ -110,6 +110,7 @@ public final class ClassConverter {
         response.setDisplayName(dto.getDisplayName());
         response.setJoined(dto.isJoined());
         response.setJoinedAt(dto.getJoinedAt());
+        response.setPendingHomework(dto.isPendingHomework());
         return response;
     }
 
