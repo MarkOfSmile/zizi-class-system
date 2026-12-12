@@ -1,0 +1,1 @@
+{"id": "tts_mike_01", "audio": "audio/tts_textbook_mike.wav", "referenceText": "Mike is my classmate. He is from Canada. Zhang Peng is my classmate too.", "evalMode": "SENTENCE", "scoreCoeff": 1.0, "notes": "验证：课文库原文 + 合成朗读，检验讯飞 ISE 能否出真实分数"}

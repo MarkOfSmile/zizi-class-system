@@ -1,0 +1,3 @@
+{"id": "good_short", "audio": "audio/tts_mike_short.wav", "referenceText": "Mike is my classmate. He is from Canada.", "evalMode": "SENTENCE", "notes": "内容匹配"}
+{"id": "wrong_content", "audio": "audio/tts_wrong.wav", "referenceText": "Mike is my classmate. He is from Canada.", "evalMode": "SENTENCE", "notes": "内容完全不匹配，应低分"}
+{"id": "good_partial", "audio": "audio/tts_textbook_mike.wav", "referenceText": "Mike is my classmate.", "evalMode": "SENTENCE", "notes": "参考文本短于朗读，测漏读判定"}

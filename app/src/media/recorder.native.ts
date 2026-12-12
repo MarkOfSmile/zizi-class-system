@@ -3,12 +3,14 @@
  */
 import {
   RecordingPresets,
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 export interface RecordedClip {
   uri: string;
@@ -63,6 +65,46 @@ export function useSentenceRecorder(options: SentenceRecorderOptions = {}): Sent
   useEffect(() => {
     onAutoStopRef.current = onAutoStop;
   }, [onAutoStop]);
+
+  // 进入录音页即检查麦克风权限：仅在系统尚未询问过时主动弹一次授权框。
+  // 已经拒绝时留给用户点录音再引导去设置，避免一进页面就弹窗。
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const current = await getRecordingPermissionsAsync();
+        if (!active || current.granted || current.status !== 'undetermined') {
+          return;
+        }
+        const requested = await requestRecordingPermissionsAsync();
+        if (active && !requested.granted) {
+          setPermissionDenied(true);
+        }
+      } catch (permissionError) {
+        console.warn('[recorder] 获取麦克风权限失败', permissionError);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 从系统设置返回后刷新权限，已授权则清除拒绝状态。
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        return;
+      }
+      void getRecordingPermissionsAsync()
+        .then((permission) => {
+          if (mountedRef.current && permission.granted) {
+            setPermissionDenied(false);
+          }
+        })
+        .catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, []);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -123,6 +165,7 @@ export function useSentenceRecorder(options: SentenceRecorderOptions = {}): Sent
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
+        console.warn('[recorder] 麦克风权限未授予', permission.status, 'canAskAgain=', permission.canAskAgain);
         if (mountedRef.current) {
           setPermissionDenied(true);
         }
@@ -157,12 +200,18 @@ export function useSentenceRecorder(options: SentenceRecorderOptions = {}): Sent
         }
       }, 100);
       return true;
-    } catch {
+    } catch (startError) {
+      console.warn('[recorder] 启动录音失败', startError);
       recordingRef.current = false;
       clearTimer();
       resetAudioMode();
       if (mountedRef.current) {
-        setError('录音启动失败，请重试');
+        const message = startError instanceof Error ? startError.message : '';
+        setError(
+          message.includes('native module')
+            ? '当前安装包缺少录音模块，请重新安装 App'
+            : '录音启动失败，请重试',
+        );
       }
       return false;
     }
