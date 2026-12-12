@@ -1,8 +1,8 @@
 /**
  * 写任务：查看要求、拍照/相册上传（最多 6 张）、提交与查看批改结果。
  *
- * <p>拍照走自绘相机页 {@code /homeworks/[id]/camera}，返回后从
- * {@code capturedPhoto} 参数读取照片并上传；相册仍走 expo-image-picker。</p>
+ * <p>拍照走自绘相机页 {@code /homeworks/[id]/camera}，照片只写 App 缓存、
+ * 不进系统相册；返回本页后从一次性交接区取走并立即上传。相册仍走 expo-image-picker。</p>
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,43 +21,19 @@ import {
   StatusTag,
 } from '../../../components/base';
 import { pickImage, type PickedImage, type ImagePickSource } from '../../../media';
+import { takeCapturedPhoto } from '../../../media/capturedPhoto';
 import { useToast } from '../../../ui/feedback';
 import { useTheme } from '../../../ui/theme';
 import { writingStatusText } from '../../../utils/week';
 
 const PHOTO_LIMIT = 6;
 
-interface CapturedPhoto {
-  uri: string;
-  name: string;
-  mimeType: string;
-}
-
-function parseCapturedPhoto(raw: unknown): PickedImage | null {
-  if (typeof raw !== 'string' || !raw) {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(raw) as Partial<CapturedPhoto>;
-    if (!parsed.uri) {
-      return null;
-    }
-    return {
-      uri: parsed.uri,
-      name: parsed.name || `writing-${Date.now()}.jpg`,
-      mimeType: parsed.mimeType || 'image/jpeg',
-    };
-  } catch {
-    return null;
-  }
-}
-
 export default function WritingTaskScreen() {
   const router = useRouter();
   const toast = useToast();
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
-  const params = useLocalSearchParams<{ id: string; capturedPhoto?: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
   const homeworkId = typeof params.id === 'string' ? params.id : '';
   const [detail, setDetail] = useState<HomeworkDetail | null>(null);
   const [writing, setWriting] = useState<HomeworkWritingState | null>(null);
@@ -66,7 +42,6 @@ export default function WritingTaskScreen() {
   const [uploading, setUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [captured, setCaptured] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,20 +80,14 @@ export default function WritingTaskScreen() {
     }
   }, [homeworkId, toast]);
 
-  // 相机页返回：读取 capturedPhoto 参数并上传（captured 标记防止重复消费）
+  // 相机页返回：取走一次性交接的照片并立即上传
   useFocusEffect(
     useCallback(() => {
-      if (captured) {
-        return;
+      const image = takeCapturedPhoto();
+      if (image) {
+        void uploadPicked(image);
       }
-      const image = parseCapturedPhoto(params.capturedPhoto);
-      if (!image) {
-        return;
-      }
-      setCaptured(true);
-      router.setParams({ capturedPhoto: '' });
-      void uploadPicked(image);
-    }, [params.capturedPhoto, captured, router, uploadPicked]),
+    }, [uploadPicked]),
   );
 
   const addPhoto = async (source: ImagePickSource | 'camera-page') => {
@@ -131,7 +100,6 @@ export default function WritingTaskScreen() {
     }
     if (source === 'camera-page') {
       // 自绘相机页拍照，替代 expo-image-picker 系统相机弹层（iOS 27 黑屏问题）
-      setCaptured(false);
       router.push(`/homeworks/${homeworkId}/camera`);
       return;
     }

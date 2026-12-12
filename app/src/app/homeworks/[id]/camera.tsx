@@ -1,15 +1,16 @@
 /**
- * 写任务拍照页：expo-camera 自绘取景，拍完带参数返回 writing 页上传。
+ * 写任务拍照页：expo-camera 自绘取景，拍完直接回书写页上传。
  *
  * <p>独立成页替代 expo-image-picker 的系统相机弹层——后者在 iOS 27 真机上
- * present 时机有黑屏问题。拍完通过 {@code router.back()} 携带
- * {@code capturedPhoto}（JSON 序列化的 {uri, name, mimeType}）返回。</p>
+ * present 时机有黑屏问题。照片只写入 App 缓存目录，不保存到系统相册；
+ * 拍完把 {uri, name, mimeType} 暂存到一次性交接区，返回 writing 页后立即上传。</p>
  */
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { NavBar, Page } from '../../../components/base';
+import { stashCapturedPhoto } from '../../../media/capturedPhoto';
 import { useTheme } from '../../../ui/theme';
 
 interface CameraPermissionState {
@@ -105,12 +106,10 @@ export default function HomeworkCameraScreen() {
       }
       const extension = photo.uri.toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/)?.[1];
       const safeExtension = extension && ['jpg', 'jpeg', 'png'].includes(extension) ? extension : 'jpg';
-      router.setParams({
-        capturedPhoto: JSON.stringify({
-          uri: photo.uri,
-          name: `writing-${Date.now()}.${safeExtension}`,
-          mimeType: safeExtension === 'png' ? 'image/png' : 'image/jpeg',
-        }),
+      stashCapturedPhoto({
+        uri: photo.uri,
+        name: `writing-${Date.now()}.${safeExtension}`,
+        mimeType: safeExtension === 'png' ? 'image/png' : 'image/jpeg',
       });
       router.back();
     } catch {
