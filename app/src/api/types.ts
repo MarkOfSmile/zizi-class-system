@@ -89,6 +89,8 @@ export interface LessonDetail {
   title: string;
   sentenceCount: number;
   audioReady: boolean;
+  /** 音频版本：当前示范音频文件 id；替换音频即变化，用于端侧缓存 */
+  audioVersion?: string;
   audioDurationMs: number | null;
   sentences: LessonSentence[];
 }
@@ -100,6 +102,35 @@ export interface AdminLessonDetail extends LessonDetail {
   audioSize?: string;
   audioContentType?: string;
   audioUploadedAt?: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 存储直链与直传                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** 带时效的签名直链；不写入本地持久存储。 */
+export interface SignedLink {
+  /** 对象存储为绝对地址；本地磁盘模式以 /api/v1/storage/ 开头 */
+  url: string;
+  /** 过期时间（epoch 毫秒）；后端 Long 序列化为字符串 */
+  expiresAt: string;
+}
+
+/** 示范音频的版本与签名直链。 */
+export interface AudioLink extends SignedLink {
+  audioVersion: string;
+  /** 音频字节数；后端 Long 序列化为字符串 */
+  size: string;
+  contentType: string | null;
+  durationMs: number | null;
+  fileName: string | null;
+}
+
+/** 上传登记凭证：客户端按 url 直传后携 uploadToken 登记。 */
+export interface UploadGrant extends SignedLink {
+  uploadToken: string;
+  /** 固定为 PUT */
+  method: string;
 }
 
 export type WordIssueType = 'MISREAD' | 'MISSING' | 'EXTRA';
@@ -242,6 +273,8 @@ export interface HomeworkLessonSnapshot {
   title: string;
   sort: number;
   audioReady: boolean;
+  /** 音频版本：发布/修改时原课文的音频文件 id；用于端侧缓存 */
+  audioVersion?: string;
   audioDurationMs: number | null;
   sentences: HomeworkSentenceSnapshot[];
 }
@@ -274,6 +307,10 @@ export interface WritingPhoto {
   /** 后端 Long 序列化为字符串 */
   size: string;
   sort: number;
+  /** 带时效的签名直链；过期后重新拉详情取新地址 */
+  url: string;
+  /** 直链过期时间（epoch 毫秒）；后端 Long 序列化为字符串 */
+  expiresAt: string;
 }
 
 export interface HomeworkWritingState {
@@ -346,11 +383,6 @@ export interface SentenceResult {
   bestProblemCount: number | null;
   attempts: number | null;
   lastAttemptAt?: string | null;
-}
-
-export interface HomeworkSpeechResult {
-  sentence: SentenceResult;
-  task: HomeworkTaskState;
 }
 
 export interface LessonTaskResult {

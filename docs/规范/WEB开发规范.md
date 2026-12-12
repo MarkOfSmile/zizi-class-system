@@ -71,7 +71,9 @@ admin-web/
 - `302` / `303` 清会话并跳登录页；其它业务错误抛 `ApiError(code, message)`，页面用后端 `message` 提示；
 - 超时 30 秒；网络失败统一转为可读错误；
 - `request<T>` 返回 `data`，`requestPage<T>` 返回 `{records, pageParam}`；
-- 业务 API 按域放 `src/api/<域>.ts`（auth、textbooks、lessons、users、classes）。
+- 业务 API 按域放 `src/api/<域>.ts`（auth、textbooks、lessons、users、classes）；
+- 文件上传走直传三步：向业务接口申请上传登记凭证与预签名地址、浏览器 `PUT` 直传、向业务接口登记；管理端不向后端提交 `multipart` 表单；
+- 直传 `PUT` 不带登录令牌（预签名地址自带访问权），非 2xx 一律视为失败。
 
 ## 5. 会话
 
@@ -92,7 +94,10 @@ admin-web/
 
 ## 7. 音频与纯函数
 
-- 示范音频通过带 Bearer 的 `fetch` 取 `blob`，用 `URL.createObjectURL` 播放；切页或卸载时 `revokeObjectURL`；
+- 示范音频上传分三步：`POST /lessons/{id}/audio/uploads` 申请凭证与预签名地址、浏览器 `PUT` 直传、`POST /lessons/{id}/audio/complete` 登记并触发转码定位；页面显示上传进度；
+- 试听播放签名直链：`GET /lessons/{id}/audio` 返回 `{audioVersion, url, expiresAt, …}`，把 `url` 交给 `<audio>` 播放，不取 `blob`；直链过期后重新请求业务接口取新地址；
+- 以 `/api/v1/storage/` 开头的相对直链与页面同源，直接使用（开发由 Vite 代理、生产由 Nginx 反代到后端）；绝对地址原样使用；
+- 浏览器直传到对象存储依赖存储桶的跨域规则，允许来源须包含管理端的访问地址（开发调试加 `http://localhost:5173`）；
 - 逐句试听用 `currentTime` 定位、`timeupdate` 在 `endMs` 停止；
 - 切句、合并、拆分、时间轴校验、音频格式/大小校验从 APP `app/src/utils/sentence.ts`、`app/src/components/admin/lessonDraft.ts`、`timing.ts`、`audioFile.ts` 移植，保持同一套规则；
 - 纯函数必须有 Vitest 用例，覆盖空文本、单句、多句、超长句、时间轴越界等边界。
@@ -120,7 +125,7 @@ npm run dev           # Vite dev server，默认 5173
 - 使用会话可用的浏览器自动化能力打开 `http://localhost:5173`，按目标设计「验证方案」逐场景操作；
 - 每个场景留存截图与 Network/接口证据，落 `logs/web-e2e/<ts>/`；
 - 真实联调不得用 Mock、单元测试或旧截图替代；失败只记录现象与证据，不在联调中改业务代码；
-- 音频场景优先使用浏览器文件选择；自动化不支持时改用接口上传后，再在浏览器验证时间轴与播放，证据分别留存；
+- 音频场景优先使用浏览器文件选择；自动化不支持时改用接口完成直传三步（申请、`PUT`、登记），再在浏览器验证时间轴与播放，证据分别留存；
 - 联调结束关闭浏览器与本次启动的 dev server。
 
 ## 10. 禁止事项

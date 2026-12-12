@@ -4,10 +4,11 @@ import cn.fish.cloud.classbuddy.common.exception.BusinessException;
 import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.core.errorcode.HomeworkErrorCode;
 import cn.fish.cloud.classbuddy.core.file.FileCoreService;
+import cn.fish.cloud.classbuddy.core.file.entity.SignedLinkDTO;
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
+import cn.fish.cloud.classbuddy.core.file.entity.UploadRegistrationDTO;
 import cn.fish.cloud.classbuddy.core.homework.StudentHomeworkCoreService;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkDetailDTO;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkLessonDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkListenTaskDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSentenceDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSpeechResultDTO;
@@ -24,6 +25,7 @@ import cn.fish.cloud.classbuddy.core.homework.support.HomeworkAccessSupport;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkPendingSupport;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkSnapshotSupport;
 import cn.fish.cloud.classbuddy.core.homework.support.HomeworkTaskSupport;
+import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 import cn.fish.cloud.classbuddy.core.speech.SpeechCoreService;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechErrorWordDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvaluationDTO;
@@ -53,12 +55,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -160,7 +157,7 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
     }
 
     @Override
-    public HomeworkFileStreamDTO openAudio(Long userId, Long homeworkId, Long lessonSnapshotId) {
+    public AudioLinkDTO audioLink(Long userId, Long homeworkId, Long lessonSnapshotId) {
         HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
         if (userId == null || !userId.equals(homework.getTeacherId())) {
             homeworkAccessSupport.requireVisibleMember(homework, userId);
@@ -173,17 +170,17 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
                 || !fileCoreService.exists(snapshot.getAudioFileId())) {
             throw HomeworkErrorCode.LESSON_SNAPSHOT_UNAVAILABLE.toException();
         }
-        long length = snapshot.getAudioSize() == null ? 0 : snapshot.getAudioSize();
-        try {
-            InputStream input = fileCoreService.openInputStream(snapshot.getAudioFileId());
-            if (length <= 0) {
-                length = input.available();
-            }
-            return new HomeworkFileStreamDTO(input, length, contentType(snapshot), snapshot.getAudioFileName());
+        String fileId = snapshot.getAudioFileId();
+        String audioVersion = snapshot.getAudioVersion();
+        if (audioVersion == null || audioVersion.isBlank()) {
+            audioVersion = fileId;
         }
-        catch (IOException | RuntimeException e) {
-            throw HomeworkErrorCode.LESSON_SNAPSHOT_UNAVAILABLE.toException();
-        }
+        String contentType = contentType(snapshot);
+        SignedLinkDTO link = fileCoreService.signDownload(fileId, contentType);
+        Long storedSize = snapshot.getAudioSize();
+        long size = storedSize != null && storedSize > 0 ? storedSize : fileCoreService.size(fileId);
+        return new AudioLinkDTO(audioVersion, link.url(), link.expiresAt(), size, contentType,
+                snapshot.getAudioDurationMs(), snapshot.getAudioFileName());
     }
 
     @Override
@@ -240,27 +237,21 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
     public HomeworkSpeechResultDTO evaluate(Long userId, Long homeworkId, SpeechEvaluationCommand command) {
         HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
         homeworkAccessSupport.requireVisibleMember(homework, userId);
-        SpeechEvaluationCommand body = command;
-        int taskType = body.taskType() == null ? 0 : body.taskType();
+        int taskType = command.taskType() == null ? 0 : command.taskType();
         if (taskType != HomeworkTaskSupport.TASK_READ && taskType != HomeworkTaskSupport.TASK_RECITE) {
             throw HomeworkErrorCode.EVAL_PARAM_INVALID.toException();
         }
-        HomeworkLessonEntity snapshot = body.lessonSnapshotId() == null ? null
-                : homeworkLessonDb.queryById(body.lessonSnapshotId());
+        HomeworkLessonEntity snapshot = command.lessonSnapshotId() == null ? null
+                : homeworkLessonDb.queryById(command.lessonSnapshotId());
         if (snapshot == null || !homeworkId.equals(snapshot.getHomeworkId())) {
             throw HomeworkErrorCode.EVAL_PARAM_INVALID.toException();
         }
         HomeworkSentenceDTO sentence = HomeworkSnapshotSupport.findSentence(
-                HomeworkSnapshotSupport.parse(snapshot.getSentenceSnapshot()), body.seq());
+                HomeworkSnapshotSupport.parse(snapshot.getSentenceSnapshot()), command.seq());
         if (sentence == null) {
             throw HomeworkErrorCode.EVAL_PARAM_INVALID.toException();
         }
-        String reference = body.referenceText() == null ? "" : body.referenceText().trim();
-        if (!reference.isEmpty() && !reference.equals(sentence.getText())) {
-            throw HomeworkErrorCode.EVAL_PARAM_INVALID.toException();
-        }
-        SpeechEvaluationDTO evaluation = speechCoreService.evaluate(userId, homeworkId, sentence.getSeq(),
-                sentence.getText(), body.sourceAudio(), body.originalFileName(), body.contentType(), body.size(),
+        SpeechEvaluationDTO evaluation = speechCoreService.parseResult(sentence.getText(), command.rawResult(),
                 SpeechPurpose.HOMEWORK);
         List<SpeechWordStatusDTO> words = evaluation.getWords() == null ? List.of() : evaluation.getWords();
         List<SpeechErrorWordDTO> problemWords = evaluation.getErrorWords() == null ? List.of()
@@ -373,22 +364,25 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
     }
 
     @Override
-    public HomeworkWritingDTO uploadWritingPhoto(Long userId, Long homeworkId, Path sourceFile, String fileName,
-                                                 String contentType, long size) {
+    public UploadGrantDTO requestWritingPhotoUpload(Long userId, Long homeworkId, String fileName, String contentType,
+                                                    long size) {
         HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
         homeworkAccessSupport.requireVisibleMember(homework, userId);
         String normalizedType = validatePhoto(fileName, contentType, size);
-        HomeworkWritingEntity existing = homeworkWritingDb.query(homeworkId, userId);
-        if (existing != null && homeworkWritingPhotoDb.queryByWriting(existing.getId()).size() >= PHOTO_LIMIT) {
-            throw new BusinessException(HomeworkErrorCode.WRITING_PHOTO_INVALID.getCode(), "最多上传 6 张照片");
-        }
-        String fileId;
-        try (InputStream input = Files.newInputStream(sourceFile)) {
-            fileId = fileCoreService.upload(input);
-        }
-        catch (IOException | RuntimeException e) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
+        requirePhotoQuota(homeworkId, userId);
+        return fileCoreService.grantUpload(fileName, normalizedType, size, userId);
+    }
+
+    @Override
+    public HomeworkWritingDTO completeWritingPhotoUpload(Long userId, Long homeworkId, String uploadToken) {
+        HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
+        homeworkAccessSupport.requireVisibleMember(homework, userId);
+        UploadRegistrationDTO registration = fileCoreService.resolveUpload(uploadToken, userId);
+        String normalizedType = validatePhoto(registration.fileName(), registration.contentType(),
+                registration.size());
+        requirePhotoQuota(homeworkId, userId);
+        String fileId = registration.fileId();
+        fileCoreService.promoteUpload(fileId, registration.size());
         try {
             return transactionTemplate.execute(status -> {
                 HomeworkWritingEntity writing = homeworkWritingDb.query(homeworkId, userId);
@@ -406,9 +400,9 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
                 HomeworkWritingPhotoEntity photo = new HomeworkWritingPhotoEntity();
                 photo.setWritingId(writing.getId());
                 photo.setFileId(fileId);
-                photo.setFileName(fileName == null ? "photo" : fileName);
+                photo.setFileName(registration.fileName());
                 photo.setContentType(normalizedType);
-                photo.setSize(size);
+                photo.setSize(registration.size());
                 photo.setSort(sort);
                 homeworkWritingPhotoDb.add(photo);
                 return homeworkTaskSupport.writing(homework, userId);
@@ -452,22 +446,9 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
         }
         writing.setStatus(HomeworkTaskSupport.WRITING_PENDING);
         writing.setSubmittedAt(LocalDateTime.now());
-        writing.setGradedAt(null);
-        writing.setGradedBy(null);
         homeworkWritingDb.update(writing);
+        homeworkWritingDb.clearGrade(writing.getId());
         return homeworkTaskSupport.writing(homework, userId);
-    }
-
-    @Override
-    public HomeworkFileStreamDTO openWritingPhoto(Long userId, Long homeworkId, Long photoId) {
-        HomeworkEntity homework = homeworkAccessSupport.requireHomework(homeworkId);
-        homeworkAccessSupport.requireVisibleMember(homework, userId);
-        HomeworkWritingEntity writing = homeworkWritingDb.query(homeworkId, userId);
-        HomeworkWritingPhotoEntity photo = photoId == null ? null : homeworkWritingPhotoDb.queryById(photoId);
-        if (writing == null || photo == null || !writing.getId().equals(photo.getWritingId())) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
-        return openPhotoStream(photo);
     }
 
     private HomeworkSummaryDTO summary(HomeworkEntity homework, Long classId, Long userId) {
@@ -551,9 +532,9 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
                 || writing.getStatus() == HomeworkTaskSupport.WRITING_REJECTED)) {
             writing.setStatus(writing.getSubmittedAt() == null
                     ? HomeworkTaskSupport.WRITING_NONE : HomeworkTaskSupport.WRITING_PENDING);
-            writing.setGradedAt(null);
-            writing.setGradedBy(null);
             homeworkWritingDb.update(writing);
+            // updateById 不更新 null 字段，批改信息需要显式置空。
+            homeworkWritingDb.clearGrade(writing.getId());
         }
     }
 
@@ -565,6 +546,16 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
             throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
         }
         return member;
+    }
+
+    /**
+     * 校验书写照片张数未达上限；申请与登记两步都调用，防止多凭证超额。
+     */
+    private void requirePhotoQuota(Long homeworkId, Long userId) {
+        HomeworkWritingEntity existing = homeworkWritingDb.query(homeworkId, userId);
+        if (existing != null && homeworkWritingPhotoDb.queryByWriting(existing.getId()).size() >= PHOTO_LIMIT) {
+            throw new BusinessException(HomeworkErrorCode.WRITING_PHOTO_INVALID.getCode(), "最多上传 6 张照片");
+        }
     }
 
     private String validatePhoto(String fileName, String contentType, long size) {
@@ -580,19 +571,6 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
             throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
         }
         return type;
-    }
-
-    private HomeworkFileStreamDTO openPhotoStream(HomeworkWritingPhotoEntity photo) {
-        if (!fileCoreService.exists(photo.getFileId())) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
-        try {
-            return new HomeworkFileStreamDTO(fileCoreService.openInputStream(photo.getFileId()),
-                    photo.getSize() == null ? 0 : photo.getSize(), photo.getContentType(), photo.getFileName());
-        }
-        catch (RuntimeException e) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
     }
 
     private void deleteFileQuietly(String fileId) {
@@ -627,9 +605,5 @@ public class StudentHomeworkCoreServiceImpl implements StudentHomeworkCoreServic
             return "";
         }
         return fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
-    }
-
-    private static String emptyIfNull(String value) {
-        return value == null ? "" : value;
     }
 }

@@ -1,19 +1,29 @@
 /**
- * 读/背任务：逐句录音、逐词 ✓/×、重录取最好一次与按项提交。
+ * 读/背任务：逐句端侧评测、逐词 ✓/×、重录取最好一次与按项提交。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
+  AppState,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { ApiError, errorMessage } from '../../../api/client';
-import { studentHomeworksApi } from '../../../api/studentHomeworks';
+import { errorMessage } from '../../../api/client';
+import {
+  reportHomeworkSpeechResult,
+  studentHomeworksApi,
+} from '../../../api/studentHomeworks';
+import {
+  speechAttemptErrorMessage,
+  SPEECH_NO_SPEECH_MESSAGE,
+  SPEECH_UNAVAILABLE_MESSAGE,
+  SPEECH_UNSUPPORTED_MESSAGE,
+} from '../../../api/speech';
 import type {
   HomeworkDetail,
   HomeworkLessonSnapshot,
@@ -32,12 +42,22 @@ import {
   StatusTag,
 } from '../../../components/base';
 import { WordStatusText } from '../../../components/homework/WordStatusText';
-import { useSentenceRecorder, type RecordedClip } from '../../../media';
-import { useConfirm, useToast } from '../../../ui/feedback';
+import {
+  isRecordingTooShort,
+  MAX_RECORDING_MS,
+  shouldAutoStop,
+  waitForSpeechStart,
+} from '../../../hooks/usePracticeSession';
+import {
+  buildMockResult,
+  getSpeechCredential,
+  isSpeechSupported,
+  useSpeechSession,
+} from '../../../media/speech';
+import type { SpeechRawResult } from '../../../media/speech';
+import { useToast } from '../../../ui/feedback';
 import { useTheme } from '../../../ui/theme';
 import { problemText } from '../../../utils/wordResult';
-
-const MAX_RECORDING_MS = 20_000;
 
 interface RecordingTarget {
   lessonId: string;
@@ -48,7 +68,6 @@ interface RecordingTarget {
 export default function PracticeTaskScreen() {
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const params = useLocalSearchParams<{ id: string; taskType?: string }>();
@@ -63,10 +82,29 @@ export default function PracticeTaskScreen() {
   const [seq, setSeq] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  /** 页面自身的录音状态：不依赖 expo-audio 状态刷新，保证停止按钮始终可见。 */
-  const [recordingUi, setRecordingUi] = useState(false);
+
+  const { start: startSpeech, stop: stopSpeech, cancel: cancelSpeech } = useSpeechSession();
+  const targetRef = useRef<RecordingTarget | null>(null);
+  const mountedRef = useRef(true);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedAtRef = useRef(0);
+  const stoppingRef = useRef(false);
+  const autoStopFiredRef = useRef(false);
+  /** 本次录音是否直接生成本地模拟结果（模拟凭证），不启动原生评测。 */
+  const localMockRef = useRef(false);
+  const stopAndEvaluateRef = useRef<() => Promise<void>>(async () => undefined);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,134 +145,191 @@ export default function PracticeTaskScreen() {
   const currentKey = lessonId && currentSentence ? `${lessonId}:${seq}` : '';
   const currentResult = currentKey ? results[currentKey] : undefined;
 
-  const evaluateRef = useRef<(clip: RecordedClip) => Promise<void>>(async () => undefined);
-  const targetRef = useRef<RecordingTarget | null>(null);
+  /** 丢弃本次录音：取消评测、清空目标，不计次数、不上报。 */
+  const discardRecording = useCallback(() => {
+    clearTimer();
+    targetRef.current = null;
+    localMockRef.current = false;
+    stoppingRef.current = false;
+    autoStopFiredRef.current = true;
+    if (mountedRef.current) {
+      setRecording(false);
+      setPreparing(false);
+      setEvaluating(false);
+      setElapsedMs(0);
+    }
+    void cancelSpeech();
+  }, [cancelSpeech, clearTimer]);
 
-  const {
-    isRecording,
-    elapsedMs,
-    permissionDenied,
-    error: recorderError,
-    start: startRecorder,
-    stop: stopRecorder,
-    cancel: cancelRecorder,
-    clearError,
-  } = useSentenceRecorder({
-    onAutoStop: (clip) => {
-      setRecordingUi(false);
-      void evaluateRef.current(clip);
-    },
-  });
-
-  const evaluateClip = useCallback(async (clip: RecordedClip, target?: RecordingTarget) => {
-    const activeTarget = target ?? targetRef.current;
-    if (!detail || !activeTarget) {
+  const stopAndEvaluate = useCallback(async () => {
+    if (stoppingRef.current) {
       return;
     }
-    setRecordingUi(false);
+    const target = targetRef.current;
+    if (!target) {
+      return;
+    }
+    stoppingRef.current = true;
+    clearTimer();
+    setRecording(false);
+    setPreparing(false);
     setEvaluating(true);
     try {
-      const result = await studentHomeworksApi.evaluate({
-        homeworkId,
+      let raw: SpeechRawResult;
+      if (localMockRef.current) {
+        const durationMs = Math.max(0, Date.now() - startedAtRef.current);
+        if (isRecordingTooShort(durationMs)) {
+          toast(SPEECH_NO_SPEECH_MESSAGE);
+          return;
+        }
+        raw = buildMockResult(target.text, durationMs, 'homework');
+      } else {
+        raw = await stopSpeech();
+      }
+      // 最好一次、问题词与任务进度全部以服务器返回为准。
+      const result = await reportHomeworkSpeechResult(homeworkId, {
         taskType,
-        lessonSnapshotId: activeTarget.lessonId,
-        seq: activeTarget.seq,
-        audioUri: clip.uri,
-        audioName: clip.name,
-        mimeType: clip.mimeType,
+        lessonSnapshotId: target.lessonId,
+        seq: target.seq,
+        result: raw,
       });
+      if (!mountedRef.current) {
+        return;
+      }
       setResults((current) => ({
         ...current,
-        [`${activeTarget.lessonId}:${activeTarget.seq}`]: result.sentence,
+        [`${target.lessonId}:${target.seq}`]: result.sentence,
       }));
       setTaskState(result.task);
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.code === '18003') {
-          toast('没听清，再试一次');
-        } else if (err.code === '18002') {
-          toast('评分服务暂时不可用，请重试');
-        } else if (err.code === '18005') {
-          toast('录音过长，请重试');
-        } else {
-          toast(errorMessage(err));
-        }
-      } else {
-        toast(errorMessage(err));
+      const message = speechAttemptErrorMessage(err);
+      if (message && mountedRef.current) {
+        toast(message);
       }
     } finally {
       targetRef.current = null;
-      setEvaluating(false);
-    }
-  }, [detail, homeworkId, taskType, toast]);
-
-  useEffect(() => {
-    evaluateRef.current = evaluateClip;
-  }, [evaluateClip]);
-
-  useEffect(() => {
-    if (!permissionDenied) {
-      return;
-    }
-    let active = true;
-    void confirm({
-      title: '需要麦克风权限才能录音',
-      message: '请在系统设置中允许「zizi英语」使用麦克风。',
-      confirmText: '去设置',
-      cancelText: '取消',
-    }).then((confirmed) => {
-      if (active && confirmed) {
-        void Linking.openSettings();
+      localMockRef.current = false;
+      stoppingRef.current = false;
+      if (mountedRef.current) {
+        setEvaluating(false);
+        setElapsedMs(0);
       }
-    });
-    return () => {
-      active = false;
-    };
-  }, [permissionDenied, confirm]);
-
-  useEffect(() => {
-    if (recorderError) {
-      toast(recorderError);
-      clearError();
     }
-  }, [recorderError, clearError, toast]);
+  }, [clearTimer, homeworkId, stopSpeech, taskType, toast]);
 
-  const cancelRef = useRef(cancelRecorder);
   useEffect(() => {
-    cancelRef.current = cancelRecorder;
-  }, [cancelRecorder]);
-  useEffect(() => () => {
-    targetRef.current = null;
-    setRecordingUi(false);
-    void cancelRef.current();
-  }, []);
+    stopAndEvaluateRef.current = stopAndEvaluate;
+  }, [stopAndEvaluate]);
+
+  const beginRecording = useCallback(() => {
+    startedAtRef.current = Date.now();
+    autoStopFiredRef.current = false;
+    stoppingRef.current = false;
+    setElapsedMs(0);
+    setRecording(true);
+    clearTimer();
+    timerRef.current = setInterval(() => {
+      if (!mountedRef.current) {
+        return;
+      }
+      const elapsed = Math.max(0, Date.now() - startedAtRef.current);
+      setElapsedMs(elapsed);
+      if (!autoStopFiredRef.current && shouldAutoStop(elapsed)) {
+        autoStopFiredRef.current = true;
+        void stopAndEvaluateRef.current();
+      }
+    }, 100);
+  }, [clearTimer]);
 
   const startRecording = async () => {
-    if (!currentLesson || !currentSentence || isRecording || recordingUi || evaluating) {
+    if (!currentLesson || !currentSentence || preparing || recording || evaluating) {
       return;
     }
-    targetRef.current = { lessonId: currentLesson.id, seq: currentSentence.seq, text: currentSentence.text };
-    // 先展示录音态，避免原生录音初始化延迟期间按钮无反馈。
-    setRecordingUi(true);
-    const started = await startRecorder();
-    if (!started) {
-      setRecordingUi(false);
+    const target: RecordingTarget = {
+      lessonId: currentLesson.id,
+      seq: currentSentence.seq,
+      text: currentSentence.text,
+    };
+    targetRef.current = target;
+    setPreparing(true);
+    try {
+      const credential = await getSpeechCredential();
+      if (!mountedRef.current || targetRef.current !== target) {
+        return;
+      }
+      // 模拟凭证直接按录音时长生成结果，不启动采集；Android 仍不提供评测。
+      const localMock = credential.mode === 'mock'
+        && (Platform.OS === 'ios' || Platform.OS === 'web');
+      if (!localMock && !isSpeechSupported()) {
+        targetRef.current = null;
+        toast(SPEECH_UNSUPPORTED_MESSAGE);
+        return;
+      }
+      localMockRef.current = localMock;
+      if (!localMock) {
+        const started = await waitForSpeechStart(startSpeech({
+          referenceText: target.text,
+          credential,
+          purpose: 'homework',
+        }));
+        if (!started) {
+          // 原生采集迟迟起不来：停掉会话，按服务不可用处理，不计次数。
+          void cancelSpeech();
+          targetRef.current = null;
+          if (mountedRef.current) {
+            toast(SPEECH_UNAVAILABLE_MESSAGE);
+          }
+          return;
+        }
+        if (!mountedRef.current || targetRef.current !== target) {
+          void cancelSpeech();
+          return;
+        }
+      }
+      beginRecording();
+    } catch (err) {
       targetRef.current = null;
+      const message = speechAttemptErrorMessage(err);
+      if (message && mountedRef.current) {
+        toast(message);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setPreparing(false);
+      }
     }
   };
 
-  const stopAndEvaluate = async () => {
-    setRecordingUi(false);
-    const clip = await stopRecorder();
-    if (!clip) {
+  // 切后台/来电：取消录音并丢弃本次结果，已完成的逐句结果保留。
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'inactive' && nextState !== 'background') {
+        return;
+      }
+      if (recording || preparing) {
+        discardRecording();
+      }
+    });
+    return () => subscription.remove();
+  }, [recording, preparing, discardRecording]);
+
+  const cancelSpeechRef = useRef(cancelSpeech);
+  useEffect(() => {
+    cancelSpeechRef.current = cancelSpeech;
+  }, [cancelSpeech]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimer();
       targetRef.current = null;
-      return;
-    }
-    await evaluateClip(clip);
-  };
+      void cancelSpeechRef.current();
+    };
+  }, [clearTimer]);
 
   const submit = async () => {
-    if (submitting || isRecording || evaluating) {
+    if (submitting || preparing || recording || evaluating) {
       return;
     }
     setSubmitting(true);
@@ -250,7 +345,7 @@ export default function PracticeTaskScreen() {
   };
 
   const switchLesson = (id: string) => {
-    if (isRecording || evaluating) {
+    if (preparing || recording || evaluating) {
       return;
     }
     setLessonId(id);
@@ -259,7 +354,7 @@ export default function PracticeTaskScreen() {
   };
 
   const switchSentence = (nextSeq: number) => {
-    if (isRecording || evaluating) {
+    if (preparing || recording || evaluating) {
       return;
     }
     setSeq(nextSeq);
@@ -304,7 +399,7 @@ export default function PracticeTaskScreen() {
             title={submitted ? '重新提交' : '提交本项'}
             onPress={() => void submit()}
             loading={submitting}
-            disabled={isRecording || recordingUi || evaluating}
+            disabled={preparing || recording || evaluating}
             block
           />
         </View>
@@ -380,7 +475,7 @@ export default function PracticeTaskScreen() {
           </>
         ) : null}
 
-        {isRecording || recordingUi ? (
+        {recording ? (
           <View style={styles.recordArea}>
             <View style={styles.recordingLine}>
               <View style={styles.recordingDot} />
@@ -389,29 +484,35 @@ export default function PracticeTaskScreen() {
             </View>
             <PrimaryButton title="停止并评分" onPress={() => void stopAndEvaluate()} block />
           </View>
-        ) : evaluating ? (
+        ) : preparing || evaluating ? (
           <View style={styles.evaluatingLine}>
             <ActivityIndicator color={tokens.colors.accent} />
-            <Text style={styles.evaluatingText}>正在评分…</Text>
+            <Text style={styles.evaluatingText}>
+              {preparing ? '正在准备…' : '正在评分…'}
+            </Text>
           </View>
         ) : (
           <View style={styles.actions}>
-            <SecondaryButton
-              title={currentResult ? '重录这一句' : '开始录音'}
-              onPress={() => void startRecording()}
-              block
-            />
-            <PrimaryButton
-              title="下一句"
-              onPress={() => {
-                const list = currentLesson?.sentences ?? [];
-                const index = list.findIndex((sentence) => sentence.seq === seq);
-                if (index >= 0 && index < list.length - 1) {
-                  switchSentence(list[index + 1].seq);
-                }
-              }}
-              block
-            />
+            <View style={styles.actionItem}>
+              <SecondaryButton
+                title={currentResult ? '重录这一句' : '开始录音'}
+                onPress={() => void startRecording()}
+                block
+              />
+            </View>
+            <View style={styles.actionItem}>
+              <PrimaryButton
+                title="下一句"
+                onPress={() => {
+                  const list = currentLesson?.sentences ?? [];
+                  const index = list.findIndex((sentence) => sentence.seq === seq);
+                  if (index >= 0 && index < list.length - 1) {
+                    switchSentence(list[index + 1].seq);
+                  }
+                }}
+                block
+              />
+            </View>
           </View>
         )}
         <Text style={styles.hint}>录音满 20 秒会自动停止并评分。</Text>
@@ -501,6 +602,7 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     evaluatingLine: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
     evaluatingText: { fontSize: 13, color: tokens.colors.fg2 },
     actions: { flexDirection: 'row', gap: 10 },
+    actionItem: { flex: 1 },
     hint: { fontSize: 10.5, color: tokens.colors.fg3, textAlign: 'center' },
     listTitle: { paddingHorizontal: 10, paddingVertical: 10, fontSize: 12, color: tokens.colors.fg3 },
     sentenceRow: {

@@ -99,7 +99,8 @@ export default function HomeworkCameraScreen() {
     setShooting(true);
     setError('');
     try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
+      // 原图交给书写页，上传前统一压缩到长边 1600、JPEG 0.8。
+      const photo = await cameraRef.current.takePictureAsync();
       if (!photo?.uri) {
         setError('拍照失败，请重试');
         return;

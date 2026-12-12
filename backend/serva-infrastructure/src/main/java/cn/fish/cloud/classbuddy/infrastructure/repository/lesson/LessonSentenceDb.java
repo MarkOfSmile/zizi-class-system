@@ -18,6 +18,13 @@ public interface LessonSentenceDb {
     List<LessonSentenceEntity> queryByLesson(Long lessonId);
 
     /**
+     * 查询全部未删除句子，按 id 升序排列；供资源版本指纹计算使用。
+     *
+     * @return 句子列表
+     */
+    List<LessonSentenceEntity> queryAllActive();
+
+    /**
      * 按 id 查询句子。
      *
      * @param id 句子 id

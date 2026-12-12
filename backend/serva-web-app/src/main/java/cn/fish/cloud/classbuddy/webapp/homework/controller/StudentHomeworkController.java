@@ -1,16 +1,14 @@
 package cn.fish.cloud.classbuddy.webapp.homework.controller;
 
-import cn.fish.cloud.classbuddy.common.exception.BusinessException;
-import cn.fish.cloud.classbuddy.core.errorcode.HomeworkErrorCode;
 import cn.fish.cloud.classbuddy.core.homework.StudentHomeworkCoreService;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.SpeechEvaluationCommand;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
-import cn.fish.cloud.classbuddy.web.support.StreamResponseSupport;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
 import cn.fish.cloud.classbuddy.webapp.homework.converter.HomeworkConverter;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkAudioLinkResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkDetailResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkSpeechResultRequest;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkSpeechResultResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkSummaryResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkTaskResultsResponse;
@@ -18,42 +16,28 @@ import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkTaskSubmitRespons
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkWritingResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenProgressRequest;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenProgressResponse;
-import jakarta.servlet.http.HttpServletResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoCompleteRequest;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoUploadRequest;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoUploadResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 /**
- * 学生作业接口：列表、详情、音频、听力、读/背评测与书写。
+ * 学生作业接口：列表、详情、音频直链、听力、读/背评测与书写。
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class StudentHomeworkController extends BaseController {
-
-    private static final String TEMP_PREFIX = "homework-upload-";
-
-    private static final String TEMP_DEFAULT_SUFFIX = ".tmp";
 
     private final StudentHomeworkCoreService studentHomeworkCoreService;
 
@@ -85,23 +69,16 @@ public class StudentHomeworkController extends BaseController {
     }
 
     /**
-     * 作业快照音频流，支持 Range。
+     * 作业快照音频的版本与签名直链；学生需可见，老师需为作业发布者。
      *
-     * @param id        作业 id
+     * @param id         作业 id
      * @param snapshotId 快照 id
-     * @param rangeHeader Range 请求头
-     * @param response  原始响应
-     * @throws IOException 写流失败
+     * @return 音频版本与直链
      */
     @GetMapping("/homeworks/{id}/lessons/{snapshotId}/audio")
-    public void audio(@PathVariable Long id,
-                      @PathVariable Long snapshotId,
-                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader,
-                      HttpServletResponse response) throws IOException {
-        HomeworkFileStreamDTO stream = studentHomeworkCoreService.openAudio(CurrentUser.id(), id, snapshotId);
-        try (InputStream input = stream.inputStream()) {
-            StreamResponseSupport.writeRange(input, stream.length(), stream.contentType(), rangeHeader, response);
-        }
+    public ResponseResult<HomeworkAudioLinkResponse> audio(@PathVariable Long id, @PathVariable Long snapshotId) {
+        return result(HomeworkConverter.toAudioLinkResponse(
+                studentHomeworkCoreService.audioLink(CurrentUser.id(), id, snapshotId)));
     }
 
     /**
@@ -120,45 +97,22 @@ public class StudentHomeworkController extends BaseController {
     }
 
     /**
-     * 作业读/背单句评测。
+     * 上报读/背评测结果。
      *
-     * @param id            作业 id
-     * @param taskType      任务类型：2 读，3 背
-     * @param snapshotId    快照 id
-     * @param seq           句序
-     * @param referenceText 参考文本（可空）
-     * @param audio         录音
-     * @return 逐词结果与任务进度
+     * @param id      作业 id
+     * @param request 上报请求
+     * @return 逐句结果与任务进度
      */
-    @PostMapping(value = "/homeworks/{id}/speech-evaluations", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseResult<HomeworkSpeechResultResponse> evaluate(
-            @PathVariable Long id,
-            @RequestParam(required = false) Integer taskType,
-            @RequestParam(required = false) Long lessonSnapshotId,
-            @RequestParam(required = false) Integer seq,
-            @RequestParam(required = false) String referenceText,
-            @RequestPart(value = "audio", required = false) MultipartFile audio) {
-        if (audio == null || audio.isEmpty()) {
-            throw HomeworkErrorCode.EVAL_PARAM_INVALID.toException();
-        }
-        Path tempFile = null;
-        try {
-            tempFile = Files.createTempFile(TEMP_PREFIX, suffixOf(audio.getOriginalFilename()));
-            try (InputStream input = audio.getInputStream()) {
-                Files.copy(input, tempFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-            SpeechEvaluationCommand command = new SpeechEvaluationCommand(taskType, lessonSnapshotId, seq,
-                    referenceText, tempFile, audio.getOriginalFilename(), audio.getContentType(), audio.getSize());
-            return result(HomeworkConverter.toSpeechResultResponse(
-                    studentHomeworkCoreService.evaluate(CurrentUser.id(), id, command)));
-        }
-        catch (IOException e) {
-            throw new BusinessException(HomeworkErrorCode.EVAL_PARAM_INVALID.getCode(),
-                    HomeworkErrorCode.EVAL_PARAM_INVALID.getMessage(), e);
-        }
-        finally {
-            deleteTempFile(tempFile);
-        }
+    @PostMapping("/homeworks/{id}/speech-results")
+    public ResponseResult<HomeworkSpeechResultResponse> speechResult(
+            @PathVariable Long id, @RequestBody(required = false) HomeworkSpeechResultRequest request) {
+        SpeechEvaluationCommand command = new SpeechEvaluationCommand(
+                request == null ? null : request.getTaskType(),
+                request == null ? null : request.getLessonSnapshotId(),
+                request == null ? null : request.getSeq(),
+                request == null || request.getResult() == null ? null : request.getResult().toString());
+        return result(HomeworkConverter.toSpeechResultResponse(
+                studentHomeworkCoreService.evaluate(CurrentUser.id(), id, command)));
     }
 
     /**
@@ -202,36 +156,33 @@ public class StudentHomeworkController extends BaseController {
     }
 
     /**
-     * 上传书写照片。
+     * 申请书写照片的上传登记凭证与直传地址。
      *
-     * @param id    作业 id
-     * @param photo 照片
+     * @param id      作业 id
+     * @param request 上传登记请求
+     * @return 凭证与直传地址
+     */
+    @PostMapping("/homeworks/{id}/writing/photo-uploads")
+    public ResponseResult<WritingPhotoUploadResponse> requestPhotoUpload(
+            @PathVariable Long id, @RequestBody(required = false) WritingPhotoUploadRequest request) {
+        Long size = request == null ? null : request.getSize();
+        return result(HomeworkConverter.toUploadGrantResponse(studentHomeworkCoreService.requestWritingPhotoUpload(
+                CurrentUser.id(), id, request == null ? null : request.getFileName(),
+                request == null ? null : request.getContentType(), size == null ? 0L : size)));
+    }
+
+    /**
+     * 登记直传的书写照片。
+     *
+     * @param id      作业 id
+     * @param request 登记请求
      * @return 书写任务
      */
-    @PostMapping(value = "/homeworks/{id}/writing/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseResult<HomeworkWritingResponse> uploadPhoto(@PathVariable Long id,
-                                                               @RequestPart(value = "photo", required = false)
-                                                               MultipartFile photo) {
-        if (photo == null || photo.isEmpty()) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
-        Path tempFile = null;
-        try {
-            tempFile = Files.createTempFile(TEMP_PREFIX, suffixOf(photo.getOriginalFilename()));
-            try (InputStream input = photo.getInputStream()) {
-                Files.copy(input, tempFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-            return result(HomeworkConverter.toWritingResponse(studentHomeworkCoreService.uploadWritingPhoto(
-                    CurrentUser.id(), id, tempFile, photo.getOriginalFilename(), photo.getContentType(),
-                    photo.getSize())));
-        }
-        catch (IOException e) {
-            throw new BusinessException(HomeworkErrorCode.WRITING_PHOTO_INVALID.getCode(),
-                    HomeworkErrorCode.WRITING_PHOTO_INVALID.getMessage(), e);
-        }
-        finally {
-            deleteTempFile(tempFile);
-        }
+    @PostMapping("/homeworks/{id}/writing/photos")
+    public ResponseResult<HomeworkWritingResponse> completePhotoUpload(
+            @PathVariable Long id, @RequestBody(required = false) WritingPhotoCompleteRequest request) {
+        return result(HomeworkConverter.toWritingResponse(studentHomeworkCoreService.completeWritingPhotoUpload(
+                CurrentUser.id(), id, request == null ? null : request.getUploadToken())));
     }
 
     /**
@@ -258,46 +209,5 @@ public class StudentHomeworkController extends BaseController {
     public ResponseResult<HomeworkWritingResponse> submitWriting(@PathVariable Long id) {
         return result(HomeworkConverter.toWritingResponse(
                 studentHomeworkCoreService.submitWriting(CurrentUser.id(), id)));
-    }
-
-    /**
-     * 学生查看自己的书写照片。
-     *
-     * @param id      作业 id
-     * @param photoId 照片 id
-     * @param response 原始响应
-     * @throws IOException 写流失败
-     */
-    @GetMapping("/homeworks/{id}/writing/photos/{photoId}")
-    public void photo(@PathVariable Long id, @PathVariable Long photoId, HttpServletResponse response)
-            throws IOException {
-        HomeworkFileStreamDTO stream = studentHomeworkCoreService.openWritingPhoto(CurrentUser.id(), id, photoId);
-        try (InputStream input = stream.inputStream()) {
-            StreamResponseSupport.writeFile(input, stream.length(), stream.contentType(), response);
-        }
-    }
-
-    private static String suffixOf(String fileName) {
-        if (fileName == null) {
-            return TEMP_DEFAULT_SUFFIX;
-        }
-        int dot = fileName.lastIndexOf('.');
-        if (dot < 0 || dot == fileName.length() - 1) {
-            return TEMP_DEFAULT_SUFFIX;
-        }
-        String suffix = fileName.substring(dot).replaceAll("[^A-Za-z0-9.]", "");
-        return suffix.length() <= 1 ? TEMP_DEFAULT_SUFFIX : suffix;
-    }
-
-    private static void deleteTempFile(Path tempFile) {
-        if (tempFile == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(tempFile);
-        }
-        catch (IOException e) {
-            log.warn("删除作业上传临时文件失败，file={}", tempFile, e);
-        }
     }
 }

@@ -2,6 +2,7 @@
  * 管理侧课本、课文与示范音频 API；全部接口要求当前用户为管理员。
  */
 import { request } from './client';
+import { putToPresignedUrl, resolveLocalFileSize } from './storage';
 import type {
   AdminLessonDetail,
   SaveLessonRequest,
@@ -9,13 +10,15 @@ import type {
   SaveTimingsRequest,
   Textbook,
   TextbookDetail,
+  UploadGrant,
 } from './types';
-import { uploadForm, type UploadFileInput } from './upload';
 
 export interface AdminAudioFile {
   uri: string;
   name: string;
   mimeType: string;
+  /** 文件字节数；未知时由客户端读取本地文件 */
+  size?: number;
 }
 
 export type AudioUploadResult = AdminLessonDetail & { estimatedCount: number };
@@ -54,20 +57,29 @@ export const adminApi = {
       request<void>(`/api/v1/admin/lessons/${id}`, { method: 'DELETE' }),
   },
 
-  /** 上传整篇示范音频；onProgress 为 0~100 百分比。 */
-  uploadAudio: (
+  /**
+   * 上传整篇示范音频：申请登记凭证 → 直传 → 登记并转码定位。
+   *
+   * <p>onProgress 为直传进度（0~100 百分比）。</p>
+   */
+  uploadAudio: async (
     lessonId: string,
     file: AdminAudioFile,
     onProgress?: (percent: number) => void,
   ): Promise<AudioUploadResult> => {
-    const uploadFile: UploadFileInput = {
-      uri: file.uri,
-      name: file.name,
-      type: file.mimeType,
-    };
-    return uploadForm<AudioUploadResult>(`/api/v1/admin/lessons/${lessonId}/audio`, {
-      files: [{ field: 'audio', file: uploadFile }],
-      onProgress,
+    const size = file.size !== undefined && file.size > 0
+      ? file.size
+      : await resolveLocalFileSize(file.uri);
+    const grant = await request<UploadGrant>(`/api/v1/admin/lessons/${lessonId}/audio/uploads`, {
+      method: 'POST',
+      body: { fileName: file.name, contentType: file.mimeType, size },
+    });
+    await putToPresignedUrl(grant.url, file.uri, file.mimeType, onProgress);
+    return request<AudioUploadResult>(`/api/v1/admin/lessons/${lessonId}/audio/complete`, {
+      method: 'POST',
+      body: { uploadToken: grant.uploadToken },
+      // 登记后服务器要转码并定位每句时间，比普通请求留更长时间。
+      timeoutMs: 120_000,
     });
   },
 

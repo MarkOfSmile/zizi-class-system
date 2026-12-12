@@ -30,6 +30,12 @@ public class LessonSentenceDbImpl implements LessonSentenceDb {
     }
 
     @Override
+    public List<LessonSentenceEntity> queryAllActive() {
+        return lessonSentenceMapper.selectList(Wrappers.<LessonSentenceEntity>lambdaQuery()
+                .orderByAsc(LessonSentenceEntity::getId));
+    }
+
+    @Override
     public LessonSentenceEntity queryById(Long id) {
         return lessonSentenceMapper.selectById(id);
     }

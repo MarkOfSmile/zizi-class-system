@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type RefreshControlProps,
   type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
@@ -29,6 +30,8 @@ export interface PageProps {
   footer?: React.ReactNode;
   /** 滚动区域引用：需要程序化定位时传入 */
   scrollRef?: React.RefObject<ScrollViewInstance | null>;
+  /** 下拉刷新控件；仅滚动容器生效 */
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }
 
 export function Page({
@@ -39,6 +42,7 @@ export function Page({
   header,
   footer,
   scrollRef,
+  refreshControl,
 }: PageProps) {
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
@@ -53,6 +57,7 @@ export function Page({
             contentContainerStyle={[styles.content, contentStyle]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            refreshControl={refreshControl}
           >
             {children}
           </ScrollView>

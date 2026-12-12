@@ -9,7 +9,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * 媒体流响应工具：支持 HTTP Range 的音频流与整文件图片流。
+ * 媒体流响应工具：支持 HTTP Range 的字节流。
  *
  * <p>位于 starter-web，供各端入口共用；不包含业务概念。</p>
  */
@@ -23,7 +23,7 @@ public final class StreamResponseSupport {
     }
 
     /**
-     * 写音频流：无 Range 返回 200，合法 Range 返回 206，非法 Range 返回 416。
+     * 写字节流：无 Range 返回 200，合法 Range 返回 206，非法 Range 返回 416。
      *
      * @param input       输入流，由调用方关闭
      * @param length      总字节数
@@ -59,25 +59,6 @@ public final class StreamResponseSupport {
                 "bytes " + range.start() + "-" + range.end() + "/" + length);
         response.setContentLengthLong(range.contentLength());
         copy(input, response.getOutputStream(), range.contentLength());
-    }
-
-    /**
-     * 写整文件流（图片）。
-     *
-     * @param input       输入流，由调用方关闭
-     * @param length      字节数
-     * @param contentType 内容类型
-     * @param response    原始响应
-     * @throws IOException 写流失败
-     */
-    public static void writeFile(InputStream input, long length, String contentType, HttpServletResponse response)
-            throws IOException {
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.setContentType(contentType);
-        if (length > 0) {
-            response.setContentLengthLong(length);
-        }
-        copy(input, response.getOutputStream(), length <= 0 ? Long.MAX_VALUE : length);
     }
 
     /**

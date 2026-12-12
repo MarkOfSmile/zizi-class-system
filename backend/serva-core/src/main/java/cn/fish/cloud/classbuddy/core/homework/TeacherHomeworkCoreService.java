@@ -2,7 +2,6 @@ package cn.fish.cloud.classbuddy.core.homework;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkEditDTO;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.PublishHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.entity.UpdateHomeworkCommand;
@@ -61,15 +60,4 @@ public interface TeacherHomeworkCoreService {
      * @return 批改后的书写任务
      */
     HomeworkWritingDTO gradeWriting(Long teacherId, Long homeworkId, Long memberId, Boolean passed);
-
-    /**
-     * 老师查看学生书写照片流。
-     *
-     * @param teacherId  老师用户 id
-     * @param homeworkId 作业 id
-     * @param memberId   学生成员 id
-     * @param photoId    照片 id
-     * @return 照片流
-     */
-    HomeworkFileStreamDTO openWritingPhoto(Long teacherId, Long homeworkId, Long memberId, Long photoId);
 }

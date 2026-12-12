@@ -1,7 +1,7 @@
 /**
  * 老师班级、作业与周汇总 API。
  */
-import { API_BASE, getAuthToken, request, requestPage } from './client';
+import { request, requestPage } from './client';
 import type {
   ClassDetail,
   ClassMember,
@@ -13,12 +13,6 @@ import type {
   UpdateHomeworkRequest,
   WeeklySummary,
 } from './types';
-import type { MediaSource } from './studentHomeworks';
-
-function authHeaders(): Record<string, string> {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 export const teacherApi = {
   classes: {
@@ -95,9 +89,4 @@ export const teacherApi = {
       `/api/v1/teacher/homeworks/${homeworkId}/members/${memberId}/writing/grade`,
       { method: 'PUT', body: { passed } },
     ),
-
-  writingPhotoSource: (homeworkId: string, memberId: string, photoId: string): MediaSource => ({
-    uri: `${API_BASE}/api/v1/teacher/homeworks/${homeworkId}/members/${memberId}/writing/photos/${photoId}`,
-    headers: authHeaders(),
-  }),
 };

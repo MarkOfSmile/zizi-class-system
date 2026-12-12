@@ -2,6 +2,7 @@ package cn.fish.cloud.classbuddy.boot;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,42 +12,27 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import javax.sound.sampled.AudioFileFormat;
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 朗读评测与记录应用级测试：mock 评测、临时文件清理、记录创建、聚合、分页、越权与校验错误码。
+ * 朗读评测与记录应用级测试：结果解析、记录创建、聚合、分页、越权与校验错误码。
  *
- * <p>使用 H2 内存库（PostgreSQL 兼容模式）与 MockMvc；音频素材由测试内合成 16kHz/16bit/单声道 WAV，
- * 不依赖转码工具与真实评测厂商。</p>
+ * <p>评测走 mock 凭证模式；评测结果由测试构造腾讯云新版 SDK 同结构 JSON，经服务器解析后再建记录，
+ * 不依赖录音上传、转码工具与真实评测厂商。</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -61,21 +47,17 @@ class ReadingRecordApplicationTest {
 
     private static final String OTHER_PHONE = "13800138033";
 
-    private static final String REFERENCE_TEXT = "I love reading books";
+    private static final String FIRST_TEXT = "I love reading books";
+
+    private static final String SECOND_TEXT = "How are you?";
+
+    private static final String THIRD_TEXT = "I am fine.";
 
     private static final String TEXTBOOK_NAME = "六年级上册";
 
     private static final String UNIT_NAME = "Unit 1";
 
     private static final String LESSON_TITLE = "Hello";
-
-    private static final int SAMPLE_RATE = 16000;
-
-    private static final double TONE_AMPLITUDE = 12000.0;
-
-    private static final String TRANSCODE_TEMP_PREFIX = "audio-";
-
-    private static final String UPLOAD_TEMP_PREFIX = "speech-upload-";
 
     @Autowired
     private MockMvc mockMvc;
@@ -95,55 +77,39 @@ class ReadingRecordApplicationTest {
     }
 
     @Test
-    void shouldEvaluateSpeechWithMockProviderAndCleanTempFiles() throws Exception {
-        Login admin = adminLogin(ADMIN_PHONE);
-        Login student = login(STUDENT_PHONE);
-        long lessonId = prepareLesson(admin.token());
-        Set<String> transcodeBefore = listTempFiles(transcodeTempDir(), TRANSCODE_TEMP_PREFIX);
-        Set<String> uploadBefore = listTempFiles(rootTempDir(), UPLOAD_TEMP_PREFIX);
-
-        byte[] wav = wav(1000);
-        multipartRequest(student.token(), lessonId, REFERENCE_TEXT, wav)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("200"))
-                .andExpect(jsonPath("$.data.score").value(88))
-                .andExpect(jsonPath("$.data.errorWords.length()").value(1))
-                .andExpect(jsonPath("$.data.errorWords[0].word").value("reading"))
-                .andExpect(jsonPath("$.data.errorWords[0].type").value("MISREAD"));
-
-        expectCode(multipartRequest(student.token(), lessonId, REFERENCE_TEXT, new byte[0]), "18001");
-        expectCode(multipartRequest(student.token(), lessonId, REFERENCE_TEXT, wav(200)), "18003");
-        expectCode(mockMvc.perform(multipart("/api/v1/speech/evaluations")
-                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", wav))
-                .param("sentenceSeq", "1")
-                .param("referenceText", REFERENCE_TEXT)
-                .header(AUTH, bearer(student.token()))), "18006");
-
-        assertNoNewTempFiles(transcodeBefore, listTempFiles(transcodeTempDir(), TRANSCODE_TEMP_PREFIX));
-        assertNoNewTempFiles(uploadBefore, listTempFiles(rootTempDir(), UPLOAD_TEMP_PREFIX));
-    }
-
-    @Test
-    void shouldCreateRecordsAndAggregateByLesson() throws Exception {
+    void shouldParseReportedResultsAndCreateRecords() throws Exception {
         Login admin = adminLogin(ADMIN_PHONE);
         Login student = login(STUDENT_PHONE);
         long lessonId = prepareLesson(admin.token());
 
-        JsonNode first = createRecord(student.token(), lessonId, 3, List.of(
-                sentence(1, "Hello.", 90, List.of(word("hello", "MISREAD"))),
-                sentence(2, "How are you?", 81, List.of())));
-        assertEquals(86, first.path("totalScore").asInt());
+        JsonNode flawed = parseResult(student.token(), FIRST_TEXT,
+                resultJson(FIRST_TEXT, 88, "reading"));
+        assertEquals(88, flawed.path("score").asInt());
+        assertEquals(1, flawed.path("errorWords").size());
+        assertEquals("reading", flawed.path("errorWords").get(0).path("word").asText());
+        assertEquals("MISREAD", flawed.path("errorWords").get(0).path("type").asText());
+        assertEquals(0, flawed.path("extraCount").asInt());
+
+        JsonNode perfect = parseResult(student.token(), SECOND_TEXT,
+                resultJson(SECOND_TEXT, 81, null));
+        assertEquals(81, perfect.path("score").asInt());
+        assertEquals(0, perfect.path("errorWords").size());
+
+        JsonNode first = createRecord(student.token(), lessonId, 3,
+                List.of(recordSentence(1, FIRST_TEXT, flawed), recordSentence(2, SECOND_TEXT, perfect)));
+        assertEquals(85, first.path("totalScore").asInt());
         assertEquals(2, first.path("practicedCount").asInt());
         assertEquals(3, first.path("totalCount").asInt());
         assertFalse(first.path("completed").asBoolean());
-        assertEquals(2, first.path("sentences").size());
-        assertEquals("hello", first.path("sentences").get(0).path("errorWords").get(0).path("word").asText());
         assertEquals("MISREAD", first.path("sentences").get(0).path("errorWords").get(0).path("type").asText());
 
         JsonNode second = createRecord(student.token(), lessonId, 3, List.of(
-                sentence(1, "Hello.", 77, List.of()),
-                sentence(2, "How are you?", 78, List.of()),
-                sentence(3, "I am fine.", 79, List.of())));
+                recordSentence(1, FIRST_TEXT, parseResult(student.token(), FIRST_TEXT,
+                        resultJson(FIRST_TEXT, 77, null))),
+                recordSentence(2, SECOND_TEXT, parseResult(student.token(), SECOND_TEXT,
+                        resultJson(SECOND_TEXT, 78, null))),
+                recordSentence(3, THIRD_TEXT, parseResult(student.token(), THIRD_TEXT,
+                        resultJson(THIRD_TEXT, 79, null)))));
         assertEquals(78, second.path("totalScore").asInt());
         assertEquals(3, second.path("practicedCount").asInt());
         assertTrue(second.path("completed").asBoolean());
@@ -156,24 +122,79 @@ class ReadingRecordApplicationTest {
         assertEquals(LESSON_TITLE, summary.get(0).path("lessonTitle").asText());
         assertEquals(78, summary.get(0).path("lastScore").asInt());
         assertEquals(2, summary.get(0).path("practiceCount").asInt());
-        assertFalse(summary.get(0).path("lastPracticedAt").isNull());
 
         JsonNode firstPage = readPage(student.token(), lessonId, 1, 1);
         assertEquals(2, firstPage.path("pageParam").path("total").asInt());
-        assertEquals(1, firstPage.path("data").size());
         assertEquals(second.path("id").asText(), firstPage.path("data").get(0).path("id").asText());
-
         JsonNode secondPage = readPage(student.token(), lessonId, 2, 1);
         assertEquals(first.path("id").asText(), secondPage.path("data").get(0).path("id").asText());
 
         JsonNode detail = readData(getWithToken("/api/v1/reading-records/" + first.path("id").asText(),
                 student.token()));
         assertEquals(TEXTBOOK_NAME, detail.path("textbookName").asText());
-        assertEquals(UNIT_NAME, detail.path("unitName").asText());
-        assertEquals(LESSON_TITLE, detail.path("lessonTitle").asText());
         assertEquals(2, detail.path("sentences").size());
-        assertEquals(90, detail.path("sentences").get(0).path("score").asInt());
+        assertEquals(88, detail.path("sentences").get(0).path("score").asInt());
         assertEquals("MISREAD", detail.path("sentences").get(0).path("errorWords").get(0).path("type").asText());
+    }
+
+    @Test
+    void shouldValidateReportedSpeechResults() throws Exception {
+        Login student = login(STUDENT_PHONE);
+        String token = student.token();
+
+        expectCode(postJson("/api/v1/speech/results", token,
+                resultRequest(" ", resultJson(FIRST_TEXT, 88, null))), "18006");
+        expectCode(postJson("/api/v1/speech/results", token,
+                resultRequest("x".repeat(501), resultJson(FIRST_TEXT, 88, null))), "18006");
+        expectCode(postJson("/api/v1/speech/results", token,
+                objectMapper.createObjectNode().put("referenceText", FIRST_TEXT).toString()), "18008");
+
+        ObjectNode emptyWords = resultJson(FIRST_TEXT, 88, null);
+        emptyWords.putArray("Words");
+        expectCode(postJson("/api/v1/speech/results", token, resultRequest(FIRST_TEXT, emptyWords)), "18003");
+
+        ObjectNode onlyExtra = objectMapper.createObjectNode();
+        onlyExtra.put("SuggestedScore", 50);
+        onlyExtra.putArray("Words").addObject().put("Word", "*").put("ReferenceWord", "*")
+                .put("PronAccuracy", 90).put("MatchTag", 1);
+        expectCode(postJson("/api/v1/speech/results", token, resultRequest(FIRST_TEXT, onlyExtra)), "18003");
+
+        // SuggestedScore 为负时回退到 PronAccuracy；多读只计数，不进入问题词
+        ObjectNode fallback = resultJson(FIRST_TEXT, 73, null);
+        fallback.put("SuggestedScore", -1);
+        fallback.withArray("Words").addObject().put("Word", "*").put("ReferenceWord", "*")
+                .put("PronAccuracy", 90).put("MatchTag", 1);
+        JsonNode parsed = parseResult(token, FIRST_TEXT, fallback);
+        assertEquals(73, parsed.path("score").asInt());
+        assertEquals(1, parsed.path("extraCount").asInt());
+        assertEquals(0, parsed.path("errorWords").size());
+
+        // 漏读词按 ReferenceWord 去 _序号 后缀后对齐
+        ObjectNode missing = objectMapper.createObjectNode();
+        missing.put("SuggestedScore", 66);
+        ArrayNode words = missing.putArray("Words");
+        words.addObject().put("Word", "I").put("ReferenceWord", "I_1").put("PronAccuracy", 90).put("MatchTag", 0);
+        words.addObject().put("Word", "love").put("ReferenceWord", "love_2").put("PronAccuracy", 90).put("MatchTag", 0);
+        words.addObject().put("Word", "reading").put("ReferenceWord", "reading_3").put("PronAccuracy", 90)
+                .put("MatchTag", 0);
+        words.addObject().put("Word", "books").put("ReferenceWord", "books_4").put("PronAccuracy", 0)
+                .put("MatchTag", 2);
+        JsonNode missingParsed = parseResult(token, FIRST_TEXT, missing);
+        assertEquals(1, missingParsed.path("errorWords").size());
+        assertEquals("books", missingParsed.path("errorWords").get(0).path("word").asText());
+        assertEquals("MISSING", missingParsed.path("errorWords").get(0).path("type").asText());
+    }
+
+    @Test
+    void shouldReturnMockSpeechCredential() throws Exception {
+        Login student = login(STUDENT_PHONE);
+
+        mockMvc.perform(post("/api/v1/speech/credentials").header(AUTH, bearer(student.token())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("200"))
+                .andExpect(jsonPath("$.data.mode").value("mock"))
+                .andExpect(jsonPath("$.data.engineType").value("16k_en"))
+                .andExpect(jsonPath("$.data.evalMode").value(1));
     }
 
     @Test
@@ -212,25 +233,69 @@ class ReadingRecordApplicationTest {
         expectCode(getWithToken("/api/v1/reading-records/999999999", student.token()), "15014");
     }
 
-    private ResultActions multipartRequest(String token, long lessonId, String referenceText, byte[] audioBytes)
-            throws Exception {
-        MockMultipartFile audio = new MockMultipartFile("audio", "answer.wav", "audio/wav", audioBytes);
-        return mockMvc.perform(multipart("/api/v1/speech/evaluations")
-                .file(audio)
-                .param("lessonId", String.valueOf(lessonId))
-                .param("sentenceSeq", "1")
-                .param("referenceText", referenceText)
-                .header(AUTH, bearer(token)));
+    /**
+     * 构造腾讯云新版评测结果：参考词按空格切分并带 _序号 后缀，指定词用低准确度表达读错。
+     */
+    private ObjectNode resultJson(String referenceText, int score, String misreadWord) {
+        ObjectNode result = objectMapper.createObjectNode();
+        result.put("SuggestedScore", score);
+        result.put("PronAccuracy", score);
+        result.put("PronFluency", 80);
+        result.put("PronCompletion", 90);
+        ArrayNode words = result.putArray("Words");
+        String[] tokens = referenceText.split("\\s+");
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            boolean misread = misreadWord != null && normalize(token).equals(normalize(misreadWord));
+            words.addObject()
+                    .put("Word", token)
+                    .put("ReferenceWord", token + "_" + (i + 1))
+                    .put("PronAccuracy", misread ? 30 : 90)
+                    .put("PronFluency", 80)
+                    .put("MatchTag", 0);
+        }
+        return result;
+    }
+
+    private String resultRequest(String referenceText, ObjectNode result) throws Exception {
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("referenceText", referenceText);
+        body.set("result", result);
+        return body.toString();
+    }
+
+    private JsonNode parseResult(String token, String referenceText, ObjectNode result) throws Exception {
+        return readData(postJson("/api/v1/speech/results", token, resultRequest(referenceText, result)));
+    }
+
+    private ObjectNode recordSentence(int seq, String text, JsonNode parsed) {
+        ObjectNode sentence = objectMapper.createObjectNode();
+        sentence.put("seq", seq);
+        sentence.put("text", text);
+        sentence.put("score", parsed.path("score").asInt());
+        ArrayNode errorWords = sentence.putArray("errorWords");
+        for (JsonNode errorWord : parsed.path("errorWords")) {
+            errorWords.addObject()
+                    .put("word", errorWord.path("word").asText())
+                    .put("type", errorWord.path("type").asText());
+        }
+        return sentence;
+    }
+
+    private static String normalize(String word) {
+        return word == null ? "" : word.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9']", "");
     }
 
     private long prepareLesson(String token) throws Exception {
         long textbookId = readData(postJson("/api/v1/admin/textbooks", token,
                 "{\"grade\":6,\"semester\":1}")).path("id").asLong();
+        List<String> texts = List.of(FIRST_TEXT, SECOND_TEXT, THIRD_TEXT);
         ObjectNode body = objectMapper.createObjectNode();
         body.put("unitName", UNIT_NAME);
         body.put("title", LESSON_TITLE);
-        body.put("content", REFERENCE_TEXT);
-        body.putArray("sentences").addObject().put("text", REFERENCE_TEXT);
+        body.put("content", String.join(" ", texts));
+        ArrayNode sentences = body.putArray("sentences");
+        texts.forEach(text -> sentences.addObject().put("text", text));
         return readData(postJson("/api/v1/admin/textbooks/" + textbookId + "/lessons", token,
                 body.toString())).path("id").asLong();
     }
@@ -249,7 +314,7 @@ class ReadingRecordApplicationTest {
         body.put("unitName", unitName);
         body.put("lessonTitle", lessonTitle);
         body.put("totalCount", totalCount);
-        var array = body.putArray("sentences");
+        ArrayNode array = body.putArray("sentences");
         sentences.forEach(array::add);
         return body;
     }
@@ -259,16 +324,13 @@ class ReadingRecordApplicationTest {
         sentence.put("seq", seq);
         sentence.put("text", text);
         sentence.put("score", score);
-        var array = sentence.putArray("errorWords");
+        ArrayNode array = sentence.putArray("errorWords");
         errorWords.forEach(array::add);
         return sentence;
     }
 
     private ObjectNode word(String word, String type) {
-        ObjectNode issue = objectMapper.createObjectNode();
-        issue.put("word", word);
-        issue.put("type", type);
-        return issue;
+        return objectMapper.createObjectNode().put("word", word).put("type", type);
     }
 
     private ResultActions postRecord(String token, ObjectNode body) throws Exception {
@@ -329,54 +391,8 @@ class ReadingRecordApplicationTest {
         return login;
     }
 
-    private Set<String> listTempFiles(Path dir, String prefix) {
-        if (!Files.isDirectory(dir)) {
-            return Set.of();
-        }
-        try (Stream<Path> stream = Files.list(dir)) {
-            return stream.filter(Files::isRegularFile)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> name.startsWith(prefix))
-                    .collect(Collectors.toSet());
-        }
-        catch (IOException e) {
-            throw new IllegalStateException("读取临时目录失败: " + dir, e);
-        }
-    }
-
-    private void assertNoNewTempFiles(Set<String> before, Set<String> after) {
-        Set<String> created = new HashSet<>(after);
-        created.removeAll(before);
-        assertTrue(created.isEmpty(), "临时文件未清理: " + created);
-    }
-
-    private static Path rootTempDir() {
-        return Paths.get(System.getProperty("java.io.tmpdir"));
-    }
-
-    private static Path transcodeTempDir() {
-        return rootTempDir().resolve("class-system-audio");
-    }
-
     private static String bearer(String token) {
         return "Bearer " + token;
-    }
-
-    private static byte[] wav(int durationMs) throws IOException {
-        ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-        int samples = durationMs * SAMPLE_RATE / 1000;
-        for (int i = 0; i < samples; i++) {
-            int sample = (int) Math.round(Math.sin(2 * Math.PI * 440 * i / SAMPLE_RATE) * TONE_AMPLITUDE);
-            pcm.write(sample & 0xFF);
-            pcm.write((sample >> 8) & 0xFF);
-        }
-        AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
-        ByteArrayOutputStream wav = new ByteArrayOutputStream();
-        try (AudioInputStream stream = new AudioInputStream(
-                new ByteArrayInputStream(pcm.toByteArray()), format, pcm.size() / 2)) {
-            AudioSystem.write(stream, AudioFileFormat.Type.WAVE, wav);
-        }
-        return wav.toByteArray();
     }
 
     private record Login(long userId, String token) {

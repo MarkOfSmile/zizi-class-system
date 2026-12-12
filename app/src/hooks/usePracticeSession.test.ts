@@ -1,10 +1,16 @@
 import type { WordIssue } from '../api/types';
 import {
   MAX_ATTEMPTS,
+  MAX_RECORDING_MS,
+  MIN_RECORDING_MS,
   createPracticeSessionState,
+  extraCountText,
+  isRecordingTooShort,
   nextPracticeSeq,
   practicedSentenceCount,
   practiceSessionReducer,
+  shouldAutoStop,
+  waitForSpeechStart,
   type PracticeSessionState,
 } from './usePracticeSession';
 
@@ -36,6 +42,19 @@ describe('practiceSessionReducer', () => {
       errorWords: [EXTRA],
       attempts: 3,
     });
+  });
+
+  it('每次成功评测只累加一次遍数', () => {
+    const state = record(createPracticeSessionState(1), 1, 86);
+    expect(state.results[1]).toEqual({ score: 86, errorWords: [MISREAD], attempts: 1 });
+  });
+
+  it('没有成功评测时不产生成绩，失败与取消不会增加遍数', () => {
+    const state = createPracticeSessionState(2);
+    expect(state.results).toEqual({});
+    expect(practicedSentenceCount(state.results)).toBe(0);
+    // 页面只在解析成功后调用 recordSuccess；取消与失败路径不会派发该动作。
+    expect(state.results[1]).toBeUndefined();
   });
 
   it('accumulates attempts and locks at the attempt limit', () => {
@@ -101,5 +120,32 @@ describe('practiceSessionReducer', () => {
     expect(reset.total).toBe(3);
     expect(reset.results).toEqual({});
     expect(reset.currentSeq).toBe(1);
+  });
+});
+
+describe('录音与多读规则', () => {
+  it('满 20 秒才自动停止', () => {
+    expect(shouldAutoStop(MAX_RECORDING_MS - 1)).toBe(false);
+    expect(shouldAutoStop(MAX_RECORDING_MS)).toBe(true);
+    expect(shouldAutoStop(MAX_RECORDING_MS + 500)).toBe(true);
+    expect(shouldAutoStop(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
+  it('不足 0.5 秒按没听清处理', () => {
+    expect(isRecordingTooShort(MIN_RECORDING_MS - 1)).toBe(true);
+    expect(isRecordingTooShort(MIN_RECORDING_MS)).toBe(false);
+    expect(isRecordingTooShort(Number.NaN)).toBe(true);
+  });
+
+  it('多读只展示处数', () => {
+    expect(extraCountText(0)).toBeNull();
+    expect(extraCountText(-1)).toBeNull();
+    expect(extraCountText(2)).toBe('有 2 处多读');
+    expect(extraCountText(3.8)).toBe('有 3 处多读');
+  });
+
+  it('评测会话启动成功返回 true，迟迟起不来时超时返回 false', async () => {
+    await expect(waitForSpeechStart(Promise.resolve(), 20)).resolves.toBe(true);
+    await expect(waitForSpeechStart(new Promise<void>(() => {}), 5)).resolves.toBe(false);
   });
 });

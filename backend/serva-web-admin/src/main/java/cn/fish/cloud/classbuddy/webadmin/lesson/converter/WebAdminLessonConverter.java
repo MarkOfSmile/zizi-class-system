@@ -1,12 +1,16 @@
 package cn.fish.cloud.classbuddy.webadmin.lesson.converter;
 
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AdminLessonDTO;
+import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AudioUploadDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.LessonDetailDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.SaveLessonCommand;
 import cn.fish.cloud.classbuddy.core.lesson.entity.SentenceDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.SentenceInput;
 import cn.fish.cloud.classbuddy.core.lesson.entity.TimingInput;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioLinkResponse;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioUploadGrantResponse;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminLessonAudioResponse;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminLessonDetailResponse;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminLessonSaveRequest;
@@ -61,6 +65,45 @@ public final class WebAdminLessonConverter {
         response.setAudioContentType(dto.lesson().getAudioContentType());
         response.setAudioUploadedAt(dto.lesson().getAudioUploadedAt());
         response.setEstimatedCount(dto.estimatedCount());
+        return response;
+    }
+
+    /**
+     * 上传登记结果转响应。
+     *
+     * @param dto 上传登记结果
+     * @return 上传凭证与直传地址；入参为空时返回 null
+     */
+    public static WebAdminAudioUploadGrantResponse toUploadGrantResponse(UploadGrantDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        WebAdminAudioUploadGrantResponse response = new WebAdminAudioUploadGrantResponse();
+        response.setUploadToken(dto.uploadToken());
+        response.setUrl(dto.url());
+        response.setMethod(dto.method());
+        response.setExpiresAt(dto.expiresAt());
+        return response;
+    }
+
+    /**
+     * 音频直链业务对象转响应。
+     *
+     * @param dto 音频直链业务对象
+     * @return 音频版本、直链与元数据；入参为空时返回 null
+     */
+    public static WebAdminAudioLinkResponse toAudioLinkResponse(AudioLinkDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        WebAdminAudioLinkResponse response = new WebAdminAudioLinkResponse();
+        response.setAudioVersion(dto.audioVersion());
+        response.setUrl(dto.url());
+        response.setExpiresAt(dto.expiresAt());
+        response.setSize(dto.size());
+        response.setContentType(dto.contentType());
+        response.setDurationMs(dto.durationMs());
+        response.setFileName(dto.fileName());
         return response;
     }
 
@@ -124,6 +167,7 @@ public final class WebAdminLessonConverter {
         response.setSentenceCount(dto.getSentenceCount());
         response.setAudioReady(dto.isAudioReady());
         response.setAudioDurationMs(dto.getAudioDurationMs());
+        response.setAudioVersion(dto.getAudioVersion());
         response.setSentences(dto.getSentences() == null ? null
                 : dto.getSentences().stream().map(WebAdminLessonConverter::toSentenceResponse).toList());
     }

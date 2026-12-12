@@ -1,36 +1,72 @@
 /**
- * 学生作业 API：列表、详情、音频、听力、读/背评测与书写。
+ * 学生作业 API：列表、详情、音频直链、听力进度、任务提交与书写照片直传。
  */
-import { API_BASE, getAuthToken, request, requestPage } from './client';
+import { request, requestPage } from './client';
 import type {
+  AudioLink,
   HomeworkDetail,
-  HomeworkSpeechResult,
   HomeworkSummary,
   HomeworkTaskResults,
   HomeworkTaskState,
   HomeworkWritingState,
   ListenProgressResult,
+  SentenceResult,
+  UploadGrant,
 } from './types';
-import { uploadForm } from './upload';
 
-export interface MediaSource {
-  uri: string;
-  headers: Record<string, string>;
+/** 作业读/背单句上报的响应：服务器返回本句结果与任务进度。 */
+export interface HomeworkSpeechResult {
+  sentence: SentenceResult;
+  task: HomeworkTaskState;
 }
 
-export interface EvaluateHomeworkInput {
-  homeworkId: string;
-  taskType: 2 | 3;
-  lessonSnapshotId: string;
-  seq: number;
-  audioUri: string;
-  audioName: string;
-  mimeType: string;
+/** 上报一次端侧读/背评测结果，由服务器对齐、计算最好一次并更新任务进度。 */
+export function reportHomeworkSpeechResult(
+  homeworkId: string,
+  payload: {
+    taskType: 2 | 3;
+    lessonSnapshotId: string;
+    seq: number;
+    voiceId?: string;
+    result: unknown;
+  },
+): Promise<HomeworkSpeechResult> {
+  return request<HomeworkSpeechResult>(`/api/v1/homeworks/${homeworkId}/speech-results`, {
+    method: 'POST',
+    body: payload,
+  });
 }
 
-function authHeaders(): Record<string, string> {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+/** 作业快照音频的版本与签名直链；播放前由 offline 音频缓存按需调用。 */
+export function fetchHomeworkAudio(
+  homeworkId: string,
+  lessonSnapshotId: string,
+): Promise<AudioLink> {
+  return request<AudioLink>(
+    `/api/v1/homeworks/${homeworkId}/lessons/${lessonSnapshotId}/audio`,
+  );
+}
+
+/** 申请书写照片的上传登记凭证与直传地址。 */
+export function requestWritingPhotoUpload(
+  homeworkId: string,
+  file: { fileName: string; contentType: string; size: number },
+): Promise<UploadGrant> {
+  return request<UploadGrant>(`/api/v1/homeworks/${homeworkId}/writing/photo-uploads`, {
+    method: 'POST',
+    body: file,
+  });
+}
+
+/** 直传完成后登记；返回最新书写任务状态与照片直链。 */
+export function completeWritingPhotoUpload(
+  homeworkId: string,
+  uploadToken: string,
+): Promise<HomeworkWritingState> {
+  return request<HomeworkWritingState>(`/api/v1/homeworks/${homeworkId}/writing/photos`, {
+    method: 'POST',
+    body: { uploadToken },
+  });
 }
 
 export const studentHomeworksApi = {
@@ -41,34 +77,14 @@ export const studentHomeworksApi = {
 
   detail: (homeworkId: string) => request<HomeworkDetail>(`/api/v1/homeworks/${homeworkId}`),
 
-  audioSource: (homeworkId: string, lessonSnapshotId: string): MediaSource => ({
-    uri: `${API_BASE}/api/v1/homeworks/${homeworkId}/lessons/${lessonSnapshotId}/audio`,
-    headers: authHeaders(),
-  }),
+  fetchAudio: fetchHomeworkAudio,
+
+  reportSpeechResult: reportHomeworkSpeechResult,
 
   listenProgress: (homeworkId: string, lessonSnapshotId: string, positionMs: number) =>
     request<ListenProgressResult>(`/api/v1/homeworks/${homeworkId}/listen-progress`, {
       method: 'POST',
       body: { lessonSnapshotId, positionMs },
-    }),
-
-  evaluate: (input: EvaluateHomeworkInput) =>
-    uploadForm<HomeworkSpeechResult>(`/api/v1/homeworks/${input.homeworkId}/speech-evaluations`, {
-      fields: {
-        taskType: input.taskType,
-        lessonSnapshotId: input.lessonSnapshotId,
-        seq: input.seq,
-      },
-      files: [
-        {
-          field: 'audio',
-          file: {
-            uri: input.audioUri,
-            name: input.audioName,
-            type: input.mimeType,
-          },
-        },
-      ],
     }),
 
   submitTask: (homeworkId: string, taskType: 2 | 3) =>
@@ -82,15 +98,9 @@ export const studentHomeworksApi = {
   writing: (homeworkId: string) =>
     request<HomeworkWritingState>(`/api/v1/homeworks/${homeworkId}/writing`),
 
-  uploadPhoto: (
-    homeworkId: string,
-    file: { uri: string; name: string; type: string },
-    onProgress?: (percent: number) => void,
-  ) =>
-    uploadForm<HomeworkWritingState>(`/api/v1/homeworks/${homeworkId}/writing/photos`, {
-      files: [{ field: 'photo', file }],
-      onProgress,
-    }),
+  requestPhotoUpload: requestWritingPhotoUpload,
+
+  completePhotoUpload: completeWritingPhotoUpload,
 
   deletePhoto: (homeworkId: string, photoId: string) =>
     request<HomeworkWritingState>(`/api/v1/homeworks/${homeworkId}/writing/photos/${photoId}`, {
@@ -101,9 +111,4 @@ export const studentHomeworksApi = {
     request<HomeworkWritingState>(`/api/v1/homeworks/${homeworkId}/writing/submit`, {
       method: 'POST',
     }),
-
-  writingPhotoSource: (homeworkId: string, photoId: string): MediaSource => ({
-    uri: `${API_BASE}/api/v1/homeworks/${homeworkId}/writing/photos/${photoId}`,
-    headers: authHeaders(),
-  }),
 };

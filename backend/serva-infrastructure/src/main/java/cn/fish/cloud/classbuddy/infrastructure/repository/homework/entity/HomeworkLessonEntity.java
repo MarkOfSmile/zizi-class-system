@@ -44,6 +44,9 @@ public class HomeworkLessonEntity {
     /** 作业音频副本文件 id */
     private String audioFileId;
 
+    /** 快照对应的原课文音频版本（发布时的 audio_file_id），用于与课本共用音频缓存 */
+    private String audioVersion;
+
     /** 音频原始文件名 */
     private String audioFileName;
 

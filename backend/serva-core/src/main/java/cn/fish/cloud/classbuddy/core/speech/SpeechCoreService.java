@@ -1,48 +1,31 @@
 package cn.fish.cloud.classbuddy.core.speech;
 
+import cn.fish.cloud.classbuddy.core.speech.entity.SpeechCredentialDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvaluationDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechPurpose;
 
-import java.nio.file.Path;
-
 /**
  * 语音评测核心服务。
+ *
+ * <p>服务器不再接收录音：只签发端侧评测凭证，并解析手机上报的厂商原始结果。</p>
  */
 public interface SpeechCoreService {
 
     /**
-     * 对一次句子录音执行转码、时长校验与厂商评测。
+     * 为当前用户签发一次端侧评测凭证。
      *
-     * <p>源录音由调用方负责清理；本服务只清理转码产生的临时 WAV。</p>
-     *
-     * @param userId           当前用户 id
-     * @param lessonId         课文 id
-     * @param sentenceSeq      句子序号
-     * @param referenceText    参考文本
-     * @param sourceAudio      源录音临时文件
-     * @param originalFileName 原始文件名，用于判断格式
-     * @param contentType      原始 Content-Type，用于判断格式
-     * @param size             原始文件大小（字节）
-     * @return 评测分数与问题词
+     * @param userId 当前用户 id
+     * @return mock 标记或 STS 临时凭证与评测参数
      */
-    SpeechEvaluationDTO evaluate(Long userId, Long lessonId, Integer sentenceSeq, String referenceText,
-                                 Path sourceAudio, String originalFileName, String contentType, long size);
+    SpeechCredentialDTO credential(Long userId);
 
     /**
-     * 按指定用途执行评测：作业用途返回参考句全部词的逐词状态。
+     * 解析一次评测的厂商原始结果。
      *
-     * @param userId           当前用户 id
-     * @param lessonId         课文 id
-     * @param sentenceSeq      句子序号
-     * @param referenceText    参考文本
-     * @param sourceAudio      源录音临时文件
-     * @param originalFileName 原始文件名
-     * @param contentType      原始 Content-Type
-     * @param size             原始文件大小（字节）
-     * @param purpose          评测用途
-     * @return 评测分数、逐词状态与问题词
+     * @param referenceText 参考句
+     * @param rawResult     SDK 原始 JSON 字符串
+     * @param purpose       评测用途
+     * @return 分数、问题词、逐词状态与多读处数
      */
-    SpeechEvaluationDTO evaluate(Long userId, Long lessonId, Integer sentenceSeq, String referenceText,
-                                 Path sourceAudio, String originalFileName, String contentType, long size,
-                                 SpeechPurpose purpose);
+    SpeechEvaluationDTO parseResult(String referenceText, String rawResult, SpeechPurpose purpose);
 }

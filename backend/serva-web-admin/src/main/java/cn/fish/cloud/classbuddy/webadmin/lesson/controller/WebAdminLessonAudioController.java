@@ -1,89 +1,79 @@
 package cn.fish.cloud.classbuddy.webadmin.lesson.controller;
 
-import cn.fish.cloud.classbuddy.common.exception.BusinessException;
-import cn.fish.cloud.classbuddy.core.errorcode.TextbookErrorCode;
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.lesson.LessonAudioCoreService;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AdminLessonDTO;
-import cn.fish.cloud.classbuddy.core.lesson.entity.AudioStreamDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AudioUploadDTO;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
-import cn.fish.cloud.classbuddy.web.support.StreamResponseSupport;
 import cn.fish.cloud.classbuddy.webadmin.common.WebAdminGuard;
 import cn.fish.cloud.classbuddy.webadmin.lesson.converter.WebAdminLessonConverter;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioCompleteRequest;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioLinkResponse;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioUploadGrantResponse;
+import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminAudioUploadRequest;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminLessonAudioResponse;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminLessonDetailResponse;
 import cn.fish.cloud.classbuddy.webadmin.lesson.entity.WebAdminTimingSaveRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
- * Web 管理端示范音频上传、时间轴与音频流接口。
+ * Web 管理端示范音频直传登记、时间轴与直链接口。
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/v1/web-admin/lessons")
 @RequiredArgsConstructor
 public class WebAdminLessonAudioController extends BaseController {
 
-    private static final String TEMP_PREFIX = "web-admin-lesson-audio-";
-
-    private static final String TEMP_DEFAULT_SUFFIX = ".tmp";
+    /** 管理端固定账号没有用户表 id，上传凭证的签发人固定为 0，申请与登记两步保持一致 */
+    private static final long UPLOAD_ISSUER = 0L;
 
     private final LessonAudioCoreService lessonAudioCoreService;
 
     private final WebAdminGuard webAdminGuard;
 
     /**
-     * 上传示范音频：落临时文件后交由 core 转码与定位，finally 删除临时文件。
+     * 申请示范音频的上传登记：校验格式与大小，返回凭证与预签名直传地址。
      *
-     * @param id    课文 id
-     * @param audio 上传音频
+     * @param id      课文 id
+     * @param request 文件名、内容类型与大小；大小为空按 0 处理
+     * @return 上传登记凭证与直传地址
+     */
+    @PostMapping("/{id}/audio/uploads")
+    public ResponseResult<WebAdminAudioUploadGrantResponse> requestUpload(
+            @PathVariable Long id,
+            @RequestBody(required = false) WebAdminAudioUploadRequest request) {
+        webAdminGuard.requireAdmin();
+        UploadGrantDTO grant = lessonAudioCoreService.requestUpload(id,
+                request == null ? null : request.getFileName(),
+                request == null ? null : request.getContentType(),
+                request == null || request.getSize() == null ? 0L : request.getSize(),
+                UPLOAD_ISSUER);
+        return result(WebAdminLessonConverter.toUploadGrantResponse(grant));
+    }
+
+    /**
+     * 登记直传的示范音频：核对并转正后转码定位，返回课文详情与兜底估算句数。
+     *
+     * @param id      课文 id
+     * @param request 上传登记凭证
      * @return 课文详情 + 兜底估算句数
      */
-    @PostMapping(value = "/{id}/audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseResult<WebAdminLessonAudioResponse> upload(@PathVariable Long id,
-                                                              @RequestPart("audio") MultipartFile audio) {
+    @PostMapping("/{id}/audio/complete")
+    public ResponseResult<WebAdminLessonAudioResponse> complete(
+            @PathVariable Long id,
+            @RequestBody(required = false) WebAdminAudioCompleteRequest request) {
         webAdminGuard.requireAdmin();
-        if (audio == null || audio.isEmpty()) {
-            throw TextbookErrorCode.AUDIO_FORMAT_NOT_SUPPORTED.toException();
-        }
-        Path tempFile = null;
-        try {
-            tempFile = Files.createTempFile(TEMP_PREFIX, suffixOf(audio.getOriginalFilename()));
-            try (InputStream inputStream = audio.getInputStream()) {
-                Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-            AudioUploadDTO result = lessonAudioCoreService.upload(id, tempFile, audio.getOriginalFilename(),
-                    audio.getContentType(), audio.getSize());
-            return result(WebAdminLessonConverter.toAudioResponse(result));
-        }
-        catch (IOException e) {
-            throw new BusinessException(TextbookErrorCode.AUDIO_PROCESS_FAILED.getCode(),
-                    TextbookErrorCode.AUDIO_PROCESS_FAILED.getMessage(), e);
-        }
-        finally {
-            deleteTempFile(tempFile);
-        }
+        AudioUploadDTO result = lessonAudioCoreService.completeUpload(id,
+                request == null ? null : request.getUploadToken(), UPLOAD_ISSUER);
+        return result(WebAdminLessonConverter.toAudioResponse(result));
     }
 
     /**
@@ -104,48 +94,14 @@ public class WebAdminLessonAudioController extends BaseController {
     }
 
     /**
-     * 读取示范音频；无 Range 返回 200，合法 Range 返回 206，非法 Range 返回 416。
+     * 查询示范音频的版本与读取直链；音频未就绪时返回 15012。
      *
-     * @param id          课文 id
-     * @param rangeHeader Range 请求头，可为空
-     * @param response    原始响应
-     * @throws IOException 写流失败
+     * @param id 课文 id
+     * @return 音频版本、直链与元数据
      */
     @GetMapping("/{id}/audio")
-    public void audio(@PathVariable Long id,
-                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader,
-                      HttpServletResponse response) throws IOException {
+    public ResponseResult<WebAdminAudioLinkResponse> audio(@PathVariable Long id) {
         webAdminGuard.requireAdmin();
-        AudioStreamDTO stream = lessonAudioCoreService.openStream(id);
-        try (InputStream input = stream.inputStream()) {
-            StreamResponseSupport.writeRange(input, stream.length(), stream.contentType(), rangeHeader, response);
-        }
-    }
-
-    /**
-     * 取原文件扩展名作为临时文件后缀；无扩展名或含非法字符时使用 .tmp。
-     */
-    private static String suffixOf(String fileName) {
-        if (fileName == null) {
-            return TEMP_DEFAULT_SUFFIX;
-        }
-        int dot = fileName.lastIndexOf('.');
-        if (dot < 0 || dot == fileName.length() - 1) {
-            return TEMP_DEFAULT_SUFFIX;
-        }
-        String suffix = fileName.substring(dot).replaceAll("[^A-Za-z0-9.]", "");
-        return suffix.length() <= 1 ? TEMP_DEFAULT_SUFFIX : suffix;
-    }
-
-    private static void deleteTempFile(Path tempFile) {
-        if (tempFile == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(tempFile);
-        }
-        catch (IOException e) {
-            log.warn("删除音频上传临时文件失败，file={}", tempFile, e);
-        }
+        return result(WebAdminLessonConverter.toAudioLinkResponse(lessonAudioCoreService.audioLink(id)));
     }
 }

@@ -1,5 +1,7 @@
 package cn.fish.cloud.classbuddy.core.homework.support;
 
+import cn.fish.cloud.classbuddy.core.file.FileCoreService;
+import cn.fish.cloud.classbuddy.core.file.entity.SignedLinkDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkListenTaskDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSentenceDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkTaskDTO;
@@ -79,6 +81,8 @@ public class HomeworkTaskSupport {
     private final HomeworkWritingDb homeworkWritingDb;
 
     private final HomeworkWritingPhotoDb homeworkWritingPhotoDb;
+
+    private final FileCoreService fileCoreService;
 
     /**
      * 查询作业当前课文快照。
@@ -250,7 +254,11 @@ public class HomeworkTaskSupport {
         dto.setSubmittedAt(writing.getSubmittedAt());
         dto.setGradedAt(writing.getGradedAt());
         for (HomeworkWritingPhotoEntity photo : homeworkWritingPhotoDb.queryByWriting(writing.getId())) {
-            dto.getPhotos().add(toPhoto(photo));
+            WritingPhotoDTO photoDto = toPhoto(photo);
+            SignedLinkDTO link = fileCoreService.signDownload(photo.getFileId(), photo.getContentType());
+            photoDto.setUrl(link.url());
+            photoDto.setExpiresAt(link.expiresAt());
+            dto.getPhotos().add(photoDto);
         }
         return dto;
     }

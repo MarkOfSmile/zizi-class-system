@@ -1,28 +1,29 @@
 /**
- * 跟读页：逐句示范播放、录音评分、错词高亮与结束练习生成记录。
+ * 跟读页：示范音频按版本离线缓存，录音在本机评测后只上报结果。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
-  Linking,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { ApiError, errorMessage } from '../../api/client';
-import { lessonsApi } from '../../api/lessons';
+import { errorMessage } from '../../api/client';
+import { fetchLessonAudio, lessonsApi } from '../../api/lessons';
 import { recordsApi } from '../../api/records';
-import { speechApi } from '../../api/speech';
-import type {
-  LessonDetail,
-  ReadingRecordDetail,
-  SpeechEvaluation,
-  WordIssue,
-} from '../../api/types';
+import {
+  parseReadingResult,
+  speechAttemptErrorMessage,
+  SPEECH_NO_SPEECH_MESSAGE,
+  SPEECH_UNAVAILABLE_MESSAGE,
+  SPEECH_UNSUPPORTED_MESSAGE,
+} from '../../api/speech';
+import type { LessonDetail, ReadingRecordDetail, WordIssue } from '../../api/types';
 import {
   Card,
   EmptyState,
@@ -37,20 +38,36 @@ import {
   StatusTag,
 } from '../../components/base';
 import { SentenceRow, WordHighlight } from '../../components/reading/WordHighlight';
-import { MAX_ATTEMPTS, usePracticeSession } from '../../hooks/usePracticeSession';
 import {
-  useDemoAudio,
-  useSentenceRecorder,
-  type RecordedClip,
-} from '../../media';
-import { useConfirm, useToast } from '../../ui/feedback';
+  extraCountText,
+  isRecordingTooShort,
+  MAX_ATTEMPTS,
+  MAX_RECORDING_MS,
+  shouldAutoStop,
+  usePracticeSession,
+  waitForSpeechStart,
+} from '../../hooks/usePracticeSession';
+import { useDemoAudio, type DemoAudioSource } from '../../media';
+import {
+  buildMockResult,
+  getSpeechCredential,
+  isSpeechSupported,
+  useSpeechSession,
+} from '../../media/speech';
+import type { SpeechRawResult } from '../../media/speech';
+import { useToast } from '../../ui/feedback';
 import { useTheme } from '../../ui/theme';
-
-const MAX_RECORDING_MS = 20_000;
 
 interface RecordingTarget {
   seq: number;
   text: string;
+}
+
+/** 一次成功评测：分数、错词与多读处数。 */
+interface AttemptEvaluation {
+  score: number;
+  errorWords: WordIssue[];
+  extraCount: number;
 }
 
 function issueTip(issue: WordIssue): string {
@@ -82,7 +99,6 @@ function countIssues(errorWords: WordIssue[]) {
 export default function LessonPracticeScreen() {
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const params = useLocalSearchParams<{ id: string }>();
@@ -91,9 +107,12 @@ export default function LessonPracticeScreen() {
   const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [lastAttempts, setLastAttempts] = useState<Record<number, SpeechEvaluation>>({});
+  const [lastAttempts, setLastAttempts] = useState<Record<number, AttemptEvaluation>>({});
   const [resultRecord, setResultRecord] = useState<ReadingRecordDetail | null>(null);
 
   const {
@@ -108,34 +127,51 @@ export default function LessonPracticeScreen() {
     advance,
   } = usePracticeSession(lesson?.sentences.length ?? 0);
 
-  const audioSource = useMemo(
-    () => (lessonId && lesson?.audioReady ? lessonsApi.audioSource(lessonId) : null),
-    [lessonId, lesson?.audioReady],
-  );
+  const audioSource: DemoAudioSource | null = lessonId && lesson?.audioReady
+    ? {
+      // 旧数据没有 audioVersion 时退回课文 id，至少保证同一次安装内不重复下载。
+      audioVersion: lesson.audioVersion ?? lesson.id,
+      loadLink: async () => {
+        const link = await fetchLessonAudio(lesson.id);
+        return {
+          url: link.url,
+          size: link.size,
+          contentType: link.contentType,
+          fileName: link.fileName,
+        };
+      },
+    }
+    : null;
+
   const {
     playing: demoPlaying,
     playRange,
     stop: stopDemo,
     error: demoError,
+    ready: demoReady,
+    downloading: demoDownloading,
+    downloadPercent,
+    retry: retryDemo,
   } = useDemoAudio(audioSource);
 
-  const evaluateRef = useRef<(clip: RecordedClip) => Promise<void>>(async () => undefined);
-  const targetRef = useRef<RecordingTarget | null>(null);
+  const { start: startSpeech, stop: stopSpeech, cancel: cancelSpeech } = useSpeechSession();
 
-  const {
-    isRecording,
-    elapsedMs,
-    permissionDenied,
-    error: recorderError,
-    start: startRecorder,
-    stop: stopRecorder,
-    cancel: cancelRecorder,
-    clearError,
-  } = useSentenceRecorder({
-    onAutoStop: (clip) => {
-      void evaluateRef.current(clip);
-    },
-  });
+  const targetRef = useRef<RecordingTarget | null>(null);
+  const mountedRef = useRef(true);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedAtRef = useRef(0);
+  const stoppingRef = useRef(false);
+  const autoStopFiredRef = useRef(false);
+  /** 本次录音是否直接生成本地模拟结果（模拟凭证），不启动原生评测。 */
+  const localMockRef = useRef(false);
+  const stopAndEvaluateRef = useRef<() => Promise<void>>(async () => undefined);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!lessonId) {
@@ -164,133 +200,102 @@ export default function LessonPracticeScreen() {
     [lesson, currentSeq],
   );
 
-  const evaluateClip = useCallback(
-    async (clip: RecordedClip, target?: RecordingTarget) => {
-      const activeTarget = target ?? targetRef.current;
-      if (!lesson || !activeTarget) {
-        return;
-      }
-      setEvaluating(true);
-      try {
-        const evaluation = await speechApi.evaluate({
-          lessonId: lesson.id,
-          sentenceSeq: activeTarget.seq,
-          referenceText: activeTarget.text,
-          audioUri: clip.uri,
-          audioName: clip.name,
-          mimeType: clip.mimeType,
-        });
-        recordSuccess(activeTarget.seq, evaluation);
-        setLastAttempts((current) => ({ ...current, [activeTarget.seq]: evaluation }));
-      } catch (err) {
-        if (err instanceof ApiError) {
-          if (err.code === '18003') {
-            toast('没听清，再试一次');
-          } else if (err.code === '18002') {
-            toast('评分服务暂时不可用，请重试');
-          } else if (err.code === '18005') {
-            toast('录音过长，请重试');
-          } else {
-            toast(errorMessage(err));
-          }
-        } else {
-          toast(errorMessage(err));
-        }
-      } finally {
-        targetRef.current = null;
-        setEvaluating(false);
-      }
-    },
-    [lesson, recordSuccess, toast],
-  );
-
-  useEffect(() => {
-    evaluateRef.current = evaluateClip;
-  }, [evaluateClip]);
-
-  const playRangeRef = useRef(playRange);
-  useEffect(() => {
-    playRangeRef.current = playRange;
-  }, [playRange]);
-
-  // 当前句变化时自动播放本句示范；时间缺失时不播。
-  useEffect(() => {
-    if (!lesson?.audioReady || !currentSentence) {
-      return;
-    }
-    if (currentSentence.startMs === null || currentSentence.endMs === null) {
-      return;
-    }
-    playRangeRef.current(currentSentence.startMs, currentSentence.endMs);
-  }, [lesson?.audioReady, currentSentence]);
-
-  // 麦克风权限被拒：引导去系统设置。
-  useEffect(() => {
-    if (!permissionDenied) {
-      return;
-    }
-    let active = true;
-    void confirm({
-      title: '需要麦克风权限才能跟读',
-      message: '请在系统设置中允许「zizi英语」使用麦克风。',
-      confirmText: '去设置',
-      cancelText: '取消',
-    }).then((confirmed) => {
-      if (active && confirmed) {
-        void Linking.openSettings();
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [permissionDenied, confirm]);
-
-  useEffect(() => {
-    if (!recorderError) {
-      return;
-    }
-    toast(recorderError);
-    clearError();
-  }, [recorderError, clearError, toast]);
-
-  useEffect(() => {
-    if (demoError) {
-      toast(demoError);
-    }
-  }, [demoError, toast]);
-
-  // 切后台/来电：取消录音并保留已练成绩，页面不卸载。
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'inactive' && nextState !== 'background') {
-        return;
-      }
-      if (isRecording) {
-        targetRef.current = null;
-        void cancelRecorder();
-      }
-      stopDemo();
-    });
-    return () => subscription.remove();
-  }, [isRecording, cancelRecorder, stopDemo]);
-
-  // 卸载清理使用最新引用，避免播放器随音频源重建时误触发清理。
-  const cancelRecorderRef = useRef(cancelRecorder);
-  const stopDemoRef = useRef(stopDemo);
-  useEffect(() => {
-    cancelRecorderRef.current = cancelRecorder;
-    stopDemoRef.current = stopDemo;
-  }, [cancelRecorder, stopDemo]);
-
-  // 离开页面：取消录音、停止播放，不提交记录。
-  useEffect(() => () => {
+  /** 丢弃本次录音：取消评测、清空目标，不计遍数、不上报。 */
+  const discardRecording = useCallback(() => {
+    clearTimer();
     targetRef.current = null;
-    void cancelRecorderRef.current();
-    stopDemoRef.current();
-  }, []);
+    localMockRef.current = false;
+    stoppingRef.current = false;
+    autoStopFiredRef.current = true;
+    if (mountedRef.current) {
+      setRecording(false);
+      setPreparing(false);
+      setEvaluating(false);
+      setElapsedMs(0);
+    }
+    void cancelSpeech();
+  }, [cancelSpeech, clearTimer]);
+
+  const stopAndEvaluate = useCallback(async () => {
+    if (stoppingRef.current) {
+      return;
+    }
+    const target = targetRef.current;
+    if (!target) {
+      return;
+    }
+    stoppingRef.current = true;
+    clearTimer();
+    setRecording(false);
+    setPreparing(false);
+    setEvaluating(true);
+    try {
+      let raw: SpeechRawResult;
+      if (localMockRef.current) {
+        const durationMs = Math.max(0, Date.now() - startedAtRef.current);
+        if (isRecordingTooShort(durationMs)) {
+          toast(SPEECH_NO_SPEECH_MESSAGE);
+          return;
+        }
+        raw = buildMockResult(target.text, durationMs, 'reading');
+      } else {
+        raw = await stopSpeech();
+      }
+      const parsed = await parseReadingResult(target.text, raw);
+      if (!mountedRef.current) {
+        return;
+      }
+      recordSuccess(target.seq, { score: parsed.score, errorWords: parsed.errorWords });
+      setLastAttempts((current) => ({
+        ...current,
+        [target.seq]: {
+          score: parsed.score,
+          errorWords: parsed.errorWords,
+          extraCount: parsed.extraCount,
+        },
+      }));
+    } catch (err) {
+      const message = speechAttemptErrorMessage(err);
+      if (message && mountedRef.current) {
+        toast(message);
+      }
+    } finally {
+      targetRef.current = null;
+      localMockRef.current = false;
+      stoppingRef.current = false;
+      if (mountedRef.current) {
+        setEvaluating(false);
+        setElapsedMs(0);
+      }
+    }
+  }, [clearTimer, recordSuccess, stopSpeech, toast]);
+
+  useEffect(() => {
+    stopAndEvaluateRef.current = stopAndEvaluate;
+  }, [stopAndEvaluate]);
+
+  const beginRecording = useCallback(() => {
+    startedAtRef.current = Date.now();
+    autoStopFiredRef.current = false;
+    stoppingRef.current = false;
+    setElapsedMs(0);
+    setRecording(true);
+    clearTimer();
+    timerRef.current = setInterval(() => {
+      if (!mountedRef.current) {
+        return;
+      }
+      const elapsed = Math.max(0, Date.now() - startedAtRef.current);
+      setElapsedMs(elapsed);
+      if (!autoStopFiredRef.current && shouldAutoStop(elapsed)) {
+        autoStopFiredRef.current = true;
+        void stopAndEvaluateRef.current();
+      }
+    }, 100);
+  }, [clearTimer]);
 
   const startRecording = async () => {
-    if (!currentSentence || isRecording || evaluating) {
+    if (!currentSentence || recording || preparing || evaluating) {
       return;
     }
     const attempts = currentResult?.attempts ?? 0;
@@ -299,24 +304,125 @@ export default function LessonPracticeScreen() {
       return;
     }
     stopDemo();
-    targetRef.current = { seq: currentSentence.seq, text: currentSentence.text };
-    const started = await startRecorder();
-    if (!started) {
+    const target: RecordingTarget = { seq: currentSentence.seq, text: currentSentence.text };
+    targetRef.current = target;
+    setPreparing(true);
+    try {
+      const credential = await getSpeechCredential();
+      if (!mountedRef.current || targetRef.current !== target) {
+        return;
+      }
+      // 模拟凭证直接按录音时长生成结果，不启动采集；Android 仍不提供评测。
+      const localMock = credential.mode === 'mock'
+        && (Platform.OS === 'ios' || Platform.OS === 'web');
+      if (!localMock && !isSpeechSupported()) {
+        targetRef.current = null;
+        toast(SPEECH_UNSUPPORTED_MESSAGE);
+        return;
+      }
+      localMockRef.current = localMock;
+      if (!localMock) {
+        const started = await waitForSpeechStart(startSpeech({
+          referenceText: target.text,
+          credential,
+          purpose: 'reading',
+        }));
+        if (!started) {
+          // 原生采集迟迟起不来：停掉会话，按服务不可用处理，不记遍数。
+          void cancelSpeech();
+          targetRef.current = null;
+          if (mountedRef.current) {
+            toast(SPEECH_UNAVAILABLE_MESSAGE);
+          }
+          return;
+        }
+        if (!mountedRef.current || targetRef.current !== target) {
+          void cancelSpeech();
+          return;
+        }
+      }
+      beginRecording();
+    } catch (err) {
       targetRef.current = null;
+      const message = speechAttemptErrorMessage(err);
+      if (message && mountedRef.current) {
+        toast(message);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setPreparing(false);
+      }
     }
   };
 
-  const stopAndEvaluate = async () => {
-    const clip = await stopRecorder();
-    if (!clip) {
-      targetRef.current = null;
+  const playRangeRef = useRef(playRange);
+  useEffect(() => {
+    playRangeRef.current = playRange;
+  }, [playRange]);
+
+  // 音频准备好后自动播放当前句示范；下载完成时即第 1 句，已缓存时立即可播。
+  const autoPlayedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!demoReady || !lesson || !currentSentence) {
       return;
     }
-    await evaluateClip(clip);
-  };
+    if (currentSentence.startMs === null || currentSentence.endMs === null) {
+      return;
+    }
+    const key = `${lesson.id}:${currentSentence.seq}`;
+    if (autoPlayedKeyRef.current === key) {
+      return;
+    }
+    autoPlayedKeyRef.current = key;
+    playRangeRef.current(currentSentence.startMs, currentSentence.endMs);
+  }, [demoReady, lesson, currentSentence]);
+
+  useEffect(() => {
+    if (demoError) {
+      toast(demoError);
+    }
+  }, [demoError, toast]);
+
+  // 切后台/来电：取消录音并丢弃本次结果，已练成绩保留。
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'inactive' && nextState !== 'background') {
+        return;
+      }
+      if (recording || preparing) {
+        discardRecording();
+      }
+      stopDemo();
+    });
+    return () => subscription.remove();
+  }, [recording, preparing, discardRecording, stopDemo]);
+
+  // 卸载清理使用最新引用，避免播放器随音频源重建时误触发清理。
+  const cancelSpeechRef = useRef(cancelSpeech);
+  const stopDemoRef = useRef(stopDemo);
+  useEffect(() => {
+    cancelSpeechRef.current = cancelSpeech;
+    stopDemoRef.current = stopDemo;
+  }, [cancelSpeech, stopDemo]);
+
+  // 离开页面：取消录音、停止播放，不提交记录。
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimer();
+      targetRef.current = null;
+      void cancelSpeechRef.current();
+      stopDemoRef.current();
+    };
+  }, [clearTimer]);
 
   const playDemo = () => {
     if (!lesson?.audioReady || !currentSentence) {
+      return;
+    }
+    if (!demoReady) {
+      toast(demoDownloading ? '示范音频下载中，请稍候' : '示范音频下载失败，请重试');
       return;
     }
     if (currentSentence.startMs === null || currentSentence.endMs === null) {
@@ -327,7 +433,7 @@ export default function LessonPracticeScreen() {
   };
 
   const switchSentence = (seq: number) => {
-    if (isRecording || evaluating || !results[seq]) {
+    if (recording || preparing || evaluating || !results[seq]) {
       return;
     }
     stopDemo();
@@ -335,7 +441,7 @@ export default function LessonPracticeScreen() {
   };
 
   const finish = async () => {
-    if (!lesson || saving || evaluating || isRecording) {
+    if (!lesson || saving || preparing || recording || evaluating) {
       return;
     }
     if (practicedCount === 0) {
@@ -377,6 +483,7 @@ export default function LessonPracticeScreen() {
   const displayScore = displayEvaluation?.score ?? currentResult?.score;
   const displayErrorWords = displayEvaluation?.errorWords ?? currentResult?.errorWords ?? [];
   const issueCounts = countIssues(displayErrorWords);
+  const extraText = extraCountText(displayEvaluation?.extraCount ?? 0);
   const remainingSeconds = Math.max(0, Math.ceil((MAX_RECORDING_MS - elapsedMs) / 1000));
 
   if (loading) {
@@ -433,7 +540,7 @@ export default function LessonPracticeScreen() {
                   void finish();
                 }}
                 loading={saving}
-                disabled={evaluating || isRecording}
+                disabled={preparing || recording || evaluating}
                 block
               />
             </View>
@@ -472,6 +579,22 @@ export default function LessonPracticeScreen() {
             <Text style={styles.demoText}>{demoPlaying ? '重新播放' : '播放示范'}</Text>
           </Pressable>
 
+          {demoDownloading ? (
+            <View style={styles.downloadBlock}>
+              <Text style={styles.downloadText}>示范音频下载中 {downloadPercent}%</Text>
+              <View style={styles.downloadTrack}>
+                <View style={[styles.downloadFill, { width: `${downloadPercent}%` }]} />
+              </View>
+            </View>
+          ) : null}
+
+          {demoError ? (
+            <View style={styles.downloadErrorRow}>
+              <Text style={styles.downloadErrorText}>{demoError}</Text>
+              <SecondaryButton title="重试" compact onPress={retryDemo} />
+            </View>
+          ) : null}
+
           {attemptCount > 0 || currentResult ? (
             <View style={styles.tagRow}>
               {attemptCount > 0 ? <StatusTag>本句已读 {attemptCount} 遍</StatusTag> : null}
@@ -485,7 +608,7 @@ export default function LessonPracticeScreen() {
                 读错 {issueCounts.misread}
               </StatusTag>
               <StatusTag tone="neutral">漏读 {issueCounts.missing}</StatusTag>
-              <StatusTag tone="neutral">多读 {issueCounts.extra}</StatusTag>
+              {extraText ? <StatusTag tone="neutral">{extraText}</StatusTag> : null}
             </View>
           ) : null}
 
@@ -498,7 +621,7 @@ export default function LessonPracticeScreen() {
             </Text>
           ))}
 
-          {isRecording ? (
+          {recording ? (
             <View style={styles.recordArea}>
               <View style={styles.recordingLine}>
                 <View style={styles.recordingDot} />
@@ -515,10 +638,12 @@ export default function LessonPracticeScreen() {
                 />
               </View>
             </View>
-          ) : evaluating ? (
+          ) : preparing || evaluating ? (
             <View style={styles.evaluatingLine}>
               <ActivityIndicator color={tokens.colors.accent} />
-              <Text style={styles.evaluatingText}>正在评分…</Text>
+              <Text style={styles.evaluatingText}>
+                {preparing ? '正在准备…' : '正在评分…'}
+              </Text>
             </View>
           ) : currentResult ? (
             <View style={styles.actionRow}>
@@ -559,7 +684,7 @@ export default function LessonPracticeScreen() {
         <Card padding={4}>
           {lesson.sentences.map((sentence) => {
             const result = results[sentence.seq];
-            const selectable = Boolean(result) && !isRecording && !evaluating;
+            const selectable = Boolean(result) && !preparing && !recording && !evaluating;
             return (
               <SentenceRow
                 key={sentence.id}
@@ -662,6 +787,17 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
       backgroundColor: tokens.colors.surface,
     },
     demoText: { fontSize: 13, fontWeight: '600', color: tokens.colors.fg2 },
+    downloadBlock: { gap: 4 },
+    downloadText: { fontSize: 11, color: tokens.colors.fg3 },
+    downloadTrack: {
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tokens.colors.surface3,
+      overflow: 'hidden',
+    },
+    downloadFill: { height: 4, borderRadius: 2, backgroundColor: tokens.colors.accent },
+    downloadErrorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    downloadErrorText: { flex: 1, fontSize: 11, lineHeight: 17, color: tokens.colors.danger },
     tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     issueRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     tip: { fontSize: 12, lineHeight: 19, color: tokens.colors.fg2 },

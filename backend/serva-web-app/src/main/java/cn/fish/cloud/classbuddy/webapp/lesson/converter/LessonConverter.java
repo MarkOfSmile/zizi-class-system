@@ -1,6 +1,8 @@
 package cn.fish.cloud.classbuddy.webapp.lesson.converter;
 
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AdminLessonDTO;
+import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.AudioUploadDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.LessonDetailDTO;
 import cn.fish.cloud.classbuddy.core.lesson.entity.SaveLessonCommand;
@@ -9,6 +11,8 @@ import cn.fish.cloud.classbuddy.core.lesson.entity.SentenceInput;
 import cn.fish.cloud.classbuddy.core.lesson.entity.TimingInput;
 import cn.fish.cloud.classbuddy.webapp.lesson.entity.AdminLessonAudioResponse;
 import cn.fish.cloud.classbuddy.webapp.lesson.entity.AdminLessonResponse;
+import cn.fish.cloud.classbuddy.webapp.lesson.entity.AudioLinkResponse;
+import cn.fish.cloud.classbuddy.webapp.lesson.entity.AudioUploadGrantResponse;
 import cn.fish.cloud.classbuddy.webapp.lesson.entity.LessonResponse;
 import cn.fish.cloud.classbuddy.webapp.lesson.entity.LessonSaveRequest;
 import cn.fish.cloud.classbuddy.webapp.lesson.entity.SentenceResponse;
@@ -81,6 +85,45 @@ public final class LessonConverter {
     }
 
     /**
+     * 上传登记结果转响应。
+     *
+     * @param dto 上传登记结果
+     * @return 上传凭证与直传地址；入参为空时返回 null
+     */
+    public static AudioUploadGrantResponse toUploadGrantResponse(UploadGrantDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        AudioUploadGrantResponse response = new AudioUploadGrantResponse();
+        response.setUploadToken(dto.uploadToken());
+        response.setUrl(dto.url());
+        response.setMethod(dto.method());
+        response.setExpiresAt(dto.expiresAt());
+        return response;
+    }
+
+    /**
+     * 音频直链业务对象转响应。
+     *
+     * @param dto 音频直链业务对象
+     * @return 音频版本、直链与元数据；入参为空时返回 null
+     */
+    public static AudioLinkResponse toAudioLinkResponse(AudioLinkDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        AudioLinkResponse response = new AudioLinkResponse();
+        response.setAudioVersion(dto.audioVersion());
+        response.setUrl(dto.url());
+        response.setExpiresAt(dto.expiresAt());
+        response.setSize(dto.size());
+        response.setContentType(dto.contentType());
+        response.setDurationMs(dto.durationMs());
+        response.setFileName(dto.fileName());
+        return response;
+    }
+
+    /**
      * 课文保存请求转 core 命令。
      *
      * @param request 课文保存请求
@@ -140,6 +183,7 @@ public final class LessonConverter {
         response.setSentenceCount(dto.getSentenceCount());
         response.setAudioReady(dto.isAudioReady());
         response.setAudioDurationMs(dto.getAudioDurationMs());
+        response.setAudioVersion(dto.getAudioVersion());
         response.setSentences(dto.getSentences() == null ? null
                 : dto.getSentences().stream().map(LessonConverter::toSentenceResponse).toList());
     }

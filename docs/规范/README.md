@@ -10,7 +10,7 @@
 | [后端单元测试规范](后端单元测试规范.md) | JUnit 5 + Mockito、测试落位、Mock 边界、执行命令 |
 | [错误码规范](错误码规范.md) | 错误码分段与取号、BusinessException、统一响应状态码 |
 | [数据库规范](数据库规范.md) | PostgreSQL 16 表设计、主键、索引、结构变更 |
-| [文件存储规范](文件存储规范.md) | ServaFile 统一入口（模块名暂沿用 serva-starter-file）、fileId、上传下载、生命周期 |
+| [文件存储规范](文件存储规范.md) | ServaFile 统一入口（模块名暂沿用 serva-starter-file）、本地磁盘与腾讯云 COS、直传三步、签名直链、fileId、迁移、生命周期 |
 | [APP开发规范](APP开发规范.md) | Expo SDK 58 / RN 0.88 双端工程结构、路由、API、主题、构建调试 |
 | [WEB开发规范](WEB开发规范.md) | React 19 / Vite / AntD 5 工程结构、路由、API、会话、主题、构建与浏览器联调 |
 | [项目运行规范](项目运行规范.md) | 数据库、后端、APP、Web 管理端的启动与验证命令 |

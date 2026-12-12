@@ -19,8 +19,11 @@ public class SpeechEvaluationDTO {
     /** 问题词列表；无问题时为空列表 */
     private List<SpeechErrorWordDTO> errorWords = new ArrayList<>();
 
-    /** 参考句全部词的逐词状态；旧接口兼容保留，可为空列表 */
+    /** 参考句全部词的逐词状态；个人跟读页面不展示，可为空列表 */
     private List<SpeechWordStatusDTO> words = new ArrayList<>();
+
+    /** 多读处数；多读词只计数，不进入问题词与逐词状态 */
+    private int extraCount;
 
     public SpeechEvaluationDTO() {
     }

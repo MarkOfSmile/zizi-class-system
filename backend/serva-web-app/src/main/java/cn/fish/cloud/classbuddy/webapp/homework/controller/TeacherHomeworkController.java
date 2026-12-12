@@ -1,10 +1,8 @@
 package cn.fish.cloud.classbuddy.webapp.homework.controller;
 
 import cn.fish.cloud.classbuddy.core.homework.TeacherHomeworkCoreService;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
-import cn.fish.cloud.classbuddy.web.support.StreamResponseSupport;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
 import cn.fish.cloud.classbuddy.webapp.common.TeacherGuard;
 import cn.fish.cloud.classbuddy.webapp.homework.converter.HomeworkConverter;
@@ -13,7 +11,6 @@ import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkSaveRequest;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkUpdateRequest;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkWritingResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingGradeRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,9 +19,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.io.IOException;
-import java.io.InputStream;
 
 /**
  * 老师作业接口：发布、修改、编辑详情与书写批改。
@@ -96,27 +90,5 @@ public class TeacherHomeworkController extends BaseController {
         teacherGuard.requireTeacher();
         return result(HomeworkConverter.toWritingResponse(teacherHomeworkCoreService.gradeWriting(
                 CurrentUser.id(), homeworkId, memberId, request == null ? null : request.getPassed())));
-    }
-
-    /**
-     * 老师查看学生书写照片。
-     *
-     * @param homeworkId 作业 id
-     * @param memberId   学生成员 id
-     * @param photoId    照片 id
-     * @param response   原始响应
-     * @throws IOException 写流失败
-     */
-    @GetMapping("/{homeworkId}/members/{memberId}/writing/photos/{photoId}")
-    public void photo(@PathVariable Long homeworkId,
-                      @PathVariable Long memberId,
-                      @PathVariable Long photoId,
-                      HttpServletResponse response) throws IOException {
-        teacherGuard.requireTeacher();
-        HomeworkFileStreamDTO stream = teacherHomeworkCoreService.openWritingPhoto(CurrentUser.id(), homeworkId,
-                memberId, photoId);
-        try (InputStream input = stream.inputStream()) {
-            StreamResponseSupport.writeFile(input, stream.length(), stream.contentType(), response);
-        }
     }
 }

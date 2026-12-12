@@ -16,6 +16,16 @@
             <groupId>cn.fish.cloud</groupId>
             <artifactId>serva-common</artifactId>
         </dependency>
+        <!-- 腾讯云 COS Java SDK：cos 存储实现 -->
+        <dependency>
+            <groupId>com.qcloud</groupId>
+            <artifactId>cos_api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi</artifactId>

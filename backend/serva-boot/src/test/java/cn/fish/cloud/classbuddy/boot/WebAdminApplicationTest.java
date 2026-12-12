@@ -10,7 +10,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -26,14 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Web 管理端应用级测试：固定账号鉴权、用户/班级管理、课本/课文/音频接口。
+ * Web 管理端应用级测试：固定账号鉴权、用户/班级管理、课本/课文/音频直传登记接口。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +43,8 @@ class WebAdminApplicationTest {
     private static final String ADMIN_PASSWORD = "local-test-pw-2026";
 
     private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    private static final String STORAGE_PREFIX = "/api/v1/storage/";
 
     @Autowired
     private MockMvc mockMvc;
@@ -142,7 +142,7 @@ class WebAdminApplicationTest {
     }
 
     @Test
-    void shouldManageTextbooksLessonsAndAudio() throws Exception {
+    void shouldManageTextbooksLessonsAndAudioDirectUpload() throws Exception {
         String adminToken = adminLogin();
 
         JsonNode textbook = postJson("/api/v1/web-admin/textbooks", adminToken,
@@ -178,33 +178,46 @@ class WebAdminApplicationTest {
         assertEquals("Hello 2", updated.path("data").path("title").asText());
 
         byte[] wav = wavBytes();
-        MvcResult uploadResult = mockMvc.perform(multipart("/api/v1/web-admin/lessons/" + lessonId + "/audio")
-                        .file(new MockMultipartFile("audio", "test.wav", "audio/wav", wav))
-                        .header(AUTH, "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andReturn();
-        JsonNode upload = objectMapper.readTree(
-                uploadResult.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        ObjectNode grantBody = objectMapper.createObjectNode();
+        grantBody.put("fileName", "test.wav");
+        grantBody.put("contentType", "audio/wav");
+        grantBody.put("size", wav.length);
+        JsonNode grant = postJson("/api/v1/web-admin/lessons/" + lessonId + "/audio/uploads", adminToken,
+                grantBody).path("data");
+        assertTrue(grant.path("url").asText().startsWith(STORAGE_PREFIX));
+        assertEquals("PUT", grant.path("method").asText());
+        mockMvc.perform(put(grant.path("url").asText())
+                        .contentType(MediaType.parseMediaType("audio/wav")).content(wav))
+                .andExpect(status().isOk());
+
+        ObjectNode completeBody = objectMapper.createObjectNode()
+                .put("uploadToken", grant.path("uploadToken").asText());
+        JsonNode upload = postJson("/api/v1/web-admin/lessons/" + lessonId + "/audio/complete", adminToken,
+                completeBody);
         assertEquals("200", upload.path("code").asText());
         assertEquals("test.wav", upload.path("data").path("audioFileName").asText());
         assertTrue(upload.path("data").has("estimatedCount"));
+        String audioVersion = upload.path("data").path("audioVersion").asText();
+        assertTrue(!audioVersion.isBlank());
 
-        String uploadFirstId = upload.path("data").path("sentences").get(0).path("id").asText();
-        String uploadSecondId = upload.path("data").path("sentences").get(1).path("id").asText();
+        JsonNode link = getJson("/api/v1/web-admin/lessons/" + lessonId + "/audio", adminToken).path("data");
+        assertEquals(audioVersion, link.path("audioVersion").asText());
+        assertEquals("test.wav", link.path("fileName").asText());
+        assertEquals("audio/wav", link.path("contentType").asText());
+        assertEquals(wav.length, link.path("size").asLong());
+        assertTrue(link.path("expiresAt").asLong() > System.currentTimeMillis());
+        mockMvc.perform(get(link.path("url").asText()))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(wav));
+
         ObjectNode timings = objectMapper.createObjectNode();
         ArrayNode timingItems = timings.putArray("timings");
-        timingItems.addObject().put("sentenceId", uploadFirstId).put("startMs", 0).put("endMs", 400);
-        timingItems.addObject().put("sentenceId", uploadSecondId).put("startMs", 500).put("endMs", 900);
+        timingItems.addObject().put("sentenceId", firstSentenceId).put("startMs", 0).put("endMs", 400);
+        timingItems.addObject().put("sentenceId", secondSentenceId).put("startMs", 500).put("endMs", 900);
         JsonNode saved = putJson("/api/v1/web-admin/lessons/" + lessonId + "/audio/timings", adminToken,
                 timings);
         assertEquals("200", saved.path("code").asText());
         assertTrue(saved.path("data").path("audioReady").asBoolean());
-
-        mockMvc.perform(get("/api/v1/web-admin/lessons/" + lessonId + "/audio")
-                        .header(AUTH, "Bearer " + adminToken)
-                        .header(HttpHeaders.RANGE, "bytes=0-9"))
-                .andExpect(status().isPartialContent())
-                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 0-9/" + wav.length));
 
         assertEquals("200", postJson("/api/v1/web-admin/textbooks/" + textbookId + "/lessons", adminToken,
                 lessonBody).path("code").asText());

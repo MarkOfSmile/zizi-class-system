@@ -12,6 +12,14 @@ spring:
 serva:
   file:
     resources-path: ./target/test-files
+    # 测试用固定签名密钥，避免依赖本地环境变量
+    link-secret: test-link-secret
+    # 上传登记凭证与预签名上传地址有效期
+    upload-link-ttl-seconds: 900
+    # 签名直链有效期
+    download-link-ttl-seconds: 3600
+    # 存量迁移接口在测试中开启，便于覆盖迁移链路
+    migration-enabled: true
   web-admin:
     username: admin
     password: local-test-pw-2026

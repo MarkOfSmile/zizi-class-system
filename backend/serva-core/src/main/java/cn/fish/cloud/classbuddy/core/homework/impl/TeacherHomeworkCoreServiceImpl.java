@@ -6,7 +6,6 @@ import cn.fish.cloud.classbuddy.core.file.FileCoreService;
 import cn.fish.cloud.classbuddy.core.homework.TeacherHomeworkCoreService;
 import cn.fish.cloud.classbuddy.core.homework.entity.ClassBriefDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkEditDTO;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.PublishHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.entity.UpdateHomeworkCommand;
@@ -22,12 +21,10 @@ import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkClass
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkLessonDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkWritingDb;
-import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkWritingPhotoDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkLessonEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkWritingEntity;
-import cn.fish.cloud.classbuddy.infrastructure.repository.homework.entity.HomeworkWritingPhotoEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonSentenceDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.entity.LessonEntity;
@@ -39,8 +36,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -73,8 +68,6 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
     private final HomeworkLessonDb homeworkLessonDb;
 
     private final HomeworkWritingDb homeworkWritingDb;
-
-    private final HomeworkWritingPhotoDb homeworkWritingPhotoDb;
 
     private final ClassDb classDb;
 
@@ -230,21 +223,6 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
         return homeworkTaskSupport.writing(homework, member.getUserId());
     }
 
-    @Override
-    public HomeworkFileStreamDTO openWritingPhoto(Long teacherId, Long homeworkId, Long memberId, Long photoId) {
-        HomeworkEntity homework = homeworkAccessSupport.requireOwnedHomework(teacherId, homeworkId);
-        ClassMemberEntity member = requireStudentMember(teacherId, homework, memberId);
-        HomeworkWritingEntity writing = homeworkWritingDb.query(homeworkId, member.getUserId());
-        if (writing == null) {
-            throw HomeworkErrorCode.WRITING_NOT_SUBMITTED.toException();
-        }
-        HomeworkWritingPhotoEntity photo = photoId == null ? null : homeworkWritingPhotoDb.queryById(photoId);
-        if (photo == null || !writing.getId().equals(photo.getWritingId())) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
-        return openPhotoStream(photo);
-    }
-
     /**
      * 修改课文列表：复用原快照、新增/删除快照并复制新音频。
      */
@@ -321,17 +299,15 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
                 throw HomeworkErrorCode.LESSON_SNAPSHOT_UNAVAILABLE.toException();
             }
             String copiedId;
-            try (InputStream input = fileCoreService.openInputStream(fileId)) {
-                copiedId = fileCoreService.upload(input);
-            }
-            catch (IOException e) {
-                throw HomeworkErrorCode.LESSON_SNAPSHOT_UNAVAILABLE.toException();
+            try {
+                copiedId = fileCoreService.copy(fileId);
             }
             catch (RuntimeException e) {
                 throw HomeworkErrorCode.LESSON_SNAPSHOT_UNAVAILABLE.toException();
             }
             createdFiles.add(copiedId);
             snapshot.setAudioFileId(copiedId);
+            snapshot.setAudioVersion(fileId);
             snapshot.setAudioFileName(lesson.getAudioFileName());
             snapshot.setAudioContentType(lesson.getAudioContentType());
             snapshot.setAudioSize(lesson.getAudioSize());
@@ -433,20 +409,6 @@ public class TeacherHomeworkCoreServiceImpl implements TeacherHomeworkCoreServic
             return member;
         }
         throw HomeworkErrorCode.HOMEWORK_NOT_FOUND.toException();
-    }
-
-    private HomeworkFileStreamDTO openPhotoStream(HomeworkWritingPhotoEntity photo) {
-        if (!fileCoreService.exists(photo.getFileId())) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
-        try {
-            return new HomeworkFileStreamDTO(fileCoreService.openInputStream(photo.getFileId()),
-                    photo.getSize() == null ? 0 : photo.getSize(),
-                    photo.getContentType(), photo.getFileName());
-        }
-        catch (RuntimeException e) {
-            throw HomeworkErrorCode.WRITING_PHOTO_INVALID.toException();
-        }
     }
 
     private void deleteFilesQuietly(List<String> fileIds) {

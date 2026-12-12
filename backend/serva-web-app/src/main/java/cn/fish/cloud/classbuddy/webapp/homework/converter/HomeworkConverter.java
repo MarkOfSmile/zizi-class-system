@@ -1,5 +1,6 @@
 package cn.fish.cloud.classbuddy.webapp.homework.converter;
 
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.ClassBriefDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkDetailDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkEditDTO;
@@ -19,9 +20,11 @@ import cn.fish.cloud.classbuddy.core.homework.entity.PublishHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.entity.SentenceResultDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.UpdateHomeworkCommand;
 import cn.fish.cloud.classbuddy.core.homework.entity.WritingPhotoDTO;
+import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechErrorWordDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWordStatusDTO;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ClassBriefResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkAudioLinkResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkEditResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.HomeworkLessonResponse;
@@ -40,6 +43,7 @@ import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenLessonStateResponse
 import cn.fish.cloud.classbuddy.webapp.homework.entity.ListenProgressResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.SentenceResultResponse;
 import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoResponse;
+import cn.fish.cloud.classbuddy.webapp.homework.entity.WritingPhotoUploadResponse;
 import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechErrorWordResponse;
 import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechWordStatusResponse;
 
@@ -134,6 +138,45 @@ public final class HomeworkConverter {
         response.setRead(toTaskResponse(dto.getRead()));
         response.setRecite(toTaskResponse(dto.getRecite()));
         response.setWriting(toWritingResponse(dto.getWriting()));
+        return response;
+    }
+
+    /**
+     * 作业快照音频直链转响应。
+     *
+     * @param dto 音频直链
+     * @return 响应
+     */
+    public static HomeworkAudioLinkResponse toAudioLinkResponse(AudioLinkDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        HomeworkAudioLinkResponse response = new HomeworkAudioLinkResponse();
+        response.setAudioVersion(dto.audioVersion());
+        response.setUrl(dto.url());
+        response.setExpiresAt(dto.expiresAt());
+        response.setSize(dto.size());
+        response.setContentType(dto.contentType());
+        response.setDurationMs(dto.durationMs());
+        response.setFileName(dto.fileName());
+        return response;
+    }
+
+    /**
+     * 上传登记结果转响应。
+     *
+     * @param dto 上传登记结果
+     * @return 响应
+     */
+    public static WritingPhotoUploadResponse toUploadGrantResponse(UploadGrantDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        WritingPhotoUploadResponse response = new WritingPhotoUploadResponse();
+        response.setUploadToken(dto.uploadToken());
+        response.setUrl(dto.url());
+        response.setMethod(dto.method());
+        response.setExpiresAt(dto.expiresAt());
         return response;
     }
 
@@ -264,6 +307,7 @@ public final class HomeworkConverter {
         response.setTitle(dto.getTitle());
         response.setSort(dto.getSort());
         response.setAudioReady(dto.isAudioReady());
+        response.setAudioVersion(dto.getAudioVersion());
         response.setAudioDurationMs(dto.getAudioDurationMs());
         for (HomeworkSentenceDTO sentence : dto.getSentences()) {
             HomeworkSentenceResponse sentenceResponse = new HomeworkSentenceResponse();
@@ -329,6 +373,8 @@ public final class HomeworkConverter {
             photoResponse.setContentType(photo.getContentType());
             photoResponse.setSize(photo.getSize());
             photoResponse.setSort(photo.getSort());
+            photoResponse.setUrl(photo.getUrl());
+            photoResponse.setExpiresAt(photo.getExpiresAt());
             response.getPhotos().add(photoResponse);
         }
         return response;

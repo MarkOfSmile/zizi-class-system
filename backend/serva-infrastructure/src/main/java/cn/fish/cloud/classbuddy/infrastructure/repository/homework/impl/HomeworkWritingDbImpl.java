@@ -41,4 +41,12 @@ public class HomeworkWritingDbImpl implements HomeworkWritingDb {
     public int update(HomeworkWritingEntity entity) {
         return homeworkWritingMapper.updateById(entity);
     }
+
+    @Override
+    public int clearGrade(Long id) {
+        return homeworkWritingMapper.update(null, Wrappers.<HomeworkWritingEntity>lambdaUpdate()
+                .eq(HomeworkWritingEntity::getId, id)
+                .set(HomeworkWritingEntity::getGradedAt, null)
+                .set(HomeworkWritingEntity::getGradedBy, null));
+    }
 }

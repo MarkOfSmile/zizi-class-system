@@ -34,6 +34,9 @@ public class HomeworkLessonDTO {
     /** 是否有音频 */
     private boolean audioReady;
 
+    /** 快照对应的原课文音频版本，与课本练习共用音频缓存 */
+    private String audioVersion;
+
     /** 音频时长（毫秒） */
     private Integer audioDurationMs;
 

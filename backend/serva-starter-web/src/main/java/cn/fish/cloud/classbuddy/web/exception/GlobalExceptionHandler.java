@@ -14,11 +14,14 @@ import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -52,6 +55,34 @@ public class GlobalExceptionHandler {
         log.warn("traceId:{},url:{}; business exception: code={}, message={}",
                 currentTraceId(), requestUri(), ex.getCode(), ex.getMessage());
         return ResponseResult.response(ex.getCode(), ex.getMessage());
+    }
+
+    /**
+     * 处理不存在的路由：保持 HTTP 404，不包装成统一响应的成功状态。
+     *
+     * <p>被下线的接口与拼错的路径都落到这里；前端按 HTTP 状态识别「接口不存在」。</p>
+     *
+     * @param ex 路由不存在异常
+     * @return 空响应体 404
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Void> handleNoResourceFound(NoResourceFoundException ex) {
+        log.warn("traceId:{},url:{}; resource not found", currentTraceId(), requestUri());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+
+    /**
+     * 处理路径存在但方法不支持的请求：保持 HTTP 405。
+     *
+     * <p>被删除的读接口若在同一路径上仍有其它方法，会落到这里而不是 404。</p>
+     *
+     * @param ex 方法不支持异常
+     * @return 空响应体 405
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        log.warn("traceId:{},url:{}; method not supported: {}", currentTraceId(), requestUri(), ex.getMethod());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
 
     /**

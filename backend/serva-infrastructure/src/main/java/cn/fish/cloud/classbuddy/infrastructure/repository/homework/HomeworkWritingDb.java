@@ -39,4 +39,12 @@ public interface HomeworkWritingDb {
      * @return 影响行数
      */
     int update(HomeworkWritingEntity entity);
+
+    /**
+     * 清空批改信息；{@link #update} 不更新 null 字段，因此单独提供显式置空。
+     *
+     * @param id 书写任务 id
+     * @return 影响行数
+     */
+    int clearGrade(Long id);
 }

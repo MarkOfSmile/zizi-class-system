@@ -35,7 +35,7 @@ import {
   validateTimingRows,
   type TimingRow,
 } from '../../../../components/admin/timing';
-import { useDemoAudio } from '../../../../media';
+import { useDemoAudio, type DemoAudioSource } from '../../../../media';
 import { useConfirm, useToast } from '../../../../ui/feedback';
 import { useTheme } from '../../../../ui/theme';
 
@@ -96,10 +96,25 @@ export default function AdminLessonAudioScreen() {
 
   const hasAudio = Boolean(lesson?.audioFileName);
   const durationMs = lesson?.audioDurationMs ?? 0;
-  const audioSource = useMemo(
-    () => (lesson?.audioFileName ? lessonsApi.audioSource(lessonId) : null),
-    [lesson?.audioFileName, lessonId],
-  );
+  const audioSource = useMemo<DemoAudioSource | null>(() => {
+    if (!lesson?.audioFileName || !lessonId) {
+      return null;
+    }
+    const audioVersion = lesson.audioVersion
+      || `lesson-${lessonId}-${lesson.audioUploadedAt || 'unknown'}`;
+    return {
+      audioVersion,
+      loadLink: async () => {
+        const link = await lessonsApi.fetchAudio(lessonId);
+        return {
+          url: link.url,
+          size: link.size,
+          contentType: link.contentType,
+          fileName: link.fileName,
+        };
+      },
+    };
+  }, [lesson?.audioFileName, lesson?.audioVersion, lesson?.audioUploadedAt, lessonId]);
   const demoAudio = useDemoAudio(audioSource);
 
   const pickAndUpload = async () => {
@@ -151,9 +166,11 @@ export default function AdminLessonAudioScreen() {
           uri: asset.uri,
           name: asset.name,
           mimeType: asset.mimeType || audioMimeType(asset.name),
+          size: asset.size,
         },
         setProgress,
       );
+      // 登记接口返回最新的课文详情与时间轴，直接用于刷新页面并显示估算句数。
       const { estimatedCount: estimated = 0, ...detail } = result;
       setLesson(detail);
       setTimings(buildTimingRows(detail.sentences));
@@ -335,6 +352,15 @@ export default function AdminLessonAudioScreen() {
             </Text>
           ) : null}
 
+          {demoAudio.downloading ? (
+            <View style={styles.downloadRow}>
+              <Text style={styles.downloadText}>试听音频下载中 {demoAudio.downloadPercent}%</Text>
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${demoAudio.downloadPercent}%` }]} />
+              </View>
+            </View>
+          ) : null}
+
           {durationMs > 0 ? (
             <>
               <SectionHeader
@@ -346,7 +372,7 @@ export default function AdminLessonAudioScreen() {
                 durationMs={durationMs}
                 onPlay={playRow}
                 onChange={changeTiming}
-                disabled={uploading || saving}
+                disabled={uploading || saving || demoAudio.downloading}
               />
             </>
           ) : (
@@ -356,7 +382,10 @@ export default function AdminLessonAudioScreen() {
           )}
 
           {demoAudio.error ? (
-            <Text style={styles.playError}>{demoAudio.error}</Text>
+            <View style={styles.playErrorRow}>
+              <Text style={styles.playError}>{demoAudio.error}</Text>
+              <SecondaryButton title="重试" compact onPress={demoAudio.retry} />
+            </View>
           ) : null}
         </>
       ) : null}
@@ -436,11 +465,19 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
       lineHeight: 19,
       color: tokens.colors.fg3,
     },
-    playError: {
+    playErrorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
       paddingHorizontal: 2,
+    },
+    playError: {
+      flex: 1,
       fontSize: 12,
       lineHeight: 18,
       color: tokens.colors.danger,
     },
+    downloadRow: { gap: 6, paddingHorizontal: 2 },
+    downloadText: { fontSize: 12, color: tokens.colors.fg3 },
   });
 }

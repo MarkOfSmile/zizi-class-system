@@ -2,11 +2,19 @@
  * 课文列表：按单元分组，未配示范音频的课文置灰。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { errorMessage } from '../../api/client';
 import { textbooksApi } from '../../api/textbooks';
 import type { LessonSummary, TextbookDetail } from '../../api/types';
+import { ensureTextCache } from '../../offline/resourceCache';
 import {
   Card,
   EmptyState,
@@ -54,25 +62,41 @@ export default function TextbookLessonsScreen() {
   const textbookId = typeof params.id === 'string' ? params.id : '';
   const [detail, setDetail] = useState<TextbookDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const hasDetailRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
     if (!textbookId) {
       setError('课本 id 缺失');
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (mode === 'refresh') {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError('');
     try {
-      const result = await textbooksApi.lessons(textbookId);
+      const result = await ensureTextCache(
+        'textbook-lessons',
+        textbookId,
+        () => textbooksApi.lessons(textbookId),
+      );
       setDetail(result);
+      hasDetailRef.current = true;
     } catch (err) {
-      setError(errorMessage(err));
+      if (mode === 'refresh' && hasDetailRef.current) {
+        toast(errorMessage(err));
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [textbookId]);
+  }, [textbookId, toast]);
 
   useEffect(() => {
     void load();
@@ -99,6 +123,14 @@ export default function TextbookLessonsScreen() {
           title={detail?.name ?? '课文列表'}
           subtitle={subtitle}
           onBack={() => router.back()}
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void load('refresh')}
+          tintColor={tokens.colors.accent}
+          colors={[tokens.colors.accent]}
         />
       }
     >

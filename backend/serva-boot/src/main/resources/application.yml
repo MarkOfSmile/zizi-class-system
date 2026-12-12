@@ -16,10 +16,6 @@ spring:
     time-zone: Asia/Shanghai
     serialization:
       write-dates-as-timestamps: false
-  servlet:
-    multipart:
-      max-file-size: 20MB
-      max-request-size: 25MB
 
 mybatis-plus:
   configuration:
@@ -35,8 +31,17 @@ mybatis-plus:
 
 serva:
   file:
-    type: defaultFile
+    type: ${SERVA_FILE_TYPE:defaultFile}
     resources-path: ${SERVA_FILE_PATH:./data/files}
+    link-secret: ${SERVA_FILE_LINK_SECRET:serva-dev-only-change-me}
+    upload-link-ttl-seconds: 900
+    download-link-ttl-seconds: 3600
+    migration-enabled: ${SERVA_STORAGE_MIGRATION_ENABLED:false}
+    cos:
+      bucket: ${TENCENT_COS_BUCKET:}
+      region: ${TENCENT_COS_REGION:ap-guangzhou}
+      secret-id: ${TENCENT_COS_SECRET_ID:}
+      secret-key: ${TENCENT_COS_SECRET_KEY:}
   auth:
     enabled: true
     header: Authorization
@@ -46,6 +51,7 @@ serva:
     exclude-paths:
       - /api/v1/auth/**
       - /api/v1/web-admin/**
+      - /api/v1/storage/**
       - /actuator/**
       - /error
   web-admin:
@@ -63,7 +69,11 @@ serva:
   speech:
     provider: ${SERVA_SPEECH_PROVIDER:mock}
     score-coeff: 1.0
+    credential-ttl-seconds: 1800
+    credential-rate-limit-per-minute: 20
+    word-pass-score: 60
     tencent:
+      app-id: ${TENCENT_SOE_APP_ID:}
       secret-id: ${TENCENT_SOE_SECRET_ID:}
       secret-key: ${TENCENT_SOE_SECRET_KEY:}
       region: ${TENCENT_SOE_REGION:ap-guangzhou}

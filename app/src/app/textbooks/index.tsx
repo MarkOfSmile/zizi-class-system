@@ -7,6 +7,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { errorMessage } from '../../api/client';
 import { textbooksApi } from '../../api/textbooks';
 import type { Textbook } from '../../api/types';
+import { ensureTextCache } from '../../offline/resourceCache';
 import {
   Card,
   Chip,
@@ -50,7 +51,12 @@ export default function TextbooksScreen() {
       setError('');
     }
     try {
-      const list = await textbooksApi.list(grade ?? undefined);
+      const cacheId = grade === null ? 'all' : `grade-${grade}`;
+      const list = await ensureTextCache(
+        'textbook-list',
+        cacheId,
+        () => textbooksApi.list(grade ?? undefined),
+      );
       if (requestId !== requestIdRef.current) {
         return;
       }

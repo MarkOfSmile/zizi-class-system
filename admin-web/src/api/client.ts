@@ -123,20 +123,21 @@ async function requestRaw<T>(path: string): Promise<ResponseResult<T>> {
   }
 }
 
-export async function requestBlob(path: string): Promise<Blob> {
-  const response = await fetch(path, { headers: authHeaders() });
-  const contentType = response.headers.get('content-type') ?? '';
-  if (contentType.includes('application/json')) {
-    const body = (await response.json()) as ResponseResult<unknown>;
-    if (body.code === '302' || body.code === '303') {
-      notifyUnauthorized();
-    }
-    throw new ApiError(body.code, body.message || '文件读取失败');
+const ABSOLUTE_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+/**
+ * 补全签名直链或预签名上传地址：绝对地址（含协议）与以 / 开头的同源地址原样返回，
+ * 其余相对地址按管理端 API 基础路径 /api 补全。
+ */
+export function resolveStorageUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) {
+    return trimmed;
   }
-  if (!response.ok) {
-    throw new ApiError(String(response.status), `文件读取失败（${response.status}）`);
+  if (ABSOLUTE_URL_PATTERN.test(trimmed) || trimmed.startsWith('//') || trimmed.startsWith('/')) {
+    return trimmed;
   }
-  return response.blob();
+  return `/api/${trimmed.replace(/^\.?\//, '')}`;
 }
 
 export function queryString(params: Record<string, string | number | undefined | null>): string {

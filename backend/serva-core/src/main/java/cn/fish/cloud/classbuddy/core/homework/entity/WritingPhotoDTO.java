@@ -24,4 +24,10 @@ public class WritingPhotoDTO {
 
     /** 顺序 */
     private Integer sort;
+
+    /** 带时效的读取直链 */
+    private String url;
+
+    /** 直链过期时间（epoch 毫秒） */
+    private Long expiresAt;
 }

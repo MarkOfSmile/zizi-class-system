@@ -83,6 +83,7 @@ public final class HomeworkSnapshotSupport {
         dto.setTitle(entity.getLessonTitle());
         dto.setSort(entity.getSort());
         dto.setAudioReady(entity.getAudioReady() != null && entity.getAudioReady() == 1);
+        dto.setAudioVersion(entity.getAudioVersion());
         dto.setAudioDurationMs(entity.getAudioDurationMs());
         dto.setSentences(new ArrayList<>(parse(entity.getSentenceSnapshot())));
         return dto;

@@ -8,6 +8,7 @@ import { errorMessage } from '../../../api/client';
 import { teacherApi } from '../../../api/teacher';
 import { textbooksApi } from '../../../api/textbooks';
 import type { ClassSummary, Textbook } from '../../../api/types';
+import { ensureTextCache } from '../../../offline/resourceCache';
 import {
   Card,
   Chip,
@@ -117,7 +118,11 @@ export default function HomeworkEditScreen() {
             })),
         );
         setClasses([]);
-        const textbookList = await textbooksApi.list();
+        const textbookList = await ensureTextCache(
+          'textbook-list',
+          'all',
+          () => textbooksApi.list(),
+        );
         setTextbooks(textbookList);
         if (textbookList[0]) {
           setActiveTextbookId(textbookList[0].id);
@@ -125,7 +130,7 @@ export default function HomeworkEditScreen() {
       } else {
         const [classList, textbookList] = await Promise.all([
           teacherApi.classes.list(),
-          textbooksApi.list(),
+          ensureTextCache('textbook-list', 'all', () => textbooksApi.list()),
         ]);
         setClasses(classList);
         setTextbooks(textbookList);
@@ -151,7 +156,11 @@ export default function HomeworkEditScreen() {
     }
     setLessonLoading(true);
     try {
-      const detail = await textbooksApi.lessons(textbookId);
+      const detail = await ensureTextCache(
+        'textbook-lessons',
+        textbookId,
+        () => textbooksApi.lessons(textbookId),
+      );
       setTextbookLessons(
         detail.lessons.map((lesson) => ({
           id: lesson.id,

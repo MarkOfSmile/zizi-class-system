@@ -18,7 +18,7 @@ affected_modules: [backend, admin-web]
 包含：
 
 - 固定单一账号登录，独立 `web-admin` 令牌；
-- 课本资源：课本列表/新建/编辑/删除；课文与句子编辑；示范音频上传/替换、整篇与逐句试听、毫秒级时间轴；
+- 课本资源：课本列表/新建/编辑/删除；课文与句子编辑；示范音频直传上传/替换、签名直链预览、整篇与逐句试听、毫秒级时间轴；
 - 用户管理：分页搜索、查看角色与班级数、设置/取消教师标记、删除用户；
 - 班级管理：全部老师班级的分页搜索、详情、改名、重新生成邀请码、删除；
 - 后端 `serva-web-admin` 模块与前端 `admin-web/` 工程；
@@ -37,7 +37,7 @@ affected_modules: [backend, admin-web]
 
 ### 范围覆盖说明
 
-REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 用户明确要求新增 Web 管理端并选择以对话作为需求输入，本设计对该约束做范围覆盖；不修改既有 PRD，依据保留在本变更记录与 Git 历史中。
+REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 用户明确要求新增 Web 管理端并选择以对话作为需求输入，本设计对该约束做范围覆盖；不修改既有 PRD，依据保留在本节与 Git 历史中。
 
 ## 2. 端与模块
 
@@ -47,14 +47,13 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 后端入口 | `/api/v1/web-admin/**`，由独立拦截器校验 `type=web-admin` 令牌 |
 | 前端工程 | `admin-web/`，React 19 + Vite + TypeScript + Ant Design 5 |
 | 前端入口 | Vite dev `http://localhost:5173`，`/api` 代理到 `http://127.0.0.1:8080`；生产由 Nginx 托管并反代 |
-| APP 管理端 | `app/src/app/admin/**` 与 `/api/v1/admin/**` 保留现状，本次后不再维护、不做兼容 |
+| APP 管理端 | `app/src/app/admin/**` 与 `/api/v1/admin/**` 保留现状，Web 管理端是持续维护入口，APP 管理端仅应急 |
 
 依赖约束：
 
 - `serva-web-admin` 只依赖 `serva-core` 与 `serva-starter-web`，不依赖 `serva-web-app` 或 infrastructure；
 - 端与端之间不互相依赖；
 - 管理端跨聚合编排在 `core/operations`，端模块只做参数转换与响应包装；
-- `StreamResponseSupport` 位于 `serva-starter-web`，APP 与管理端共用。
 
 ## 3. 鉴权与配置
 
@@ -94,7 +93,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 
 ## 4. 领域模型与数据结构
 
-本次无 DDL，全部复用既有表与 `deleted` 逻辑删除字段。
+无 DDL，全部复用既有表与 `deleted` 逻辑删除字段。
 
 | 对象 | 位置 | 关键字段 |
 |---|---|---|
@@ -129,7 +128,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 取消教师 | 名下未删除班级数 > 0 时返回 11007，标记不变 |
 | 删除用户 | 名下未删除班级数 > 0 时返回 11007；否则逻辑删除用户与全部班级成员关系 |
 | 历史数据 | 删除用户不级联物理删除朗读记录、作业结果、历史周汇总快照 |
-| 停用登录 | 已删除手机号再次手机号登录返回 11006「账号已停用」，不再自动注册；不提供恢复入口 |
+| 停用登录 | 已删除手机号再次手机号登录返回 11006「账号已停用」，不自动注册；不提供恢复入口 |
 
 ### 班级管理
 
@@ -153,10 +152,12 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 课本 | 年级 1~6、册次 1/2；同年级册次唯一，重复返回 15002 |
 | 课文 | 单元/标题/正文必填；至少 1 句、最多 300 句、单句≤500 字 |
 | 课文删除 | 删除课文与句子；朗读记录保留，示范音频文件尽力删除 |
-| 音频 | 仅 mp3/m4a/wav，≤20MB；转码 16kHz/16bit/单声道；自动定位逐句时间 |
+| 音频 | 仅 mp3/m4a/wav，≤20MB；申请登记后浏览器直传到临时区，登记时转正；服务器转码 16kHz/16bit/单声道并自动定位逐句时间 |
+| 上传凭证 | 固定账号没有数字用户 id，上传凭证签发人固定 `0L`，申请与登记两步一致；凭证与预签名地址默认 15 分钟有效 |
 | 时间轴 | 每句 `0≤start<end≤duration`；保存后重算 `audio_ready` |
 | 替换音频 | 重新定位时间轴；前端二次确认 |
-| 音频流 | 支持 HTTP Range 200/206/416，Bearer 鉴权，前端 fetch blob 播放 |
+| 音频预览 | `GET /api/v1/web-admin/lessons/{id}/audio` 返回 `{audioVersion,url,expiresAt,…}`；浏览器把 `url` 交给 `<audio>` 播放，直链默认 1 小时有效 |
+| 跨域 | 浏览器直传与播放依赖 COS 桶跨域规则允许管理端来源、`PUT`/`GET`/`HEAD`、`content-type` 请求头与 `ETag` 响应头 |
 
 ## 6. 状态流转
 
@@ -196,9 +197,10 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | GET | `/api/v1/web-admin/lessons/{id}` | 管理端课文详情（含句子与音频元数据） |
 | PUT | `/api/v1/web-admin/lessons/{id}` | 修改课文与句子 |
 | DELETE | `/api/v1/web-admin/lessons/{id}` | 删除课文与句子 |
-| POST | `/api/v1/web-admin/lessons/{id}/audio` | multipart `audio` 上传/替换，返回课文详情 + `estimatedCount` |
+| POST | `/api/v1/web-admin/lessons/{id}/audio/uploads` | 申请示范音频上传登记，入参 `{fileName,contentType,size}`，返回 `{uploadToken,url,method,expiresAt}` |
+| POST | `/api/v1/web-admin/lessons/{id}/audio/complete` | 登记直传的示范音频 `{uploadToken}`，返回课文详情 + `estimatedCount` |
 | PUT | `/api/v1/web-admin/lessons/{id}/audio/timings` | 保存逐句时间轴 `{timings:[{sentenceId,startMs,endMs}]}` |
-| GET | `/api/v1/web-admin/lessons/{id}/audio` | 示范音频流，支持 Range 200/206/416 |
+| GET | `/api/v1/web-admin/lessons/{id}/audio` | 示范音频的 `{audioVersion,url,expiresAt,size,contentType,durationMs,fileName}`；未就绪返回 15012 |
 
 ### 用户管理
 
@@ -278,13 +280,15 @@ flowchart TD
   B -- 否 --> C[提示仅 mp3/m4a/wav ≤20MB]
   B -- 是 --> D{已有音频?}
   D -- 是 --> E[二次确认替换]
-  D -- 否 --> F[上传]
+  D -- 否 --> F[申请上传登记凭证与预签名地址]
   E --> F
-  F --> G[转码 16k WAV / 自动定位]
-  G --> H[返回 estimatedCount 与逐句时间]
-  H --> I[浏览器整篇/逐句试听]
-  I --> J[毫秒微调并保存]
-  J --> K[重算 audio_ready]
+  F --> G[浏览器 PUT 直传到临时区]
+  G --> H[登记：校验大小并转正]
+  H --> I[转码 16k WAV / 自动定位]
+  I --> J[返回 estimatedCount 与逐句时间]
+  J --> K[申请签名直链并用 audio 元素试听]
+  K --> L[毫秒微调并保存]
+  L --> M[重算 audio_ready]
 ```
 
 ## 9. 数据模型与查询
@@ -307,7 +311,8 @@ flowchart TD
 | 11002 | 用户不存在 | `ExampleErrorCode.USER_NOT_FOUND` |
 | 14001 | 班级不存在或无权访问 | `ClassErrorCode.CLASS_NOT_FOUND` |
 | 14002/14003/14006 | 班级名称/重名/邀请码校验 | `ClassErrorCode` |
-| 150xx | 课本/课文/音频/时间轴校验 | `TextbookErrorCode` |
+| 13003~13006 | 文件读写失败、上传登记凭证、上传内容或存储直链不合法 | `ExampleErrorCode` |
+| 150xx | 课本/课文/音频/时间轴校验；15009 格式或大小不支持、15012 音频未就绪 | `TextbookErrorCode` |
 
 新增错误码已登记在 `docs/规范/错误码规范.md` 11xxx 段。
 
@@ -322,7 +327,7 @@ flowchart TD
 | `/textbooks/:id` | 课本详情 | 按单元分组的课文表，新建/编辑/音频/删除入口 |
 | `/textbooks/:textbookId/lessons/new` | 新建课文 | 正文自动切句、句子编辑、保存 |
 | `/lessons/:id` | 编辑课文 | 句子改字、合并下一句、拆分、重新切句、保存/删除 |
-| `/lessons/:id/audio` | 示范音频 | 上传/替换、整篇与逐句试听、毫秒微调、保存时间轴 |
+| `/lessons/:id/audio` | 示范音频 | 三步直传/替换、签名直链整篇与逐句试听、毫秒微调、保存时间轴 |
 | `/users` | 用户管理 | 搜索、分页、角色标签、教师开关、删除 |
 | `/classes` | 班级管理 | 搜索、分页、邀请码复制、查看/改名/删除 |
 | `/classes/:id` | 班级详情 | 老师/邀请码/成员、改名、重生成邀请码、删除 |
@@ -345,8 +350,8 @@ admin-web/
 - 删除、替换音频、重生成邀请码均 `Modal.confirm` 二次确认，文案写明影响；
 - 课本/课文表单使用 Modal + Form；Modal 使用 `forceRender` 保证 `setFieldsValue` 在打开前生效；
 - 正文切句、合并、拆分、时间轴校验、音频格式/大小校验移植自 APP 纯函数，规则一致；
-- 音频通过带 Bearer 的 `fetch` 取 blob，`URL.createObjectURL` 播放，卸载时 `revokeObjectURL`；逐句试听用 `currentTime` + `timeupdate` 在 `endMs` 停止；
-- 上传使用 XHR 读取进度；替换已有音频前二次确认；
+- 音频预览先请求 `GET /lessons/{id}/audio` 取签名直链，把 `url` 交给 `<audio>` 播放；直链过期或媒体加载失败时重新申请一次；逐句试听用 `currentTime` + `timeupdate` 在 `endMs` 停止；
+- 上传使用 XHR 按预签名地址 `PUT` 并读取进度；替换已有音频前二次确认；
 - 视觉无原型，按 2026-12-12 用户授权由 Agent 按 Ant Design 规范判定。
 
 ## 12. 配置与运行
@@ -359,21 +364,10 @@ admin-web/
 | 构建 | `npm run build`，产物 `admin-web/dist/` |
 | 预览 | `npm run preview`；SPA 回退与 `/api` 反代见 `admin-web/nginx.conf.example` |
 | 数据库 | PostgreSQL 16，库 `classbuddy`；联调可用独立库 `classbuddy_webtest` |
-| 文件目录 | `SERVA_FILE_PATH`（默认 `./data/files`） |
+| 存储实现 | `SERVA_FILE_TYPE=defaultFile`（默认）或 `cos`；COS 另需 `TENCENT_COS_BUCKET`、`TENCENT_COS_REGION`、`TENCENT_COS_SECRET_ID`、`TENCENT_COS_SECRET_KEY` |
+| 文件目录 | `SERVA_FILE_PATH`（默认 `./data/files`），仅本地磁盘模式使用 |
 
-## 13. 验证现状
-
-| 层级 | 结果 |
-|---|---|
-| 后端单测/应用测试 | `mvn -f backend/pom.xml clean test` 通过：core 70、web-admin 8、web-app 9、boot 15 |
-| 真实 PostgreSQL | 固定账号登录、用户/班级/课本/课文/音频/时间轴接口全部通过；删除/停用/邀请码/级联逻辑经 SQL 核对 |
-| Web 静态门禁 | `npm ci`、typecheck、lint、27 个 Vitest 用例、build、preview 冒烟全部通过 |
-| 浏览器联调 | 登录、课本 CRUD、课文切句/合并/拆分、音频上传/试听/微调/替换、用户搜索/教师标记/删除、班级搜索/详情/改名/邀请码/删除、视觉检查均通过 |
-| APP 回归 | typecheck、lint（0 error）、49 个 Jest 用例通过；iOS 模拟器加载真实会话后，课本列表、课文详情、我的、我的班级正常展示 |
-
-联调说明：本次模拟器环境无 idb/Simulator GUI，无法自动点击登录按钮；APP 侧通过真实 `phone-login` 接口取得会话并写入应用会话文件后恢复登录，完成页面回归。登录页本身已渲染验证，接口登录已在真实 PostgreSQL 与 H2 测试中覆盖。
-
-## 14. 依赖与风险
+## 13. 依赖与风险
 
 | 类型 | 说明 | 处置 |
 |---|---|---|
@@ -383,13 +377,4 @@ admin-web/
 | 不可逆 | 删除班级逻辑删除成员/作业关联/周汇总，作业主体保留 | 二次确认；沿用既有语义并在文档说明 |
 | 性能 | 手机号/昵称/班级名模糊搜索无法命中普通索引 | 当前规模可接受；后续按需加 trigram/搜索索引 |
 | 维护 | APP 管理端保留不维护，两套界面可能分叉 | Web 为唯一持续维护入口；APP 仅应急 |
-| 环境 | iOS 模拟器无 UI 自动化后端 | 页面回归改用真实接口会话 + 应用内路由验证；不伪称已自动点击登录 |
-
-## 15. 变更记录
-
-| 日期 | 变更 | 来源 |
-|---|---|---|
-| 2026-12-12 | 初版目标设计：新增 Web 管理端（固定账号、课本资源、用户、班级），正式扩展 `admin-web` 交付端 | flow-task-assets / 用户决策 |
-| 2026-12-12 | 交付完成：新增 `serva-web-admin` 与 `admin-web/`；固定账号鉴权、用户/班级/课本资源接口；扩展交付流程与 WEB 规范；后端/Web/浏览器/APP 回归验证通过 | flow-delivery |
-| 2026-12-12 | 修复 PostgreSQL 空关键字管理端查询参数类型错误（`CAST(? AS VARCHAR)`） | 真实联调 |
-| 2026-12-12 | 修复 AntD Modal 表单 `useForm` 未连接告警（Modal 改 `forceRender`） | 浏览器联调 |
+| 环境 | iOS 模拟器无 UI 自动化后端 | 页面回归使用真实接口会话 + 应用内路由验证 |

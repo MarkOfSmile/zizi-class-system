@@ -197,6 +197,7 @@ CREATE TABLE cs_homework_lesson
     lesson_title       VARCHAR(50)  NOT NULL,
     sort               INTEGER      NOT NULL,
     audio_file_id      VARCHAR(128),
+    audio_version      VARCHAR(128),
     audio_file_name    VARCHAR(255),
     audio_content_type VARCHAR(64),
     audio_size         BIGINT,

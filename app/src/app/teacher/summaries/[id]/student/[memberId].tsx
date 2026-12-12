@@ -2,9 +2,10 @@
  * 周汇总学生详情：本周作业、听/读/背逐词结果、书写照片与批改。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../../../api/client';
+import { resolveStorageUrl } from '../../../../../api/storage';
 import { teacherApi } from '../../../../../api/teacher';
 import type {
   SentenceResult,
@@ -75,6 +76,7 @@ export default function SummaryStudentScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [grading, setGrading] = useState(false);
+  const photoReloadAtRef = useRef(0);
 
   const load = useCallback(async () => {
     setError('');
@@ -88,6 +90,16 @@ export default function SummaryStudentScreen() {
   }, [memberId, summaryId]);
 
   useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** 照片直链过期后图片加载失败：重新拉详情换新地址，30 秒内只重试一次避免循环。 */
+  const reloadPhotos = useCallback(() => {
+    const now = Date.now();
+    if (now - photoReloadAtRef.current < 30_000) {
+      return;
+    }
+    photoReloadAtRef.current = now;
     void load();
   }, [load]);
 
@@ -226,10 +238,11 @@ export default function SummaryStudentScreen() {
                 <View style={styles.photoGrid}>
                   {homework.writing.photos.map((photo) => (
                     <Image
-                      key={photo.id}
-                      source={teacherApi.writingPhotoSource(homework.homeworkId, memberId, photo.id)}
+                      key={`${photo.id}-${photo.expiresAt}`}
+                      source={{ uri: resolveStorageUrl(photo.url) }}
                       style={styles.photo}
                       resizeMode="cover"
+                      onError={reloadPhotos}
                     />
                   ))}
                 </View>

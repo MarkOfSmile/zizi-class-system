@@ -43,7 +43,8 @@
         <bcprov.jdk18on.version>1.82</bcprov.jdk18on.version>
 
         <mybatis.plus.version>3.5.16</mybatis.plus.version>
-        <tencent.sdk.version>3.1.1253</tencent.sdk.version>
+        <tencent.sts.sdk.version>3.2.6</tencent.sts.sdk.version>
+        <tencent.cos.sdk.version>5.6.283</tencent.cos.sdk.version>
         <pinyin4j.version>2.5.1</pinyin4j.version>
     </properties>
 
@@ -177,11 +178,24 @@
                 <version>${mybatis.plus.version}</version>
             </dependency>
 
-            <!-- 腾讯云语音评测（SOE）SDK -->
+            <!-- 腾讯云 STS SDK；只用于签发端侧评测临时凭证 -->
             <dependency>
                 <groupId>com.tencentcloudapi</groupId>
-                <artifactId>tencentcloud-sdk-java-soe</artifactId>
-                <version>${tencent.sdk.version}</version>
+                <artifactId>tencentcloud-sdk-java-sts</artifactId>
+                <version>${tencent.sts.sdk.version}</version>
+            </dependency>
+
+            <!-- 腾讯云对象存储（COS）Java SDK；本系统不用 KMS 加密，排除其传递的 KMS SDK -->
+            <dependency>
+                <groupId>com.qcloud</groupId>
+                <artifactId>cos_api</artifactId>
+                <version>${tencent.cos.sdk.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.tencentcloudapi</groupId>
+                        <artifactId>tencentcloud-sdk-java-kms</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <!-- 姓名拼音排序 -->

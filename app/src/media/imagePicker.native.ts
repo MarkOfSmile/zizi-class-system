@@ -38,12 +38,10 @@ export async function pickImage(source: ImagePickSource): Promise<ImagePickResul
     const result = source === 'camera'
       ? await ImagePicker.launchCameraAsync({
           mediaTypes: ['images'],
-          quality: 0.8,
           allowsEditing: false,
         })
       : await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images'],
-          quality: 0.8,
           allowsEditing: false,
         });
     if (result.canceled || !result.assets?.length) {

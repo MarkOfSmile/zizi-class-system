@@ -4,7 +4,7 @@ import {
   ApiError,
   request,
   requestPage,
-  requestBlob,
+  resolveStorageUrl,
   setUnauthorizedHandler,
 } from './client';
 
@@ -77,15 +77,15 @@ describe('api client', () => {
     expect(result.pageParam?.total).toBe(1);
   });
 
-  it('rejects json error for blob requests and clears expired session', async () => {
-    saveSession({ token: 'token-1', expiresIn: 3600, username: 'admin' });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      jsonResponse({ code: '303', message: '登录已过期', data: null }),
-    ));
+  it('keeps same-origin and absolute storage urls unchanged', () => {
+    expect(resolveStorageUrl('/api/v1/storage/token-1')).toBe('/api/v1/storage/token-1');
+    expect(
+      resolveStorageUrl('https://zizi-english-1317557062.cos.ap-guangzhou.myqcloud.com/pending/x'),
+    ).toBe('https://zizi-english-1317557062.cos.ap-guangzhou.myqcloud.com/pending/x');
+  });
 
-    await expect(requestBlob('/api/v1/web-admin/lessons/1/audio')).rejects.toMatchObject({
-      code: '303',
-    });
-    expect(loadSession()).toBeNull();
+  it('completes bare relative storage urls with the api base path', () => {
+    expect(resolveStorageUrl('v1/storage/token-1')).toBe('/api/v1/storage/token-1');
+    expect(resolveStorageUrl('./v1/storage/token-1')).toBe('/api/v1/storage/token-1');
   });
 });

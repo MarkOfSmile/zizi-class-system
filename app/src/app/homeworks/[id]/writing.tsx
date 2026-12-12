@@ -5,9 +5,14 @@
  * 不进系统相册；返回本页后从一次性交接区取走并立即上传。相册仍走 expo-image-picker。</p>
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../api/client';
+import {
+  compressImageForUpload,
+  putToPresignedUrl,
+  resolveStorageUrl,
+} from '../../../api/storage';
 import { studentHomeworksApi } from '../../../api/studentHomeworks';
 import type { HomeworkDetail, HomeworkWritingState } from '../../../api/types';
 import {
@@ -42,6 +47,7 @@ export default function WritingTaskScreen() {
   const [uploading, setUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const photoReloadAtRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,15 +67,29 @@ export default function WritingTaskScreen() {
     void load();
   }, [load]);
 
+  /** 照片直链过期后加载失败：重新拉详情换新地址，30 秒内只重试一次避免循环。 */
+  const reloadPhotos = useCallback(() => {
+    const now = Date.now();
+    if (now - photoReloadAtRef.current < 30_000) {
+      return;
+    }
+    photoReloadAtRef.current = now;
+    void load();
+  }, [load]);
+
+  // 拍照与相册选图统一在这里压缩，再申请登记、直传、登记。
   const uploadPicked = useCallback(async (image: PickedImage) => {
     setUploading(true);
     setUploadPercent(0);
     try {
-      const result = await studentHomeworksApi.uploadPhoto(
-        homeworkId,
-        { uri: image.uri, name: image.name, type: image.mimeType },
-        setUploadPercent,
-      );
+      const prepared = await compressImageForUpload(image);
+      const grant = await studentHomeworksApi.requestPhotoUpload(homeworkId, {
+        fileName: prepared.name,
+        contentType: prepared.mimeType,
+        size: prepared.size,
+      });
+      await putToPresignedUrl(grant.url, prepared.uri, prepared.mimeType, setUploadPercent);
+      const result = await studentHomeworksApi.completePhotoUpload(homeworkId, grant.uploadToken);
       setWriting(result);
       toast('照片已上传');
     } catch (err) {
@@ -165,7 +185,7 @@ export default function WritingTaskScreen() {
       header={<NavBar title="写" subtitle={detail.title} onBack={() => router.back()} />}
       footer={
         <View style={styles.footer}>
-          <Text style={styles.footerHint}>最多 6 张，jpg/png，单张不超过 20MB</Text>
+          <Text style={styles.footerHint}>最多 6 张，上传时自动压缩</Text>
           <PrimaryButton
             title={writing.status === 0 ? '提交书写作业' : '重新提交'}
             onPress={() => void submit()}
@@ -199,9 +219,11 @@ export default function WritingTaskScreen() {
           {writing.photos.map((photo) => (
             <View key={photo.id} style={styles.photoWrap}>
               <Image
-                source={studentHomeworksApi.writingPhotoSource(homeworkId, photo.id)}
+                key={`${photo.id}-${photo.expiresAt}`}
+                source={{ uri: resolveStorageUrl(photo.url) }}
                 style={styles.photo}
                 resizeMode="cover"
+                onError={reloadPhotos}
               />
               <Pressable onPress={() => void removePhoto(photo.id)} style={styles.remove} hitSlop={8}>
                 <Text style={styles.removeText}>×</Text>

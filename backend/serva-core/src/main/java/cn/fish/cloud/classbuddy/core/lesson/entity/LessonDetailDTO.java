@@ -37,6 +37,9 @@ public class LessonDetailDTO {
     /** 示范音频时长（毫秒） */
     private Integer audioDurationMs;
 
+    /** 示范音频版本：当前音频文件 id，替换音频即变化；未上传音频为空 */
+    private String audioVersion;
+
     /** 句子列表，按句序升序 */
     private List<SentenceDTO> sentences = new ArrayList<>();
 }

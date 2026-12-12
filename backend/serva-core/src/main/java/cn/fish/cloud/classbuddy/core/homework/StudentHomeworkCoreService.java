@@ -1,8 +1,8 @@
 package cn.fish.cloud.classbuddy.core.homework;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
+import cn.fish.cloud.classbuddy.core.file.entity.UploadGrantDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkDetailDTO;
-import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkFileStreamDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSpeechResultDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkSummaryDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkTaskResultsDTO;
@@ -10,8 +10,7 @@ import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkTaskSubmitResultDTO
 import cn.fish.cloud.classbuddy.core.homework.entity.HomeworkWritingDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.ListenProgressResultDTO;
 import cn.fish.cloud.classbuddy.core.homework.entity.SpeechEvaluationCommand;
-
-import java.nio.file.Path;
+import cn.fish.cloud.classbuddy.core.lesson.entity.AudioLinkDTO;
 
 /**
  * 学生作业核心服务：列表、详情、音频、听力、读/背评测与书写。
@@ -48,14 +47,14 @@ public interface StudentHomeworkCoreService {
     HomeworkDetailDTO detail(Long userId, Long homeworkId);
 
     /**
-     * 打开作业快照音频流；学生需可见，老师需为作业发布者。
+     * 签发作业快照音频的读取直链；学生需可见，老师需为作业发布者。
      *
      * @param userId           当前用户 id
      * @param homeworkId       作业 id
      * @param lessonSnapshotId 快照 id
-     * @return 音频流
+     * @return 音频版本、直链与元数据
      */
-    HomeworkFileStreamDTO openAudio(Long userId, Long homeworkId, Long lessonSnapshotId);
+    AudioLinkDTO audioLink(Long userId, Long homeworkId, Long lessonSnapshotId);
 
     /**
      * 上报听力进度，保存最大值并返回完成状态。
@@ -70,11 +69,11 @@ public interface StudentHomeworkCoreService {
                                                Integer positionMs);
 
     /**
-     * 读/背单句评测并更新最近/最好一次。
+     * 上报读/背单句评测结果并更新最近/最好一次。
      *
-     * @param userId  学生用户 id
+     * @param userId     学生用户 id
      * @param homeworkId 作业 id
-     * @param command 评测命令
+     * @param command    结果上报命令
      * @return 本句结果与任务进度
      */
     HomeworkSpeechResultDTO evaluate(Long userId, Long homeworkId, SpeechEvaluationCommand command);
@@ -109,18 +108,27 @@ public interface StudentHomeworkCoreService {
     HomeworkWritingDTO writing(Long userId, Long homeworkId);
 
     /**
-     * 上传书写照片。
+     * 申请书写照片的上传登记：校验格式、大小与张数，返回凭证与直传地址。
      *
      * @param userId      学生用户 id
      * @param homeworkId  作业 id
-     * @param sourceFile  临时照片文件
      * @param fileName    原始文件名
      * @param contentType 原始 Content-Type
      * @param size        文件大小（字节）
+     * @return 上传登记凭证与直传地址
+     */
+    UploadGrantDTO requestWritingPhotoUpload(Long userId, Long homeworkId, String fileName, String contentType,
+                                             long size);
+
+    /**
+     * 登记直传的书写照片：校验凭证并转正，事务内写入书写任务与照片记录。
+     *
+     * @param userId      学生用户 id
+     * @param homeworkId  作业 id
+     * @param uploadToken 上传登记凭证
      * @return 书写任务
      */
-    HomeworkWritingDTO uploadWritingPhoto(Long userId, Long homeworkId, Path sourceFile, String fileName,
-                                          String contentType, long size);
+    HomeworkWritingDTO completeWritingPhotoUpload(Long userId, Long homeworkId, String uploadToken);
 
     /**
      * 删除书写照片。
@@ -140,14 +148,4 @@ public interface StudentHomeworkCoreService {
      * @return 书写任务
      */
     HomeworkWritingDTO submitWriting(Long userId, Long homeworkId);
-
-    /**
-     * 学生查看自己的书写照片流。
-     *
-     * @param userId     学生用户 id
-     * @param homeworkId 作业 id
-     * @param photoId    照片 id
-     * @return 照片流
-     */
-    HomeworkFileStreamDTO openWritingPhoto(Long userId, Long homeworkId, Long photoId);
 }

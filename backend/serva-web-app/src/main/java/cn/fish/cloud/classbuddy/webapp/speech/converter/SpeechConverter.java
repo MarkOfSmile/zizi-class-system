@@ -1,16 +1,16 @@
 package cn.fish.cloud.classbuddy.webapp.speech.converter;
 
+import cn.fish.cloud.classbuddy.core.speech.entity.SpeechCredentialDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechErrorWordDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvaluationDTO;
-import cn.fish.cloud.classbuddy.core.speech.entity.SpeechWordStatusDTO;
+import cn.fish.cloud.classbuddy.webapp.speech.entity.ReadingResultResponse;
+import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechCredentialResponse;
 import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechErrorWordResponse;
-import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechEvaluationResponse;
-import cn.fish.cloud.classbuddy.webapp.speech.entity.SpeechWordStatusResponse;
 
 import java.util.List;
 
 /**
- * 语音评测结果转换器。
+ * 语音评测响应转换器。
  */
 public final class SpeechConverter {
 
@@ -18,35 +18,53 @@ public final class SpeechConverter {
     }
 
     /**
-     * 评测业务对象转响应。
+     * 评测凭证业务对象转响应。
+     *
+     * @param dto 评测凭证业务对象
+     * @return 评测凭证响应；入参为空时返回 null
+     */
+    public static SpeechCredentialResponse toCredentialResponse(SpeechCredentialDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        SpeechCredentialResponse response = new SpeechCredentialResponse();
+        response.setMode(dto.getMode());
+        response.setAppId(dto.getAppId());
+        response.setSecretId(dto.getSecretId());
+        response.setSecretKey(dto.getSecretKey());
+        response.setToken(dto.getToken());
+        response.setExpiredAt(dto.getExpiredAt());
+        response.setScoreCoeff(dto.getScoreCoeff());
+        response.setEngineType(dto.getEngineType());
+        response.setEvalMode(dto.getEvalMode());
+        return response;
+    }
+
+    /**
+     * 个人跟读解析结果转响应；逐词状态不返回前端。
      *
      * @param dto 评测业务对象
-     * @return 评测响应；入参为空时返回 null
+     * @return 解析结果响应；入参为空时返回 null
      */
-    public static SpeechEvaluationResponse toResponse(SpeechEvaluationDTO dto) {
+    public static ReadingResultResponse toReadingResultResponse(SpeechEvaluationDTO dto) {
         if (dto == null) {
             return null;
         }
-        SpeechEvaluationResponse response = new SpeechEvaluationResponse();
+        ReadingResultResponse response = new ReadingResultResponse();
         response.setScore(dto.getScore());
-        response.setErrorWords(dto.getErrorWords() == null ? List.of()
-                : dto.getErrorWords().stream().map(SpeechConverter::toWordResponse).toList());
-        response.setWords(dto.getWords() == null ? List.of()
-                : dto.getWords().stream().map(SpeechConverter::toStatusResponse).toList());
+        response.setErrorWords(toErrorWords(dto.getErrorWords()));
+        response.setExtraCount(dto.getExtraCount());
         return response;
     }
 
-    private static SpeechWordStatusResponse toStatusResponse(SpeechWordStatusDTO dto) {
-        if (dto == null) {
-            return null;
+    private static List<SpeechErrorWordResponse> toErrorWords(List<SpeechErrorWordDTO> dtos) {
+        if (dtos == null) {
+            return List.of();
         }
-        SpeechWordStatusResponse response = new SpeechWordStatusResponse();
-        response.setWord(dto.getWord());
-        response.setStatus(dto.getStatus());
-        return response;
+        return dtos.stream().map(SpeechConverter::toErrorWord).toList();
     }
 
-    private static SpeechErrorWordResponse toWordResponse(SpeechErrorWordDTO dto) {
+    private static SpeechErrorWordResponse toErrorWord(SpeechErrorWordDTO dto) {
         if (dto == null) {
             return null;
         }

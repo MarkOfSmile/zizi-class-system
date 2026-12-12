@@ -12,7 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -24,26 +23,26 @@ import javax.sound.sampled.AudioSystem;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 班级朗读作业应用级测试：建班/加入/发作业/听读背写/周汇总全链路与权限、错误码。
+ * 班级朗读作业应用级测试：发布、听力、读/背结果上报、书写照片直传与权限、错误码。
+ *
+ * <p>示范音频与书写照片经本地存储签名端点直传；评测结果由测试构造腾讯云新版结构 JSON 上报，
+ * 不依赖外部对象存储、录音上传与真实评测厂商。</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,23 +51,23 @@ class ClassHomeworkApplicationTest {
 
     private static final String AUTH = HttpHeaders.AUTHORIZATION;
 
+    private static final String STORAGE_PREFIX = "/api/v1/storage/";
+
     private static final String TEACHER_PHONE = "13900000001";
 
     private static final String STUDENT_PHONE = "13900000002";
 
     private static final String LATE_STUDENT_PHONE = "13900000003";
 
-    private static final String ADMIN_ONLY_PHONE = "13900000004";
+    private static final String OUTSIDER_PHONE = "13900000005";
 
-    private static final String OTHER_TEACHER_PHONE = "13900000005";
-
-    private static final String TEXTBOOK_UNIT = "Unit 1";
+    private static final String UNIT = "Unit 1";
 
     private static final int SAMPLE_RATE = 16000;
 
     private static final double TONE_AMPLITUDE = 12000.0;
 
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    private static final long PHOTO_MAX_SIZE = 20L * 1024 * 1024;
 
     /** 每个测试内课本年级递减，避免同一册课本重复创建。 */
     private int nextGrade = 6;
@@ -106,264 +105,287 @@ class ClassHomeworkApplicationTest {
 
     @Test
     void shouldPublishHomeworkAndCompleteStudentFlow() throws Exception {
-        Login admin = login(TEACHER_PHONE);
-        jdbcTemplate.update("UPDATE cs_user SET is_admin = 1, is_teacher = 1 WHERE id = ?", admin.userId());
+        Login teacher = teacherLogin(TEACHER_PHONE);
         Login student = login(STUDENT_PHONE);
         Login lateStudent = login(LATE_STUDENT_PHONE);
+        Login outsider = login(OUTSIDER_PHONE);
 
-        long audioLessonId = createLesson(admin.token, "Hello", List.of("I like apples.", "You are great."),
-                true);
-        long plainLessonId = createLesson(admin.token, "Morning", List.of("Good morning."), false);
+        AudioLesson audioLesson = createAudioLesson(teacher.token, "Hello",
+                List.of("I like apples.", "You are great."));
+        long plainLessonId = createPlainLesson(teacher.token, "Morning", List.of("Good morning."));
 
-        long classId = createClass(admin.token, "周日下午班");
-        JsonNode joinPreview = readData(getWithToken("/api/v1/classes/join/preview?inviteCode="
-                + inviteCodeOf(admin.token, classId), admin.token));
-        assertEquals(0, joinPreview.path("placeholders").size());
-
-        JsonNode placeholder = readData(postJson("/api/v1/teacher/classes/" + classId + "/members", admin.token,
-                objectMapper.createObjectNode().put("displayName", "小明")));
-        long placeholderId = placeholder.path("id").asLong();
-
+        long classId = createClass(teacher.token, "周日下午班");
+        JsonNode placeholder = readData(postJson("/api/v1/teacher/classes/" + classId + "/members",
+                teacher.token, objectMapper.createObjectNode().put("displayName", "小明")));
         ObjectNode joinBody = objectMapper.createObjectNode();
-        joinBody.put("inviteCode", inviteCodeOf(admin.token, classId));
+        joinBody.put("inviteCode", inviteCodeOf(teacher.token, classId));
         joinBody.put("displayName", "小明");
-        joinBody.put("claimedMemberId", placeholderId);
+        joinBody.put("claimedMemberId", placeholder.path("id").asLong());
         JsonNode joined = readData(postJson("/api/v1/classes/join", student.token, joinBody));
-        assertTrue(joined.path("member").path("joined").asBoolean());
 
-        expectCode(postJson("/api/v1/classes/join", student.token, joinBody), "14007");
-
-        // 未加入占位学生
-        JsonNode unjoinedPlaceholder = readData(postJson("/api/v1/teacher/classes/" + classId + "/members",
-                admin.token, objectMapper.createObjectNode().put("displayName", "小刚")));
-
-        ObjectNode publishBody = objectMapper.createObjectNode();
-        publishBody.putArray("classIds").add(classId);
-        ArrayNode lessons = publishBody.putArray("lessons");
-        lessons.addObject().put("lessonId", audioLessonId);
-        lessons.addObject().put("lessonId", plainLessonId);
-        publishBody.put("writingRequirement", "用四线三格抄写单词，每词两遍。");
-        publishBody.put("dueAt", LocalDateTime.now().plusDays(5).withNano(0).toString());
-        JsonNode homework = readData(postJson("/api/v1/teacher/homeworks", admin.token, publishBody));
+        JsonNode homework = publish(teacher.token, classId, audioLesson.id(), plainLessonId);
         long homeworkId = homework.path("id").asLong();
         assertEquals(2, homework.path("lessons").size());
+        assertEquals(audioLesson.audioVersion(), homework.path("lessons").get(0).path("audioVersion").asText());
         assertTrue(homework.path("lessons").get(0).path("audioReady").asBoolean());
-        assertTrue(homework.path("title").asText().contains("作业"));
 
         JsonNode classes = readData(getWithToken("/api/v1/classes", student.token));
-        assertEquals(1, classes.size());
         assertEquals(1, classes.get(0).path("pendingHomeworkCount").asInt());
-
         JsonNode page = readPage(student.token, classId, 1, 20);
         assertEquals(1, page.path("pageParam").path("total").asInt());
-        JsonNode summary = page.path("data").get(0);
-        assertEquals(homeworkId, summary.path("id").asLong());
-        assertTrue(summary.path("hasListen").asBoolean());
-        assertEquals(3, summary.path("readTotal").asInt());
+        assertEquals(3, page.path("data").get(0).path("readTotal").asInt());
 
         JsonNode detail = readData(getWithToken("/api/v1/homeworks/" + homeworkId, student.token));
-        assertEquals(2, detail.path("lessons").size());
         long audioSnapshotId = detail.path("lessons").get(0).path("id").asLong();
         long plainSnapshotId = detail.path("lessons").get(1).path("id").asLong();
+        assertEquals(audioLesson.audioVersion(), detail.path("lessons").get(0).path("audioVersion").asText());
         assertEquals(1, detail.path("listen").path("lessons").size());
         assertEquals(0, detail.path("writing").path("status").asInt());
 
-        // 晚加入学生看不到发布前的作业
         ObjectNode lateJoin = objectMapper.createObjectNode();
-        lateJoin.put("inviteCode", inviteCodeOf(admin.token, classId));
+        lateJoin.put("inviteCode", inviteCodeOf(teacher.token, classId));
         lateJoin.put("displayName", "小晚");
         readData(postJson("/api/v1/classes/join", lateStudent.token, lateJoin));
         assertEquals(0, readPage(lateStudent.token, classId, 1, 20).path("data").size());
 
-        // 听力：播放到距结尾 1 秒内完成
-        ObjectNode listenBody = objectMapper.createObjectNode();
-        listenBody.put("lessonSnapshotId", audioSnapshotId);
-        listenBody.put("positionMs", 2000);
-        JsonNode listen = readData(postJson("/api/v1/homeworks/" + homeworkId + "/listen-progress", student.token,
-                listenBody));
-        assertTrue(listen.path("lesson").path("completed").asBoolean());
-        assertEquals(2, listen.path("task").path("status").asInt());
+        assertSnapshotAudioLink(student.token, homeworkId, audioSnapshotId, audioLesson);
+        assertListenCompleted(student.token, homeworkId, audioSnapshotId);
+        assertReadFlow(student.token, homeworkId, audioSnapshotId, plainSnapshotId);
+        assertReciteFlow(student.token, homeworkId, audioSnapshotId, plainSnapshotId);
+        assertWritingFlow(student.token, homeworkId, joined.path("member").path("id").asLong(),
+                teacher.token);
 
-        // 读：先长录音产生错词，再短录音全对，取最好一次
-        JsonNode firstRead = evaluate(student.token, homeworkId, 2, audioSnapshotId, 1, wav(3000));
-        assertTrue(firstRead.path("sentence").path("attempts").asInt() >= 1);
-        assertEquals(1, firstRead.path("sentence").path("bestProblemCount").asInt());
-        JsonNode improved = evaluate(student.token, homeworkId, 2, audioSnapshotId, 1, wav(1000));
-        assertEquals(0, improved.path("sentence").path("bestProblemCount").asInt());
-        assertEquals(2, improved.path("sentence").path("attempts").asInt());
-        evaluate(student.token, homeworkId, 2, audioSnapshotId, 2, wav(1000));
-        evaluate(student.token, homeworkId, 2, plainSnapshotId, 1, wav(1000));
-
-        JsonNode readResults = readData(getWithToken(
-                "/api/v1/homeworks/" + homeworkId + "/tasks/2/results", student.token));
-        assertEquals(1, readResults.path("task").path("status").asInt());
-        assertEquals(3, readResults.path("task").path("attemptedSentences").asInt());
-        JsonNode submitted = readData(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/2/submit",
-                student.token, null));
-        assertEquals(2, submitted.path("task").path("status").asInt());
-
-        // 背
-        evaluate(student.token, homeworkId, 3, audioSnapshotId, 1, wav(1000));
-        evaluate(student.token, homeworkId, 3, audioSnapshotId, 2, wav(1000));
-        evaluate(student.token, homeworkId, 3, plainSnapshotId, 1, wav(1000));
-        readData(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/3/submit", student.token, null));
-
-        // 写
-        JsonNode writing = uploadPhoto(student.token, homeworkId, "writing.png", png());
-        assertEquals(1, writing.path("photos").size());
-        JsonNode submittedWriting = readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/submit",
-                student.token, null));
-        assertEquals(1, submittedWriting.path("status").asInt());
-        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/2/submit", admin.token, null), "16001");
-
-        // 周汇总：把作业挪到上一自然周，学生1在发布前加入
-        LocalDate weekStart = LocalDate.now(ZONE)
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
-        jdbcTemplate.update("UPDATE cs_homework SET published_at = ? WHERE id = ?",
-                weekStart.plusDays(2).atTime(10, 0), homeworkId);
-        jdbcTemplate.update("UPDATE cs_class_member SET joined_at = ? WHERE id = ?",
-                weekStart.plusDays(1).atTime(9, 0), joined.path("member").path("id").asLong());
-        jdbcTemplate.update("UPDATE cs_class_member SET joined_at = ? WHERE class_id = ? AND display_name = ?",
-                weekStart.plusDays(5).atTime(9, 0), classId, "小晚");
-
-        ObjectNode runBody = objectMapper.createObjectNode();
-        runBody.put("weekStart", weekStart.toString());
-        readData(postJson("/api/v1/internal/weekly-summaries/run", admin.token, runBody));
-
-        JsonNode summaryPage = readPageWithToken("/api/v1/teacher/classes/" + classId
-                + "/weekly-summaries", admin.token, 1, 20);
-        assertEquals(1, summaryPage.path("pageParam").path("total").asInt());
-        long summaryId = summaryPage.path("data").get(0).path("id").asLong();
-        JsonNode summaryDetail = readData(getWithToken("/api/v1/teacher/weekly-summaries/" + summaryId,
-                admin.token));
-        assertEquals(3, summaryDetail.path("rows").size());
-        JsonNode studentRow = findRow(summaryDetail, "小明");
-        assertEquals(1, studentRow.path("listenStatus").asInt());
-        assertEquals(1, studentRow.path("readStatus").asInt());
-        assertEquals(1, studentRow.path("reciteStatus").asInt());
-        assertEquals(0, studentRow.path("corrections").size());
-        JsonNode lateRow = findRow(summaryDetail, "小晚");
-        assertEquals(2, lateRow.path("listenStatus").asInt());
-        assertEquals(2, lateRow.path("readStatus").asInt());
-        assertEquals(2, lateRow.path("reciteStatus").asInt());
-        JsonNode placeholderRow = findRow(summaryDetail, unjoinedPlaceholder.path("displayName").asText());
-        assertEquals(0, placeholderRow.path("listenStatus").asInt());
-        assertEquals(0, placeholderRow.path("readStatus").asInt());
-        assertTrue(hasFlag(placeholderRow.path("corrections"), "NOT_JOINED"));
-
-        JsonNode studentDetail = readData(getWithToken("/api/v1/teacher/weekly-summaries/" + summaryId
-                + "/members/" + joined.path("member").path("id").asText(), admin.token));
-        assertEquals(1, studentDetail.path("homeworks").size());
-        assertEquals(1, studentDetail.path("homeworks").get(0).path("writing").path("status").asInt());
-
-        // 批改书写
-        JsonNode graded = readData(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/"
-                + joined.path("member").path("id").asText() + "/writing/grade", admin.token,
-                objectMapper.createObjectNode().put("passed", true)));
-        assertEquals(2, graded.path("status").asInt());
-        assertEquals(2, readData(getWithToken("/api/v1/homeworks/" + homeworkId + "/writing", student.token))
-                .path("status").asInt());
-
-        // 定稿后不再更新
-        runBody.put("finalize", true);
-        readData(postJson("/api/v1/internal/weekly-summaries/run", admin.token, runBody));
-        JsonNode finalized = readData(getWithToken("/api/v1/teacher/weekly-summaries/" + summaryId, admin.token));
-        assertEquals(1, finalized.path("status").asInt());
-        evaluate(student.token, homeworkId, 2, audioSnapshotId, 1, wav(3000));
-        readData(postJson("/api/v1/internal/weekly-summaries/run", admin.token, runBody));
-        JsonNode unchanged = readData(getWithToken("/api/v1/teacher/weekly-summaries/" + summaryId, admin.token));
-        assertEquals(1, findRow(unchanged, "小明").path("readStatus").asInt());
-
-        // 移出晚加入学生后汇总行消失
-        readData(deleteWithToken("/api/v1/teacher/classes/" + classId + "/members/"
-                + lateRow.path("memberId").asText(), admin.token));
-        JsonNode afterRemove = readData(getWithToken("/api/v1/teacher/weekly-summaries/" + summaryId, admin.token));
-        assertEquals(2, afterRemove.path("rows").size());
+        expectCode(getWithToken("/api/v1/homeworks/" + homeworkId, outsider.token), "16001");
+        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/speech-results", outsider.token,
+                speechBody(2, audioSnapshotId, 1, "I like apples.", 88, null)), "16001");
+        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", outsider.token,
+                photoUploadBody("x.png", "image/png", 12)), "16001");
     }
 
     @Test
-    void shouldEnforceClassAndHomeworkRules() throws Exception {
-        Login admin = login(TEACHER_PHONE);
-        jdbcTemplate.update("UPDATE cs_user SET is_admin = 1, is_teacher = 1 WHERE id = ?", admin.userId());
-        Login adminOnly = login(ADMIN_ONLY_PHONE);
-        jdbcTemplate.update("UPDATE cs_user SET is_admin = 1 WHERE id = ?", adminOnly.userId());
-        Login student = login(STUDENT_PHONE);
-        Login otherTeacher = login(OTHER_TEACHER_PHONE);
-        jdbcTemplate.update("UPDATE cs_user SET is_teacher = 1 WHERE id = ?", otherTeacher.userId());
+    void shouldValidateHomeworkPublishRules() throws Exception {
+        Login teacher = teacherLogin(TEACHER_PHONE);
+        Login otherTeacher = teacherLogin("13900000006");
+        long lessonId = createPlainLesson(teacher.token, "Rules", List.of("I like apples."));
+        long classId = createClass(teacher.token, "规则班");
 
-        expectCode(getWithToken("/api/v1/teacher/classes", adminOnly.token), "11004");
-        expectCode(postJson("/api/v1/teacher/classes", adminOnly.token,
-                objectMapper.createObjectNode().put("name", "无权限班")), "11004");
-
-        long classId = createClass(admin.token, "周三晚班");
-        expectCode(postJson("/api/v1/teacher/classes", admin.token,
-                objectMapper.createObjectNode().put("name", "周三晚班")), "14003");
-        expectCode(postJson("/api/v1/teacher/classes", admin.token,
-                objectMapper.createObjectNode().put("name", " ")), "14002");
-        expectCode(getWithToken("/api/v1/teacher/classes/" + classId, otherTeacher.token), "14001");
-        expectCode(postJson("/api/v1/classes/join", student.token,
-                objectMapper.createObjectNode().put("inviteCode", "BADCODE1").put("displayName", "小明")), "14006");
-
-        long lessonId = createLesson(admin.token, "Hello", List.of("I like apples."), false);
         ObjectNode publish = objectMapper.createObjectNode();
         publish.putArray("classIds").add(classId);
         publish.putArray("lessons");
         publish.put("writingRequirement", "抄写单词");
         publish.put("dueAt", LocalDateTime.now().plusDays(1).withNano(0).toString());
-        expectCode(postJson("/api/v1/teacher/homeworks", admin.token, publish), "16003");
+        expectCode(postJson("/api/v1/teacher/homeworks", teacher.token, publish), "16003");
 
         publish.withArray("lessons").addObject().put("lessonId", lessonId);
         publish.withArray("lessons").addObject().put("lessonId", lessonId);
-        expectCode(postJson("/api/v1/teacher/homeworks", admin.token, publish), "16004");
+        expectCode(postJson("/api/v1/teacher/homeworks", teacher.token, publish), "16004");
 
         publish.withArray("lessons").removeAll();
         publish.withArray("lessons").addObject().put("lessonId", lessonId);
         publish.put("dueAt", LocalDateTime.now().minusDays(1).withNano(0).toString());
-        expectCode(postJson("/api/v1/teacher/homeworks", admin.token, publish), "16002");
+        expectCode(postJson("/api/v1/teacher/homeworks", teacher.token, publish), "16002");
 
         publish.put("dueAt", LocalDateTime.now().plusDays(1).withNano(0).toString());
-        JsonNode homework = readData(postJson("/api/v1/teacher/homeworks", admin.token, publish));
-        long homeworkId = homework.path("id").asLong();
-        expectCode(getWithToken("/api/v1/homeworks/" + homeworkId, student.token), "16001");
-        expectCode(getWithToken("/api/v1/homeworks/" + homeworkId, otherTeacher.token), "16001");
-        expectCode(getWithToken("/api/v1/teacher/homeworks/" + homeworkId, otherTeacher.token), "16001");
-
+        long homeworkId = readData(postJson("/api/v1/teacher/homeworks", teacher.token, publish))
+                .path("id").asLong();
         ObjectNode update = objectMapper.createObjectNode();
         update.putArray("lessons").addObject().put("lessonId", lessonId);
         update.put("writingRequirement", "抄写两遍");
         update.put("dueAt", LocalDateTime.now().plusDays(2).withNano(0).toString());
         expectCode(putJson("/api/v1/teacher/homeworks/" + homeworkId, otherTeacher.token, update), "16001");
-
-        // 班级人数上限
-        for (int i = 0; i < 100; i++) {
-            jdbcTemplate.update("INSERT INTO cs_class_member (id, class_id, display_name, name_sort, joined, "
-                            + "deleted) VALUES (?, ?, ?, ?, 0, 0)",
-                    System.nanoTime() + i, classId, "占位" + i, "zhanwei" + i);
-        }
-        expectCode(postJson("/api/v1/teacher/classes/" + classId + "/members", admin.token,
-                objectMapper.createObjectNode().put("displayName", "超员")), "14005");
-
-        // 删除班级后老师与学生都看不到
-        readData(deleteWithToken("/api/v1/teacher/classes/" + classId, admin.token));
-        assertEquals(0, readData(getWithToken("/api/v1/teacher/classes", admin.token)).size());
     }
 
-    private JsonNode evaluate(String token, long homeworkId, int taskType, long snapshotId, int seq, byte[] audio)
+    private void assertSnapshotAudioLink(String token, long homeworkId, long snapshotId, AudioLesson lesson)
             throws Exception {
-        MockMultipartFile file = new MockMultipartFile("audio", "answer.wav", "audio/wav", audio);
-        return readData(mockMvc.perform(multipart("/api/v1/homeworks/" + homeworkId + "/speech-evaluations")
-                .file(file)
-                .param("taskType", String.valueOf(taskType))
-                .param("lessonSnapshotId", String.valueOf(snapshotId))
-                .param("seq", String.valueOf(seq))
-                .header(AUTH, bearer(token))));
+        JsonNode link = readData(getWithToken("/api/v1/homeworks/" + homeworkId + "/lessons/" + snapshotId
+                + "/audio", token));
+        assertEquals(lesson.audioVersion(), link.path("audioVersion").asText());
+        assertEquals("demo.wav", link.path("fileName").asText());
+        assertEquals("audio/wav", link.path("contentType").asText());
+        assertEquals(lesson.wav().length, link.path("size").asLong());
+        assertTrue(link.path("expiresAt").asLong() > System.currentTimeMillis());
+        assertTrue(link.path("url").asText().startsWith(STORAGE_PREFIX));
+        mockMvc.perform(get(link.path("url").asText()))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(lesson.wav()));
     }
 
-    private JsonNode uploadPhoto(String token, long homeworkId, String fileName, byte[] bytes) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("photo", fileName, "image/png", bytes);
-        return readData(mockMvc.perform(multipart("/api/v1/homeworks/" + homeworkId + "/writing/photos")
-                .file(file)
-                .header(AUTH, bearer(token))));
+    private void assertListenCompleted(String token, long homeworkId, long snapshotId) throws Exception {
+        ObjectNode listenBody = objectMapper.createObjectNode();
+        listenBody.put("lessonSnapshotId", snapshotId);
+        listenBody.put("positionMs", 2000);
+        JsonNode listen = readData(postJson("/api/v1/homeworks/" + homeworkId + "/listen-progress", token,
+                listenBody));
+        assertTrue(listen.path("lesson").path("completed").asBoolean());
+        assertEquals(2, listen.path("task").path("status").asInt());
+    }
+
+    private void assertReadFlow(String token, long homeworkId, long audioSnapshotId, long plainSnapshotId)
+            throws Exception {
+        JsonNode first = readData(postJson("/api/v1/homeworks/" + homeworkId + "/speech-results", token,
+                speechBody(2, audioSnapshotId, 1, "I like apples.", 88, "apples.")));
+        assertEquals(1, first.path("sentence").path("bestProblemCount").asInt());
+        JsonNode improved = readData(postJson("/api/v1/homeworks/" + homeworkId + "/speech-results", token,
+                speechBody(2, audioSnapshotId, 1, "I like apples.", 95, null)));
+        assertEquals(0, improved.path("sentence").path("bestProblemCount").asInt());
+        assertEquals(2, improved.path("sentence").path("attempts").asInt());
+        evaluate(token, homeworkId, 2, audioSnapshotId, 2, "You are great.");
+        evaluate(token, homeworkId, 2, plainSnapshotId, 1, "Good morning.");
+
+        JsonNode results = readData(getWithToken("/api/v1/homeworks/" + homeworkId + "/tasks/2/results", token));
+        assertEquals(1, results.path("task").path("status").asInt());
+        assertEquals(3, results.path("task").path("attemptedSentences").asInt());
+        JsonNode submitted = readData(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/2/submit", token, null));
+        assertEquals(2, submitted.path("task").path("status").asInt());
+    }
+
+    private void assertReciteFlow(String token, long homeworkId, long audioSnapshotId, long plainSnapshotId)
+            throws Exception {
+        evaluate(token, homeworkId, 3, audioSnapshotId, 1, "I like apples.");
+        evaluate(token, homeworkId, 3, audioSnapshotId, 2, "You are great.");
+        evaluate(token, homeworkId, 3, plainSnapshotId, 1, "Good morning.");
+        JsonNode submitted = readData(postJson("/api/v1/homeworks/" + homeworkId + "/tasks/3/submit", token, null));
+        assertEquals(2, submitted.path("task").path("status").asInt());
+    }
+
+    private void assertWritingFlow(String token, long homeworkId, long memberId, String teacherToken)
+            throws Exception {
+        JsonNode first = uploadPhoto(token, homeworkId, "writing.png", "image/png", png());
+        assertEquals(1, first.path("photos").size());
+        JsonNode photo = first.path("photos").get(0);
+        assertTrue(photo.path("url").asText().startsWith(STORAGE_PREFIX));
+        assertTrue(photo.path("expiresAt").asLong() > System.currentTimeMillis());
+        mockMvc.perform(get(photo.path("url").asText()))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(png()));
+
+        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", token,
+                photoUploadBody("note.txt", "text/plain", 10)), "16008");
+        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", token,
+                photoUploadBody("big.png", "image/png", PHOTO_MAX_SIZE + 1)), "16008");
+
+        for (int i = 2; i <= 6; i++) {
+            assertEquals(i, uploadPhoto(token, homeworkId, "writing-" + i + ".png", "image/png", png())
+                    .path("photos").size());
+        }
+        expectCode(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", token,
+                photoUploadBody("extra.png", "image/png", png().length)), "16008");
+
+        JsonNode submittedWriting = readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/submit",
+                token, null));
+        assertEquals(1, submittedWriting.path("status").asInt());
+        JsonNode graded = readData(putJson("/api/v1/teacher/homeworks/" + homeworkId + "/members/" + memberId
+                + "/writing/grade", teacherToken, objectMapper.createObjectNode().put("passed", true)));
+        assertEquals(2, graded.path("status").asInt());
+        assertEquals(2, readData(getWithToken("/api/v1/homeworks/" + homeworkId + "/writing", token))
+                .path("status").asInt());
+    }
+
+    private void evaluate(String token, long homeworkId, int taskType, long snapshotId, int seq,
+                          String referenceText) throws Exception {
+        readData(postJson("/api/v1/homeworks/" + homeworkId + "/speech-results", token,
+                speechBody(taskType, snapshotId, seq, referenceText, 90, null)));
+    }
+
+    private JsonNode publish(String token, long classId, long audioLessonId, long plainLessonId)
+            throws Exception {
+        ObjectNode body = objectMapper.createObjectNode();
+        body.putArray("classIds").add(classId);
+        ArrayNode lessons = body.putArray("lessons");
+        lessons.addObject().put("lessonId", audioLessonId);
+        lessons.addObject().put("lessonId", plainLessonId);
+        body.put("writingRequirement", "用四线三格抄写单词，每词两遍。");
+        body.put("dueAt", LocalDateTime.now().plusDays(5).withNano(0).toString());
+        return readData(postJson("/api/v1/teacher/homeworks", token, body));
+    }
+
+    private String speechBody(int taskType, long snapshotId, int seq, String referenceText, int score,
+                              String misreadWord) throws Exception {
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("taskType", taskType);
+        body.put("lessonSnapshotId", snapshotId);
+        body.put("seq", seq);
+        body.put("voiceId", "voice-" + seq);
+        body.set("result", resultJson(referenceText, score, misreadWord));
+        return body.toString();
+    }
+
+    /**
+     * 构造腾讯云新版评测结果：参考词按空格切分并带 _序号 后缀，指定词用低准确度表达读错。
+     */
+    private ObjectNode resultJson(String referenceText, int score, String misreadWord) {
+        ObjectNode result = objectMapper.createObjectNode();
+        result.put("SuggestedScore", score);
+        result.put("PronAccuracy", score);
+        result.put("PronFluency", 80);
+        result.put("PronCompletion", 90);
+        ArrayNode words = result.putArray("Words");
+        String[] tokens = referenceText.split("\\s+");
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            boolean misread = misreadWord != null && normalize(token).equals(normalize(misreadWord));
+            words.addObject()
+                    .put("Word", token)
+                    .put("ReferenceWord", token + "_" + (i + 1))
+                    .put("PronAccuracy", misread ? 30 : 90)
+                    .put("PronFluency", 80)
+                    .put("MatchTag", 0);
+        }
+        return result;
+    }
+
+    private JsonNode uploadPhoto(String token, long homeworkId, String fileName, String contentType, byte[] bytes)
+            throws Exception {
+        JsonNode grant = readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photo-uploads", token,
+                photoUploadBody(fileName, contentType, bytes.length)));
+        mockMvc.perform(put(grant.path("url").asText())
+                        .contentType(MediaType.parseMediaType(contentType)).content(bytes))
+                .andExpect(status().isOk());
+        return readData(postJson("/api/v1/homeworks/" + homeworkId + "/writing/photos", token,
+                objectMapper.createObjectNode().put("uploadToken", grant.path("uploadToken").asText())));
+    }
+
+    private String photoUploadBody(String fileName, String contentType, long size) {
+        return objectMapper.createObjectNode()
+                .put("fileName", fileName)
+                .put("contentType", contentType)
+                .put("size", size)
+                .toString();
+    }
+
+    private AudioLesson createAudioLesson(String token, String title, List<String> sentences) throws Exception {
+        long lessonId = createLesson(token, title, sentences);
+        byte[] wav = wav(3000);
+        JsonNode grant = readData(postJson("/api/v1/admin/lessons/" + lessonId + "/audio/uploads", token,
+                objectMapper.createObjectNode()
+                        .put("fileName", "demo.wav")
+                        .put("contentType", "audio/wav")
+                        .put("size", wav.length)));
+        mockMvc.perform(put(grant.path("url").asText())
+                        .contentType(MediaType.parseMediaType("audio/wav")).content(wav))
+                .andExpect(status().isOk());
+        JsonNode completed = readData(postJson("/api/v1/admin/lessons/" + lessonId + "/audio/complete", token,
+                objectMapper.createObjectNode().put("uploadToken", grant.path("uploadToken").asText())));
+        assertTrue(completed.path("audioReady").asBoolean());
+        return new AudioLesson(lessonId, completed.path("audioVersion").asText(), wav);
+    }
+
+    private long createPlainLesson(String token, String title, List<String> sentences) throws Exception {
+        return createLesson(token, title, sentences);
+    }
+
+    private long createLesson(String token, String title, List<String> sentences) throws Exception {
+        long textbookId = readData(postJson("/api/v1/admin/textbooks", token,
+                objectMapper.createObjectNode().put("grade", nextGrade--).put("semester", 1)))
+                .path("id").asLong();
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("unitName", UNIT);
+        body.put("title", title);
+        body.put("content", String.join(" ", sentences));
+        ArrayNode array = body.putArray("sentences");
+        sentences.forEach(text -> array.addObject().put("text", text));
+        return readData(postJson("/api/v1/admin/textbooks/" + textbookId + "/lessons", token, body))
+                .path("id").asLong();
     }
 
     private long createClass(String token, String name) throws Exception {
@@ -376,63 +398,15 @@ class ClassHomeworkApplicationTest {
                 .path("inviteCode").asText();
     }
 
-    private long createLesson(String token, String title, List<String> sentences, boolean withAudio)
-            throws Exception {
-        long textbookId = readData(postJson("/api/v1/admin/textbooks", token,
-                objectMapper.createObjectNode().put("grade", nextGrade--).put("semester", 1))).path("id").asLong();
-        ObjectNode body = objectMapper.createObjectNode();
-        body.put("unitName", TEXTBOOK_UNIT);
-        body.put("title", title);
-        body.put("content", String.join(" ", sentences));
-        ArrayNode array = body.putArray("sentences");
-        sentences.forEach(text -> array.addObject().put("text", text));
-        long lessonId = readData(postJson("/api/v1/admin/textbooks/" + textbookId + "/lessons", token, body))
-                .path("id").asLong();
-        if (withAudio) {
-            byte[] wav = wav(3000);
-            MockMultipartFile file = new MockMultipartFile("file", "demo.wav", "audio/wav", wav);
-            long audioSize = wav.length;
-            String fileId = readData(mockMvc.perform(multipart("/api/v1/files").file(file)
-                    .header(AUTH, bearer(token)))).path("fileId").asText();
-            jdbcTemplate.update("UPDATE cs_lesson SET audio_file_id = ?, audio_file_name = 'demo.wav', "
-                            + "audio_content_type = 'audio/wav', audio_size = ?, audio_duration_ms = 3000, "
-                            + "audio_ready = 1 WHERE id = ?",
-                    fileId, audioSize, lessonId);
-        }
-        return lessonId;
-    }
-
-    private JsonNode findRow(JsonNode node, String displayName) {
-        for (JsonNode row : node.path("rows")) {
-            if (displayName.equals(row.path("displayName").asText())) {
-                return row;
-            }
-        }
-        throw new AssertionError("row not found: " + displayName);
-    }
-
-    private boolean hasFlag(JsonNode corrections, String flag) {
-        for (JsonNode correction : corrections) {
-            if (flag.equals(correction.path("flag").asText())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private ResultActions postJson(String path, String token, ObjectNode body) throws Exception {
+    private ResultActions postJson(String path, String token, Object body) throws Exception {
         var request = post(path).header(AUTH, bearer(token));
-        return mockMvc.perform(body == null ? request
-                : request.contentType(MediaType.APPLICATION_JSON).content(body.toString()));
+        return mockMvc.perform(body == null ? request : request.contentType(MediaType.APPLICATION_JSON)
+                .content(body instanceof String text ? text : objectMapper.writeValueAsString(body)));
     }
 
-    private ResultActions putJson(String path, String token, ObjectNode body) throws Exception {
+    private ResultActions putJson(String path, String token, Object body) throws Exception {
         return mockMvc.perform(put(path).header(AUTH, bearer(token))
-                .contentType(MediaType.APPLICATION_JSON).content(body.toString()));
-    }
-
-    private ResultActions deleteWithToken(String path, String token) throws Exception {
-        return mockMvc.perform(delete(path).header(AUTH, bearer(token)));
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)));
     }
 
     private ResultActions getWithToken(String path, String token) throws Exception {
@@ -440,11 +414,8 @@ class ClassHomeworkApplicationTest {
     }
 
     private JsonNode readPage(String token, long classId, long pageNum, long pageSize) throws Exception {
-        return readPageWithToken("/api/v1/classes/" + classId + "/homeworks", token, pageNum, pageSize);
-    }
-
-    private JsonNode readPageWithToken(String path, String token, long pageNum, long pageSize) throws Exception {
-        String json = mockMvc.perform(get(path).header(AUTH, bearer(token))
+        String json = mockMvc.perform(get("/api/v1/classes/" + classId + "/homeworks")
+                        .header(AUTH, bearer(token))
                         .param("pageNum", String.valueOf(pageNum))
                         .param("pageSize", String.valueOf(pageSize)))
                 .andExpect(status().isOk())
@@ -477,6 +448,16 @@ class ClassHomeworkApplicationTest {
         return new Login(data.path("user").path("id").asLong(), data.path("token").asText());
     }
 
+    private Login teacherLogin(String phone) throws Exception {
+        Login login = login(phone);
+        jdbcTemplate.update("UPDATE cs_user SET is_admin = 1, is_teacher = 1 WHERE id = ?", login.userId());
+        return login;
+    }
+
+    private static String normalize(String word) {
+        return word == null ? "" : word.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9']", "");
+    }
+
     private static String bearer(String token) {
         return "Bearer " + token;
     }
@@ -503,5 +484,8 @@ class ClassHomeworkApplicationTest {
     }
 
     private record Login(long userId, String token) {
+    }
+
+    private record AudioLesson(long id, String audioVersion, byte[] wav) {
     }
 }

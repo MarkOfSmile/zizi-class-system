@@ -116,6 +116,7 @@ public final class LessonConverter {
         dto.setSentenceCount(lesson.getSentenceCount());
         dto.setAudioReady(isAudioReady(lesson));
         dto.setAudioDurationMs(lesson.getAudioDurationMs());
+        dto.setAudioVersion(lesson.getAudioFileId());
         dto.setSentences(sentences == null ? List.of() : sentences.stream().map(LessonConverter::toSentenceDto).toList());
     }
 }

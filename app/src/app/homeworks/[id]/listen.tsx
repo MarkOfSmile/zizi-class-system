@@ -3,7 +3,7 @@
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../../api/client';
 import { studentHomeworksApi } from '../../../api/studentHomeworks';
 import type { HomeworkDetail, ListenLessonState } from '../../../api/types';
@@ -16,14 +16,15 @@ import {
   NavBar,
   Page,
   PrimaryButton,
+  SecondaryButton,
   SectionHeader,
   StatusTag,
 } from '../../../components/base';
-import { useHomeworkAudio } from '../../../media';
+import { useHomeworkAudio, type HomeworkAudioSource } from '../../../media';
 import { useToast } from '../../../ui/feedback';
 import { useTheme } from '../../../ui/theme';
 
-const REPORT_INTERVAL_MS = 2000;
+const REPORT_INTERVAL_MS = 15_000;
 
 function formatSeconds(ms: number): string {
   return `${Math.floor(Math.max(0, ms) / 1000)} 秒`;
@@ -42,7 +43,6 @@ export default function ListenTaskScreen() {
   const [error, setError] = useState('');
   const [lessonStates, setLessonStates] = useState<Record<string, ListenLessonState>>({});
   const [taskCompleted, setTaskCompleted] = useState(false);
-  const lastReportedRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,10 +76,24 @@ export default function ListenTaskScreen() {
     [detail?.lessons],
   );
   const selectedLesson = audioLessons.find((lesson) => lesson.id === selectedId) ?? null;
-  const source = useMemo(
-    () => (homeworkId && selectedLesson ? studentHomeworksApi.audioSource(homeworkId, selectedLesson.id) : null),
-    [homeworkId, selectedLesson],
-  );
+  const source = useMemo<HomeworkAudioSource | null>(() => {
+    if (!homeworkId || !selectedLesson) {
+      return null;
+    }
+    const snapshotId = selectedLesson.id;
+    return {
+      audioVersion: selectedLesson.audioVersion || `snapshot-${snapshotId}`,
+      loadLink: async () => {
+        const link = await studentHomeworksApi.fetchAudio(homeworkId, snapshotId);
+        return {
+          url: link.url,
+          size: link.size,
+          contentType: link.contentType,
+          fileName: link.fileName,
+        };
+      },
+    };
+  }, [homeworkId, selectedLesson]);
   const audio = useHomeworkAudio(source);
   const positionRef = useRef(0);
   const selectedRef = useRef<string | null>(null);
@@ -111,10 +125,10 @@ export default function ListenTaskScreen() {
       return;
     }
     const timer = setInterval(() => {
-      if (Math.abs(positionRef.current - lastReportedRef.current) >= REPORT_INTERVAL_MS) {
-        lastReportedRef.current = positionRef.current;
-        void report(positionRef.current, selectedId);
+      if (positionRef.current <= 0) {
+        return;
       }
+      void report(positionRef.current, selectedId);
     }, REPORT_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [audio.playing, report, selectedId]);
@@ -139,6 +153,16 @@ export default function ListenTaskScreen() {
     }
   }, []);
 
+  // 切后台时补报一次，回到前台后按 15 秒间隔继续。
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && positionRef.current > 0) {
+        void reportRef.current(positionRef.current, selectedRef.current);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
   useEffect(() => {
     if (audio.error) {
       toast(audio.error);
@@ -151,7 +175,6 @@ export default function ListenTaskScreen() {
       audio.pause();
     }
     setSelectedId(lessonId);
-    lastReportedRef.current = 0;
   };
 
   const togglePlay = () => {
@@ -159,13 +182,12 @@ export default function ListenTaskScreen() {
       return;
     }
     if (audio.playing) {
+      // 暂停后的补报由 playing 状态变化统一处理，避免重复上报。
       audio.pause();
-      void report(audio.positionMs, selectedLesson.id);
       return;
     }
     const state = lessonStates[selectedLesson.id];
     const startAt = state && !state.completed ? state.listenedMs : 0;
-    lastReportedRef.current = startAt;
     audio.playFrom(startAt);
   };
 
@@ -221,9 +243,32 @@ export default function ListenTaskScreen() {
           <Text style={styles.progressText}>{durationMs > 0 ? formatSeconds(durationMs) : '—'}</Text>
         </View>
 
+        {audio.downloading ? (
+          <View style={styles.downloadRow}>
+            <Text style={styles.downloadText}>音频下载中 {audio.downloadPercent}%</Text>
+            <View style={styles.downloadTrack}>
+              <View style={[styles.downloadFill, { width: `${audio.downloadPercent}%` }]} />
+            </View>
+          </View>
+        ) : null}
+
+        {audio.error ? (
+          <View style={styles.errorRow}>
+            <Text style={styles.errorText}>{audio.error}</Text>
+            <SecondaryButton title="重试" compact onPress={audio.retry} />
+          </View>
+        ) : null}
+
         <PrimaryButton
-          title={audio.playing ? '暂停' : selectedState?.completed ? '再听一遍' : '播放'}
+          title={audio.downloading
+            ? `下载中 ${audio.downloadPercent}%`
+            : audio.playing
+              ? '暂停'
+              : selectedState?.completed
+                ? '再听一遍'
+                : '播放'}
           onPress={togglePlay}
+          disabled={audio.downloading}
           block
         />
         <Text style={styles.hint}>播放过程中会自动保存进度，不能拖动进度条。</Text>
@@ -297,6 +342,17 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     progressFill: { height: 8, borderRadius: 4, backgroundColor: tokens.colors.accent },
     progressMeta: { flexDirection: 'row', justifyContent: 'space-between' },
     progressText: { fontSize: 11, color: tokens.colors.fg3, fontVariant: ['tabular-nums'] },
+    downloadRow: { gap: 4 },
+    downloadText: { fontSize: 11, color: tokens.colors.fg3 },
+    downloadTrack: {
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: tokens.colors.surface3,
+      overflow: 'hidden',
+    },
+    downloadFill: { height: 4, borderRadius: 2, backgroundColor: tokens.colors.accent },
+    errorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    errorText: { flex: 1, fontSize: 11, lineHeight: 17, color: tokens.colors.danger },
     hint: { fontSize: 10.5, color: tokens.colors.fg3, textAlign: 'center' },
     lessonRow: {
       minHeight: 58,

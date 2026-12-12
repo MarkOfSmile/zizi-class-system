@@ -23,7 +23,7 @@
         </dependency>
         <dependency>
             <groupId>com.tencentcloudapi</groupId>
-            <artifactId>tencentcloud-sdk-java-soe</artifactId>
+            <artifactId>tencentcloud-sdk-java-sts</artifactId>
         </dependency>
         <dependency>
             <groupId>com.belerweb</groupId>

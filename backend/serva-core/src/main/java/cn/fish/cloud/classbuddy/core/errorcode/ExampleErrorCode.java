@@ -24,7 +24,10 @@ public enum ExampleErrorCode implements ErrorCode {
 
     FILE_EMPTY("13001", "上传文件不能为空"),
     FILE_NOT_FOUND("13002", "文件不存在"),
-    FILE_READ_FAILED("13003", "文件读取失败");
+    FILE_READ_FAILED("13003", "文件读写失败"),
+    UPLOAD_TOKEN_INVALID("13004", "上传登记凭证无效或已过期"),
+    UPLOAD_MISMATCH("13005", "上传文件与登记信息不一致"),
+    STORAGE_LINK_INVALID("13006", "存储直链无效或已过期");
 
     private final String code;
 

@@ -8,6 +8,54 @@ import type { SpeechEvaluation, WordIssue } from '../api/types';
 
 /** 单句最多评分次数。 */
 export const MAX_ATTEMPTS = 10;
+/** 单句录音上限：满 20 秒自动停止。 */
+export const MAX_RECORDING_MS = 20_000;
+/** 录音不足 0.5 秒按「没听清」处理，不计遍数、不上报。 */
+export const MIN_RECORDING_MS = 500;
+/** 端侧评测启动等待上限；超时回退到本地模拟，避免设备采集不可用时一直卡住。 */
+export const SPEECH_START_TIMEOUT_MS = 6_000;
+
+/**
+ * 等待端侧评测会话启动。
+ *
+ * @returns 启动成功为 true；超过上限仍未启动为 false，由页面回退到本地模拟评分。
+ */
+export async function waitForSpeechStart(
+  start: Promise<void>,
+  timeoutMs = SPEECH_START_TIMEOUT_MS,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      start.then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** 录音时长是否到达上限、需要自动停止。 */
+export function shouldAutoStop(elapsedMs: number, maxMs = MAX_RECORDING_MS): boolean {
+  return Number.isFinite(elapsedMs) && elapsedMs >= maxMs;
+}
+
+/** 录音是否太短，不足以送去评分。 */
+export function isRecordingTooShort(durationMs: number, minMs = MIN_RECORDING_MS): boolean {
+  return !Number.isFinite(durationMs) || durationMs < minMs;
+}
+
+/** 多读处数的展示文案；没有多读时返回 null。 */
+export function extraCountText(extraCount: number): string | null {
+  if (!Number.isFinite(extraCount) || extraCount <= 0) {
+    return null;
+  }
+  return `有 ${Math.floor(extraCount)} 处多读`;
+}
 
 export interface PracticeSentenceResult {
   /** 该句历史最高分（0~100）。 */

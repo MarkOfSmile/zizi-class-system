@@ -21,15 +21,19 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import {
+  completeAudioUpload,
   getLesson,
+  requestAudioUpload,
   saveLessonTimings,
-  uploadLessonAudio,
+  uploadToPresignedUrl,
+  type AudioUploadTicket,
 } from '../../api/lessons';
-import type { AdminLesson } from '../../api/types';
+import type { AdminLesson, AdminLessonAudio } from '../../api/types';
 import { AudioPlayer, type AudioPlayerHandle } from '../../components/AudioPlayer';
 import { PageHeader } from '../../components/PageHeader';
 import {
   AUDIO_FORMAT_MESSAGE,
+  audioMimeType,
   isSupportedAudioFile,
 } from '../../utils/audioFile';
 import {
@@ -77,16 +81,38 @@ export function LessonAudioPage() {
   const doUpload = async (file: File) => {
     setUploading(true);
     setProgress(0);
+    const contentType = audioMimeType(file.name);
     try {
-      const updated = await uploadLessonAudio(id, file, setProgress);
+      let ticket: AudioUploadTicket;
+      try {
+        ticket = await requestAudioUpload(id, {
+          fileName: file.name,
+          contentType,
+          size: file.size,
+        });
+      } catch (reason) {
+        message.error(`获取上传地址失败：${errorMessage(reason)}`);
+        return;
+      }
+      try {
+        await uploadToPresignedUrl(ticket.url, file, contentType, setProgress);
+      } catch (reason) {
+        message.error(`音频直传失败：${errorMessage(reason)}`);
+        return;
+      }
+      let updated: AdminLessonAudio;
+      try {
+        updated = await completeAudioUpload(id, ticket.uploadToken);
+      } catch (reason) {
+        message.error(`音频已直传，但登记失败：${errorMessage(reason)}。请重新上传音频。`);
+        return;
+      }
       setLesson(updated);
       setRows(buildTimingRows(updated.sentences));
       const hint = updated.estimatedCount > 0
         ? `，其中 ${updated.estimatedCount} 句按字数估算`
         : '';
-      message.success(`示范音频已上传${hint}`);
-    } catch (reason) {
-      message.error(errorMessage(reason));
+      message.success(`已自动定位 ${updated.sentences.length} 句${hint}`);
     } finally {
       setUploading(false);
       setProgress(0);
@@ -94,6 +120,9 @@ export function LessonAudioPage() {
   };
 
   const handleFile = (file: File) => {
+    if (uploading) {
+      return;
+    }
     if (!isSupportedAudioFile(file.name, file.size)) {
       message.error(AUDIO_FORMAT_MESSAGE);
       return;
@@ -241,7 +270,11 @@ export function LessonAudioPage() {
               </Descriptions.Item>
             </Descriptions>
             <div style={{ marginBottom: 12 }}>
-              <AudioPlayer ref={playerRef} lessonId={id} />
+              <AudioPlayer
+                key={lesson.audioUploadedAt ?? lesson.id}
+                ref={playerRef}
+                lessonId={id}
+              />
             </div>
             <Space>
               <Button icon={<PlayCircleOutlined />} onClick={() => playerRef.current?.playAll()}>
@@ -284,7 +317,12 @@ export function LessonAudioPage() {
           </Space>
         )}
         {uploading ? (
-          <Progress percent={progress} style={{ marginTop: 12 }} />
+          <Progress
+            percent={progress}
+            status="active"
+            format={(percent) => `${percent ?? 0}%`}
+            style={{ marginTop: 12 }}
+          />
         ) : null}
       </Card>
       <Card
