@@ -65,7 +65,7 @@ export default function LoginScreen() {
         <View style={styles.logo}>
           <Text style={styles.logoText}>S</Text>
         </View>
-        <Text style={styles.brandName}>班级小管家</Text>
+        <Text style={styles.brandName}>zizi英语</Text>
       </View>
 
       <Text style={styles.title}>手机号登录{'\n'}直接开始</Text>

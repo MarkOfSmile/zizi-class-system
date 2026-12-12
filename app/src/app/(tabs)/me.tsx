@@ -153,7 +153,7 @@ export default function MeScreen() {
         <DangerButton title="退出登录" onPress={onSignOut} block />
       </Card>
 
-      <Text style={styles.footer}>班级小管家 · 手机号首次登录自动创建账号</Text>
+      <Text style={styles.footer}>zizi英语 · 手机号首次登录自动创建账号</Text>
     </Page>
   );
 }

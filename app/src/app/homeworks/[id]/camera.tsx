@@ -88,7 +88,7 @@ export default function HomeworkCameraScreen() {
 
   const openSettings = () => {
     void Linking.openSettings().catch(() => {
-      setPermissionError('无法打开系统设置，请手动到「设置 > 班级小管家」中开启相机权限');
+      setPermissionError('无法打开系统设置，请手动到「设置 > zizi英语」中开启相机权限');
     });
   };
 
@@ -145,7 +145,7 @@ export default function HomeworkCameraScreen() {
             <Text style={styles.tipText}>
               {permission?.canAskAgain
                 ? '需要相机权限才能拍照，请在系统弹窗中选择「允许」'
-                : '相机权限已关闭，请在系统设置中允许「班级小管家」使用相机'}
+                : '相机权限已关闭，请在系统设置中允许「zizi英语」使用相机'}
             </Text>
             {permissionError ? <Text style={styles.errorText}>{permissionError}</Text> : null}
             {permission?.canAskAgain ? (

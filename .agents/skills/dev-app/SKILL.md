@@ -7,7 +7,7 @@ description: 开发或修改 app/ 下的跨平台业务代码与 Android 端（E
 
 ## Overview
 
-`app/` 是班级小管家的跨平台客户端：Expo SDK 58 / React Native 0.88 / TypeScript，Android package 与 iOS bundle id 均为 `cn.fish.cloud.classbuddy`，应用名「班级小管家」。业务代码两端共用；本技能负责跨平台业务代码与 Android 构建/调试，iOS 构建、ATS、模拟器与平台差异见 `dev-ios` 技能。开发以真实后端契约、现有页面模式与运行结果为依据。
+`app/` 是 zizi英语的跨平台客户端：Expo SDK 58 / React Native 0.88 / TypeScript，Android package 与 iOS bundle id 均为 `cn.fish.cloud.classbuddy`，应用名「zizi英语」。业务代码两端共用；本技能负责跨平台业务代码与 Android 构建/调试，iOS 构建、ATS、模拟器与平台差异见 `dev-ios` 技能。开发以真实后端契约、现有页面模式与运行结果为依据。
 
 ## 工程结构
 

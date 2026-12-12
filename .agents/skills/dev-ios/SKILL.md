@@ -7,7 +7,7 @@ description: 开发、调试或构建 app/ 的 iOS 端（Expo SDK 58 / React Nat
 
 ## Overview
 
-`app/` 是班级小管家的跨平台客户端（Expo SDK 58 / React Native 0.88 / TypeScript），同一套代码同时产出 Android 与 iOS。iOS 侧 bundle id 为 `cn.fish.cloud.classbuddy`，应用名「班级小管家」。
+`app/` 是 zizi英语的跨平台客户端（Expo SDK 58 / React Native 0.88 / TypeScript），同一套代码同时产出 Android 与 iOS。iOS 侧 bundle id 为 `cn.fish.cloud.classbuddy`，应用名「zizi英语」。
 
 与 `dev-app` 的分工：
 

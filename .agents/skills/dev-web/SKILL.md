@@ -7,7 +7,7 @@ description: 开发或修改 admin-web/ Web 管理端（React 19 + Vite + TypeSc
 
 ## Overview
 
-`admin-web/` 是班级小管家的 Web 管理端：React 19 + Vite + TypeScript + Ant Design 5，桌面端优先。后端入口为 `/api/v1/web-admin/**`，固定账号登录、独立 JWT（`type=web-admin`，12 小时）。本技能负责该工程的页面/组件/API/会话实现、静态门禁与浏览器联调；后端接口与业务规则见 `dev-backend` 与 `docs/规范/WEB开发规范.md`。
+`admin-web/` 是 zizi英语的 Web 管理端：React 19 + Vite + TypeScript + Ant Design 5，桌面端优先。后端入口为 `/api/v1/web-admin/**`，固定账号登录、独立 JWT（`type=web-admin`，12 小时）。本技能负责该工程的页面/组件/API/会话实现、静态门禁与浏览器联调；后端接口与业务规则见 `dev-backend` 与 `docs/规范/WEB开发规范.md`。
 
 ## 工程结构
 

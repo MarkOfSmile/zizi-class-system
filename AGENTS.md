@@ -1,6 +1,6 @@
 # 项目约定（class-system）
 
-class-system（班级小管家）是基于 serva 脚手架重建的「Spring Boot 后端 + Android/iOS APP + Web 管理端」项目：后端 `backend/`（Spring Boot 3.5.7 / Java 17）+ APP `app/`（Expo SDK 58 / RN 0.88）+ Web 管理端 `admin-web/`（React 19 / Vite / Ant Design 5）。业务方向：班级管理、作业打卡、手写周报、语音评测。
+class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后端 + Android/iOS APP + Web 管理端」项目：后端 `backend/`（Spring Boot 3.5.7 / Java 17）+ APP `app/`（Expo SDK 58 / RN 0.88）+ Web 管理端 `admin-web/`（React 19 / Vite / Ant Design 5）。业务方向：班级管理、作业打卡、手写周报、语音评测。
 
 当前分支 `rebuild/serva` 处于重建期：旧 P1（React Web + Spring Boot/MySQL）保留在 `main` 分支与 `legacy-p1` 标签，旧文档迁入 `docs/legacy/`，旧上传数据迁入 `legacy-data/`（不入 Git）。当前保留 serva 示例（手机号登录 + 笔记 CRUD + 文件）作为骨架基线，Phase 2 起逐步替换为班级业务。
 
@@ -20,7 +20,7 @@ class-system（班级小管家）是基于 serva 脚手架重建的「Spring Boo
 - `backend/serva-web-app`：APP 端 `/api/v1/**` Controller、Request/Response。
 - `backend/serva-web-admin`：Web 管理端 `/api/v1/web-admin/**` 固定账号鉴权、管理端 Controller/Request/Response。
 - `backend/serva-boot`：启动类 `ClassBuddyApplication`、`@MapperScan`、`application.yml`。
-- `app/`：Expo Router APP（应用名「班级小管家」，Android package / iOS bundle id `cn.fish.cloud.classbuddy`）；`android/`、`ios/` 为生成目录，不入库。
+- `app/`：Expo Router APP（应用名「zizi英语」，Android package / iOS bundle id `cn.fish.cloud.classbuddy`）；`android/`、`ios/` 为生成目录，不入库。
 - `admin-web/`：React 19 + Vite + TypeScript + Ant Design 5 Web 管理端；`dist/`、`node_modules/` 不入库。
 - `db/schema/pg/`：PostgreSQL 结构脚本；表前缀 `cs_`。
 - `deploy/`：本地 docker-compose 等运行资产。

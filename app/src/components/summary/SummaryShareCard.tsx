@@ -31,7 +31,7 @@ export const SummaryShareCard = forwardRef<ViewRef, SummaryShareCardProps>(funct
   const styles = useMemo(() => createStyles(), []);
   return (
     <View ref={ref} collapsable={false} style={styles.card}>
-      <Text style={styles.brand}>班级小管家 · 朗读作业周汇总</Text>
+      <Text style={styles.brand}>zizi英语 · 朗读作业周汇总</Text>
       <Text style={styles.title}>{summary.className}</Text>
       <Text style={styles.week}>{formatWeekRange(summary.weekStart, summary.weekEnd)}</Text>
       <Text style={styles.status}>{summary.status === 1 ? '已定稿' : '更新中'}</Text>

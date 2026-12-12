@@ -179,7 +179,7 @@ export default function PracticeTaskScreen() {
     let active = true;
     void confirm({
       title: '需要麦克风权限才能录音',
-      message: '请在系统设置中允许「班级小管家」使用麦克风。',
+      message: '请在系统设置中允许「zizi英语」使用麦克风。',
       confirmText: '去设置',
       cancelText: '取消',
     }).then((confirmed) => {
