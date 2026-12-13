@@ -141,6 +141,36 @@ class AssignmentApplicationTest {
     }
 
     @Test
+    void shouldBackfillAudioWhenUpdatingAssignment() throws Exception {
+        Session session = setupClassWithStudent();
+        String token = session.teacher().token();
+        JsonNode published = publish(session.classId(), token,
+                List.of(section(PAGE_FOUR_ID, SECTION_A, true, false)),
+                80, 1, 80, List.of(), "", LocalDateTime.now().plusDays(3));
+        long assignmentId = published.path("id").asLong();
+        long sectionSnapshotId = published.path("sections").get(0).path("id").asLong();
+        jdbcTemplate.update("UPDATE cs_assignment_section SET audio_file_id = NULL, audio_file_name = NULL, "
+                + "audio_content_type = NULL, audio_size = NULL, audio_duration_ms = NULL, "
+                + "sentence_snapshot = '[]' WHERE id = ?", sectionSnapshotId);
+
+        ObjectNode update = objectMapper.createObjectNode();
+        update.putArray("sections").add(section(PAGE_FOUR_ID, SECTION_A, true, false));
+        update.put("readScoreLine", 80);
+        update.put("readValidCount", 1);
+        update.put("reciteScoreLine", 80);
+        update.put("otherDescription", "");
+        update.putArray("otherTags");
+        update.put("dueAt", LocalDateTime.now().plusDays(3).toString());
+
+        JsonNode updated = readData(putJson("/api/v1/teacher/homeworks/" + assignmentId, token, update.toString()));
+        JsonNode section = updated.path("sections").get(0);
+        assertTrue(section.path("hasAudio").asBoolean());
+        assertFalse(section.path("audioUrl").asText().isBlank());
+        assertEquals(19000, section.path("audioDurationMs").asInt());
+        assertTrue(section.path("hasSentenceTiming").asBoolean());
+    }
+
+    @Test
     void shouldValidatePublishRequest() throws Exception {
         Session session = setupClassWithStudent();
         String token = session.teacher().token();

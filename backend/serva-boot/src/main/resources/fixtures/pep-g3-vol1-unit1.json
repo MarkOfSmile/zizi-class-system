@@ -1,0 +1,1001 @@
+{
+  "lessons": [
+    {
+      "lessonId": 2001,
+      "textbookName": "三年级上册",
+      "unitName": "Unit 1",
+      "lessonTitle": "Making friends",
+      "pages": [
+        {
+          "pageId": 2010,
+          "pageNo": 4,
+          "sourceIndex": 10,
+          "imageFileId": "010.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3020,
+              "code": "A",
+              "title": "Let's talk",
+              "sort": 1,
+              "boxX": 0.05,
+              "boxY": 0.03,
+              "boxW": 0.9,
+              "boxH": 0.43,
+              "text": "Hello! I'm Mike Black. Hi! My name is Wu Binbin. Nice to meet you. Nice to meet you too.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Hello! I'm Mike Black.",
+                  "startMs": 120,
+                  "endMs": 1812
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Hi! My name is Wu Binbin.",
+                  "startMs": 2362,
+                  "endMs": 4179
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Nice to meet you.",
+                  "startMs": 4729,
+                  "endMs": 5767
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Nice to meet you too.",
+                  "startMs": 6317,
+                  "endMs": 7529
+                }
+              ],
+              "audio": {
+                "fileId": "010-A.wav",
+                "fileName": "010-A.wav",
+                "contentType": "audio/wav",
+                "size": 248968,
+                "durationMs": 7779
+              }
+            },
+            {
+              "sectionId": 3030,
+              "code": "B",
+              "title": "Role-play",
+              "sort": 2,
+              "boxX": 0.05,
+              "boxY": 0.52,
+              "boxW": 0.9,
+              "boxH": 0.35,
+              "text": "Hello! My name is Sarah. Hi! I'm John.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Hello! My name is Sarah.",
+                  "startMs": 120,
+                  "endMs": 1789
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Hi! I'm John.",
+                  "startMs": 2339,
+                  "endMs": 3599
+                }
+              ],
+              "audio": {
+                "fileId": "010-B.wav",
+                "fileName": "010-B.wav",
+                "contentType": "audio/wav",
+                "size": 123186,
+                "durationMs": 3849
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2011,
+          "pageNo": 5,
+          "sourceIndex": 11,
+          "imageFileId": "011.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3021,
+              "code": "A",
+              "title": "Let's learn",
+              "sort": 1,
+              "boxX": 0.05,
+              "boxY": 0.03,
+              "boxW": 0.9,
+              "boxH": 0.38,
+              "text": "ear eye mouth hand arm Hello! My name is Mike Black. Hi! I'm Sarah Miller.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "ear",
+                  "startMs": 120,
+                  "endMs": 453
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "eye",
+                  "startMs": 1003,
+                  "endMs": 1371
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "mouth",
+                  "startMs": 1921,
+                  "endMs": 2355
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "hand",
+                  "startMs": 2905,
+                  "endMs": 3340
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "arm",
+                  "startMs": 3890,
+                  "endMs": 4316
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "Hello! My name is Mike Black.",
+                  "startMs": 4866,
+                  "endMs": 6929
+                },
+                {
+                  "seq": 7,
+                  "lineNo": 7,
+                  "roleName": null,
+                  "text": "Hi! I'm Sarah Miller.",
+                  "startMs": 7479,
+                  "endMs": 9075
+                }
+              ],
+              "audio": {
+                "fileId": "011-A.wav",
+                "fileName": "011-A.wav",
+                "contentType": "audio/wav",
+                "size": 298494,
+                "durationMs": 9325
+              }
+            },
+            {
+              "sectionId": 3031,
+              "code": "B",
+              "title": "Listen and do",
+              "sort": 2,
+              "boxX": 0.05,
+              "boxY": 0.5,
+              "boxW": 0.9,
+              "boxH": 0.35,
+              "text": "Wave your hand. Hello! Look into my eyes. Hi! Point to your ear. Listen! Point to your mouth. Smile! Wave your arm. Bye!",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Wave your hand. Hello!",
+                  "startMs": 120,
+                  "endMs": 1724
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Look into my eyes. Hi!",
+                  "startMs": 2274,
+                  "endMs": 3962
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Point to your ear. Listen!",
+                  "startMs": 4512,
+                  "endMs": 6124
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Point to your mouth. Smile!",
+                  "startMs": 6674,
+                  "endMs": 8460
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Wave your arm. Bye!",
+                  "startMs": 9010,
+                  "endMs": 10510
+                }
+              ],
+              "audio": {
+                "fileId": "011-B.wav",
+                "fileName": "011-B.wav",
+                "contentType": "audio/wav",
+                "size": 344362,
+                "durationMs": 10760
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2012,
+          "pageNo": 6,
+          "sourceIndex": 12,
+          "imageFileId": "012.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3022,
+              "code": "A",
+              "title": "Letters and sounds",
+              "sort": 1,
+              "boxX": 0.04,
+              "boxY": 0.03,
+              "boxW": 0.92,
+              "boxH": 0.8,
+              "text": "A a. B b. C c. D d. apple, bag, bed, Bob. cat, can, dog, sad. Listen, repeat and chant. Listen and circle the first sound. Write and say.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "A a. B b. C c. D d.",
+                  "startMs": 120,
+                  "endMs": 1730
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "apple, bag, bed, Bob.",
+                  "startMs": 2280,
+                  "endMs": 4320
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "cat, can, dog, sad.",
+                  "startMs": 4870,
+                  "endMs": 7182
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Listen, repeat and chant.",
+                  "startMs": 7732,
+                  "endMs": 9454
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Listen and circle the first sound.",
+                  "startMs": 10004,
+                  "endMs": 11820
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "Write and say.",
+                  "startMs": 12370,
+                  "endMs": 13225
+                }
+              ],
+              "audio": {
+                "fileId": "012-A.wav",
+                "fileName": "012-A.wav",
+                "contentType": "audio/wav",
+                "size": 431240,
+                "durationMs": 13475
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2013,
+          "pageNo": 7,
+          "sourceIndex": 13,
+          "imageFileId": "013.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3023,
+              "code": "B",
+              "title": "Let's talk",
+              "sort": 1,
+              "boxX": 0.05,
+              "boxY": 0.03,
+              "boxW": 0.9,
+              "boxH": 0.48,
+              "text": "Oh no! It's OK, Chen Jie. We can share. Thanks, Sarah. Hey, Sarah! We can share. Thank you, Chen Jie.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Oh no!",
+                  "startMs": 120,
+                  "endMs": 730
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "It's OK, Chen Jie.",
+                  "startMs": 1280,
+                  "endMs": 3065
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "We can share.",
+                  "startMs": 3615,
+                  "endMs": 4372
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Thanks, Sarah.",
+                  "startMs": 4922,
+                  "endMs": 6155
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Hey, Sarah!",
+                  "startMs": 6705,
+                  "endMs": 7730
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "We can share.",
+                  "startMs": 8280,
+                  "endMs": 9037
+                },
+                {
+                  "seq": 7,
+                  "lineNo": 7,
+                  "roleName": null,
+                  "text": "Thank you, Chen Jie.",
+                  "startMs": 9587,
+                  "endMs": 11237
+                }
+              ],
+              "audio": {
+                "fileId": "013-B.wav",
+                "fileName": "013-B.wav",
+                "contentType": "audio/wav",
+                "size": 367630,
+                "durationMs": 11487
+              }
+            },
+            {
+              "sectionId": 3033,
+              "code": "C",
+              "title": "Look and match",
+              "sort": 2,
+              "boxX": 0.05,
+              "boxY": 0.53,
+              "boxW": 0.9,
+              "boxH": 0.34,
+              "text": "We can share. Thank you. Nice to meet you. Nice to meet you too. Oh no! It's OK.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "We can share.",
+                  "startMs": 120,
+                  "endMs": 877
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Thank you.",
+                  "startMs": 1427,
+                  "endMs": 2067
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Nice to meet you.",
+                  "startMs": 2617,
+                  "endMs": 3655
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Nice to meet you too.",
+                  "startMs": 4205,
+                  "endMs": 5417
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Oh no!",
+                  "startMs": 5967,
+                  "endMs": 6577
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "It's OK.",
+                  "startMs": 7127,
+                  "endMs": 7902
+                }
+              ],
+              "audio": {
+                "fileId": "013-C.wav",
+                "fileName": "013-C.wav",
+                "contentType": "audio/wav",
+                "size": 260900,
+                "durationMs": 8152
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2014,
+          "pageNo": 8,
+          "sourceIndex": 14,
+          "imageFileId": "014.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3024,
+              "code": "A",
+              "title": "Let's learn",
+              "sort": 1,
+              "boxX": 0.05,
+              "boxY": 0.03,
+              "boxW": 0.9,
+              "boxH": 0.45,
+              "text": "I smile. I listen. I help. I share.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "I smile.",
+                  "startMs": 120,
+                  "endMs": 883
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "I listen.",
+                  "startMs": 1433,
+                  "endMs": 2068
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "I help.",
+                  "startMs": 2618,
+                  "endMs": 3183
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "I share.",
+                  "startMs": 3733,
+                  "endMs": 4287
+                }
+              ],
+              "audio": {
+                "fileId": "014-A.wav",
+                "fileName": "014-A.wav",
+                "contentType": "audio/wav",
+                "size": 145208,
+                "durationMs": 4537
+              }
+            },
+            {
+              "sectionId": 3034,
+              "code": "B",
+              "title": "Listen and chant",
+              "sort": 2,
+              "boxX": 0.05,
+              "boxY": 0.52,
+              "boxW": 0.9,
+              "boxH": 0.3,
+              "text": "Am I a good friend? Yes, I am! I listen and say \"Hi!\" I smile too. Am I a good friend? Yes, I am! I help and share. I play fair too.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Am I a good friend? Yes, I am!",
+                  "startMs": 120,
+                  "endMs": 2613
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "I listen and say \"Hi!\" I smile too.",
+                  "startMs": 3163,
+                  "endMs": 5586
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Am I a good friend? Yes, I am!",
+                  "startMs": 6136,
+                  "endMs": 8629
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "I help and share. I play fair too.",
+                  "startMs": 9179,
+                  "endMs": 11428
+                }
+              ],
+              "audio": {
+                "fileId": "014-B.wav",
+                "fileName": "014-B.wav",
+                "contentType": "audio/wav",
+                "size": 373706,
+                "durationMs": 11678
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2015,
+          "pageNo": 9,
+          "sourceIndex": 15,
+          "imageFileId": "015.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3025,
+              "code": "A",
+              "title": "Start to read",
+              "sort": 1,
+              "boxX": 0.04,
+              "boxY": 0.03,
+              "boxW": 0.92,
+              "boxH": 0.78,
+              "text": "I say \"Hi!\" I listen. I share. I help. I am nice to my friends. I am a good friend! Circle the words you read in the poster. arm, ear, eye, hand, mouth, help, listen, say, share, smile. Are you a good friend? Look and tick.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "I say \"Hi!\"",
+                  "startMs": 120,
+                  "endMs": 929
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "I listen.",
+                  "startMs": 1479,
+                  "endMs": 2114
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "I share.",
+                  "startMs": 2664,
+                  "endMs": 3218
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "I help.",
+                  "startMs": 3768,
+                  "endMs": 4333
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "I am nice to my friends.",
+                  "startMs": 4883,
+                  "endMs": 6354
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "I am a good friend!",
+                  "startMs": 6904,
+                  "endMs": 7945
+                },
+                {
+                  "seq": 7,
+                  "lineNo": 7,
+                  "roleName": null,
+                  "text": "Circle the words you read in the poster.",
+                  "startMs": 8495,
+                  "endMs": 10460
+                },
+                {
+                  "seq": 8,
+                  "lineNo": 8,
+                  "roleName": null,
+                  "text": "arm, ear, eye, hand, mouth, help, listen, say, share, smile.",
+                  "startMs": 11010,
+                  "endMs": 17020
+                },
+                {
+                  "seq": 9,
+                  "lineNo": 9,
+                  "roleName": null,
+                  "text": "Are you a good friend? Look and tick.",
+                  "startMs": 17570,
+                  "endMs": 19598
+                }
+              ],
+              "audio": {
+                "fileId": "015-A.wav",
+                "fileName": "015-A.wav",
+                "contentType": "audio/wav",
+                "size": 635202,
+                "durationMs": 19848
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2016,
+          "pageNo": 10,
+          "sourceIndex": 16,
+          "imageFileId": "016.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3026,
+              "code": "C",
+              "title": "Project",
+              "sort": 1,
+              "boxX": 0.04,
+              "boxY": 0.03,
+              "boxW": 0.92,
+              "boxH": 0.78,
+              "text": "Project: Make a mind map of making friends. How can John make friends at school? Listen and circle. What do you do with your friends? Talk in your group. What do friends do? Play together. Smile. Listen. I say \"Hi!\" I say \"Bye!\" I smile. I listen. I help. I share.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Project: Make a mind map of making friends.",
+                  "startMs": 120,
+                  "endMs": 2904
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "How can John make friends at school? Listen and circle.",
+                  "startMs": 3454,
+                  "endMs": 6586
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "What do you do with your friends? Talk in your group.",
+                  "startMs": 7136,
+                  "endMs": 9971
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "What do friends do?",
+                  "startMs": 10521,
+                  "endMs": 11638
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Play together. Smile. Listen.",
+                  "startMs": 12188,
+                  "endMs": 14462
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "I say \"Hi!\" I say \"Bye!\" I smile. I listen. I help. I share.",
+                  "startMs": 15012,
+                  "endMs": 20105
+                }
+              ],
+              "audio": {
+                "fileId": "016-C.wav",
+                "fileName": "016-C.wav",
+                "contentType": "audio/wav",
+                "size": 651402,
+                "durationMs": 20355
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2017,
+          "pageNo": 11,
+          "sourceIndex": 17,
+          "imageFileId": "017.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3027,
+              "code": "A",
+              "title": "Self-check",
+              "sort": 1,
+              "boxX": 0.04,
+              "boxY": 0.03,
+              "boxW": 0.92,
+              "boxH": 0.78,
+              "text": "Use activity 2 to make your mind map. Make friends. Share your ideas in class. Friends listen. Friends help and share. Self-check. I can greet people and show friendliness. I can say the names of body parts. I can say different ways to be a good friend. I can read, write and say Aa, Bb, Cc and Dd.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Use activity 2 to make your mind map.",
+                  "startMs": 120,
+                  "endMs": 2434
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Make friends.",
+                  "startMs": 2984,
+                  "endMs": 3789
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Share your ideas in class.",
+                  "startMs": 4339,
+                  "endMs": 5905
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Friends listen. Friends help and share.",
+                  "startMs": 6455,
+                  "endMs": 8697
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Self-check.",
+                  "startMs": 9247,
+                  "endMs": 10063
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "I can greet people and show friendliness.",
+                  "startMs": 10613,
+                  "endMs": 12792
+                },
+                {
+                  "seq": 7,
+                  "lineNo": 7,
+                  "roleName": null,
+                  "text": "I can say the names of body parts.",
+                  "startMs": 13342,
+                  "endMs": 15393
+                },
+                {
+                  "seq": 8,
+                  "lineNo": 8,
+                  "roleName": null,
+                  "text": "I can say different ways to be a good friend.",
+                  "startMs": 15943,
+                  "endMs": 18191
+                },
+                {
+                  "seq": 9,
+                  "lineNo": 9,
+                  "roleName": null,
+                  "text": "I can read, write and say Aa, Bb, Cc and Dd.",
+                  "startMs": 18741,
+                  "endMs": 22615
+                }
+              ],
+              "audio": {
+                "fileId": "017-A.wav",
+                "fileName": "017-A.wav",
+                "contentType": "audio/wav",
+                "size": 731736,
+                "durationMs": 22865
+              }
+            }
+          ]
+        },
+        {
+          "pageId": 2018,
+          "pageNo": 12,
+          "sourceIndex": 18,
+          "imageFileId": "018.jpg",
+          "imageContentType": "image/jpeg",
+          "imageSize": null,
+          "imageWidth": 1274,
+          "imageHeight": 1800,
+          "sections": [
+            {
+              "sectionId": 3028,
+              "code": "A",
+              "title": "Reading time",
+              "sort": 1,
+              "boxX": 0.04,
+              "boxY": 0.03,
+              "boxW": 0.92,
+              "boxH": 0.8,
+              "text": "Zoom is my new friend. Hi! I'm Zip. Nice to meet you. Hi! My name is Zoom. Nice to meet you too. Zoom is nice. We share food.",
+              "hasSentenceTiming": true,
+              "sentences": [
+                {
+                  "seq": 1,
+                  "lineNo": 1,
+                  "roleName": null,
+                  "text": "Zoom is my new friend.",
+                  "startMs": 120,
+                  "endMs": 1382
+                },
+                {
+                  "seq": 2,
+                  "lineNo": 2,
+                  "roleName": null,
+                  "text": "Hi! I'm Zip.",
+                  "startMs": 1932,
+                  "endMs": 3157
+                },
+                {
+                  "seq": 3,
+                  "lineNo": 3,
+                  "roleName": null,
+                  "text": "Nice to meet you.",
+                  "startMs": 3707,
+                  "endMs": 4745
+                },
+                {
+                  "seq": 4,
+                  "lineNo": 4,
+                  "roleName": null,
+                  "text": "Hi! My name is Zoom.",
+                  "startMs": 5295,
+                  "endMs": 6868
+                },
+                {
+                  "seq": 5,
+                  "lineNo": 5,
+                  "roleName": null,
+                  "text": "Nice to meet you too.",
+                  "startMs": 7418,
+                  "endMs": 8630
+                },
+                {
+                  "seq": 6,
+                  "lineNo": 6,
+                  "roleName": null,
+                  "text": "Zoom is nice.",
+                  "startMs": 9180,
+                  "endMs": 10105
+                },
+                {
+                  "seq": 7,
+                  "lineNo": 7,
+                  "roleName": null,
+                  "text": "We share food.",
+                  "startMs": 10655,
+                  "endMs": 11470
+                }
+              ],
+              "audio": {
+                "fileId": "018-A.wav",
+                "fileName": "018-A.wav",
+                "contentType": "audio/wav",
+                "size": 375064,
+                "durationMs": 11720
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -82,7 +82,7 @@ public class AssignmentSectionDbImpl implements AssignmentSectionDb {
             return 0;
         }
         MybatisBatch.Method<AssignmentSectionEntity> method =
-                new MybatisBatch.Method<>(AssignmentSectionEntity.class);
+                new MybatisBatch.Method<>(AssignmentSectionMapper.class);
         List<BatchResult> results = new MybatisBatch<>(sqlSessionFactory, entities).execute(method.updateById());
         int count = 0;
         for (BatchResult result : results) {

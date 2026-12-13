@@ -79,6 +79,7 @@ serva:
       region: ${TENCENT_SOE_REGION:ap-guangzhou}
   lesson-content:
     provider: ${SERVA_LESSON_CONTENT_PROVIDER:unconfigured}
+    local-path: ${SERVA_LESSON_CONTENT_LOCAL_PATH:./data/pep/g3-vol1}
   audio:
     ffmpeg-command: ${SERVA_AUDIO_FFMPEG:ffmpeg}
     afconvert-command: ${SERVA_AUDIO_AFCONVERT:afconvert}

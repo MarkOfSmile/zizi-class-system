@@ -89,15 +89,16 @@ public class AssignmentSnapshotSupport {
         Map<Long, AssignmentSectionEntity> existingBySection = indexBySourceSection(current);
         CopyContext context = new CopyContext();
         List<AssignmentSectionEntity> added;
+        List<AssignmentSectionEntity> retained;
         try {
             added = buildNewSections(assignmentId, resolved, existingBySection, context);
+            retained = resolveRetained(resolved, existingBySection, context);
         }
         catch (RuntimeException ignored) {
             deleteQuietly(context.createdFileIds);
             throw contentUnavailable();
         }
         registerRollbackCleanup(context.createdFileIds);
-        List<AssignmentSectionEntity> retained = resolveRetained(resolved, existingBySection);
         moveToNegativeSort(retained);
         removeUnselected(current, retained);
         if (!added.isEmpty()) {
@@ -341,23 +342,45 @@ public class AssignmentSnapshotSupport {
     }
 
     /**
-     * 收集保留板块并更新读背开关与最终顺序。
+     * 收集保留板块并更新读背开关、来源新增的音频与最终顺序。
      */
     private List<AssignmentSectionEntity> resolveRetained(List<ResolvedSection> resolved,
-                                                          Map<Long, AssignmentSectionEntity> existingBySection) {
+                                                          Map<Long, AssignmentSectionEntity> existingBySection,
+                                                          CopyContext context) {
         List<AssignmentSectionEntity> retained = new ArrayList<>();
         for (int i = 0; i < resolved.size(); i++) {
-            AssignmentSectionSelection selection = resolved.get(i).selection();
-            AssignmentSectionEntity existing = existingBySection.get(resolved.get(i).section().getSectionId());
+            ResolvedSection item = resolved.get(i);
+            AssignmentSectionSelection selection = item.selection();
+            AssignmentSectionEntity existing = existingBySection.get(item.section().getSectionId());
             if (existing == null) {
                 continue;
             }
             existing.setReadEnabled(selection.isRead() ? 1 : 0);
             existing.setReciteEnabled(selection.isRecite() ? 1 : 0);
             existing.setSort(i + 1);
+            backfillAudio(existing, item.section(), context);
             retained.add(existing);
         }
         return retained;
+    }
+
+    /**
+     * 快照缺少音频而来源板块已有音频时，复制音频并刷新句子时间轴。
+     */
+    private void backfillAudio(AssignmentSectionEntity existing, LessonSectionDTO section, CopyContext context) {
+        if (existing.getAudioFileId() != null && !existing.getAudioFileId().isBlank()) {
+            return;
+        }
+        AudioSnapshot audio = copyAudio(section, context);
+        if (audio == null) {
+            return;
+        }
+        existing.setAudioFileId(audio.fileId());
+        existing.setAudioFileName(audio.fileName());
+        existing.setAudioContentType(audio.contentType());
+        existing.setAudioSize(audio.size());
+        existing.setAudioDurationMs(audio.durationMs());
+        existing.setSentenceSnapshot(toSentenceJson(section.getSentences()));
     }
 
     /**
