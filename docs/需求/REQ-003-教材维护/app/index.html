@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REQ-003 课本分段选读 — APP 设计稿</title>
+<style>
+/* =========================================================================
+   REQ-003 课本分段选读 — APP（app）HTML 设计稿
+   单文件自包含，无外部依赖、无 JS。
+
+   基线来源清单（flow-prd Step 4.2）：
+   - 稳定基线快照：docs/designs/基线快照/app-基线快照.md
+     锚点校验：2026-12-13 刷新 3 个失效锚点（app/src/ui/theme.ts、
+     app/src/components/base/Page.tsx、app/app.json），其余锚点一致。
+   - Token：app/src/ui/theme.ts（明暗两套，浅色主场景 + 深色说明）。
+   - 基座组件：Buttons / Fields / States / feedback 经基线快照取值；本次直接读取
+     Page / NavBar / Card / SectionHeader / Tags（app/src/components/base/）。
+   - 目标页面骨架：app/src/app/textbooks/[id].tsx、app/src/app/lessons/[id].tsx、
+     app/src/app/homeworks/[id]/index.tsx、app/src/app/homeworks/[id]/practice.tsx、
+     app/src/app/teacher/homeworks/edit.tsx、app/src/components/homework/TaskRow.tsx、
+     app/src/components/homework/WordStatusText.tsx。
+   - 管理端不出 HTML 原型，页面线框见 PRD §4.4。
+
+   换算口径：RN dp 与 390 × 844 机框一一对应，不 ÷2；颜色原样照抄。
+   ========================================================================= */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  background: #eef0f2; color: #333; -webkit-font-smoothing: antialiased;
+}
+body.has-sidebar { padding-left: 250px; }
+.sidebar {
+  position: fixed; top: 0; left: 0; bottom: 0; width: 250px;
+  background: #fff; border-right: 1px solid #e3e5e9; overflow-y: auto; z-index: 50; padding: 24px 0;
+}
+.sidebar .sb-brand { font-size: 12px; font-weight: 600; color: #9aa0a6; letter-spacing: 1px; padding: 0 20px; }
+.sidebar .sb-title { font-size: 17px; font-weight: 700; color: #1f2329; line-height: 1.4; padding: 6px 20px 4px; }
+.sidebar .sb-sub { font-size: 11px; line-height: 1.6; color: #8a8f98; padding: 0 20px 14px; border-bottom: 1px solid #f2f3f4; }
+.sidebar .sb-group { font-size: 12px; font-weight: 600; color: #8a8f98; letter-spacing: .5px; padding: 14px 20px 6px; }
+.sidebar a.sb-link {
+  display: block; padding: 6px 16px 6px 28px; font-size: 13px; line-height: 1.5;
+  color: #5b616b; text-decoration: none; border-left: 2px solid transparent;
+}
+.sidebar a.sb-link:hover { color: #C43E0A; border-left-color: #C43E0A; }
+section[id] { scroll-margin-top: 24px; }
+
+.board-header { max-width: 1320px; margin: 0 auto; padding: 40px 32px 8px; }
+.board-header .crumb { font-size: 13px; color: #8a8f98; margin-bottom: 8px; }
+.board-header h1 { font-size: 26px; font-weight: 600; color: #1f2329; margin-bottom: 8px; }
+.board-header p { font-size: 14px; line-height: 1.8; color: #5b616b; max-width: 960px; }
+.board { max-width: 1320px; margin: 0 auto; padding: 24px 32px 64px; display: flex; flex-wrap: wrap; gap: 40px 36px; align-items: flex-start; }
+.scene { width: 390px; flex: none; }
+.scene-tag { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.scene-tag .no {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: #C43E0A; color: #fff; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.scene-tag .name { font-size: 15px; font-weight: 600; color: #1f2329; }
+.scene-desc { font-size: 12px; line-height: 1.7; color: #5b616b; margin: 10px 2px 0; }
+.scene-desc b { color: #1f2329; }
+
+/* ---------- 机框与基座（来源：app/src/ui/theme.ts + components/base） ---------- */
+.phone {
+  width: 390px; height: 844px; display: flex; flex-direction: column;
+  background: var(--app-bg); border-radius: 32px; overflow: hidden; position: relative;
+  box-shadow: 0 12px 40px rgba(30, 41, 36, .14), 0 0 0 1px rgba(0, 0, 0, .04);
+  font-size: 12px; color: var(--app-ink);
+
+  /* Token：浅色主场景；深色值见文件头说明 */
+  --app-bg: #F6F5F1;
+  --app-card: #FFFFFF;
+  --app-surface2: #EFEEE9;
+  --app-surface3: #E5E3DC;
+  --app-line: rgba(33,30,27,.08);
+  --app-line-strong: rgba(33,30,27,.16);
+  --app-ink: #211E1B;
+  --app-ink2: #57524C;
+  --app-ink3: #736D65;
+  --app-accent: #C43E0A;
+  --app-on-accent: #FFFFFF;
+  --app-pos: #187A3E;
+  --app-pos-soft: rgba(24,122,62,.10);
+  --app-pending: #2568C4;
+  --app-pending-soft: rgba(37,104,196,.10);
+  --app-warn: #C4342B;
+  --app-warn-soft: rgba(196,52,43,.10);
+  --app-mask: rgba(33,28,23,.45);
+  --app-r-card: 20px;
+  --app-r-item: 18px;
+  --app-r-field: 12px;
+  --app-r-pill: 999px;
+  --app-r-dialog: 24px;
+  --app-page: 16px;
+  --app-gap: 10px;
+}
+.statusbar {
+  height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px; font-size: 11px; font-weight: 600; color: var(--app-ink);
+}
+.navbar {
+  min-height: 52px; flex: none; display: flex; align-items: center;
+  padding: 8px 16px 6px; position: relative; gap: 10px;
+}
+.navbar .nav-back {
+  flex: none; width: 44px; display: flex; align-items: center;
+  color: var(--app-ink); font-size: 30px; line-height: 32px; margin-top: -2px;
+}
+.navbar .pf003-nav-title-wrap { flex: 1; min-width: 0; text-align: center; }
+.navbar .nav-title {
+  font-size: 17px; font-weight: 600; color: var(--app-ink); letter-spacing: .2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.navbar .pf003-nav-subtitle { margin-top: 2px; font-size: 11px; color: var(--app-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.navbar .nav-action {
+  flex: none; min-width: 44px; text-align: right;
+  font-size: 13px; font-weight: 600; color: var(--app-accent);
+}
+.page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--app-page) 24px; }
+.page-body::-webkit-scrollbar { width: 0; }
+.home-indicator { height: 20px; flex: none; display: flex; align-items: center; justify-content: center; }
+.home-indicator::after { content: ''; width: 134px; height: 5px; border-radius: 999px; background: #1a1a1a; opacity: .85; }
+
+.card { background: var(--app-card); border-radius: var(--app-r-item); overflow: hidden; }
+.pf003-card-pad { padding: 14px; }
+.section-title { font-size: 16px; font-weight: 600; color: var(--app-ink); margin: 16px 0 8px; letter-spacing: .2px; }
+.section-title:first-child { margin-top: 4px; }
+.pf003-section-sub { font-size: 12px; color: var(--app-ink3); margin-top: 2px; }
+.pf003-hairline { height: 1px; background: var(--app-line); }
+.pf003-row { display: flex; align-items: center; gap: 8px; }
+.pf003-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pf003-col { display: flex; flex-direction: column; gap: 6px; }
+.pf003-muted { color: var(--app-ink3); }
+.pf003-ink2 { color: var(--app-ink2); }
+.pf003-tiny { font-size: 11px; line-height: 1.5; }
+.pf003-small { font-size: 12px; line-height: 1.5; }
+.pf003-body { font-size: 13px; line-height: 1.7; color: var(--app-ink); }
+.pf003-strong { font-weight: 600; color: var(--app-ink); }
+.pf003-center { text-align: center; }
+
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 34px; padding: 0 12px; border-radius: var(--app-r-pill);
+  border: 1px solid var(--app-line-strong); background: var(--app-card);
+  font-size: 13px; color: var(--app-ink2); white-space: nowrap;
+}
+.chip.pf003-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf003-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf003-chip-scroll { display: flex; gap: 8px; overflow: hidden; padding-bottom: 2px; }
+.tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 22px; padding: 0 8px; border-radius: 6px;
+  font-size: 11px; line-height: 1; color: var(--app-ink2); background: var(--app-surface2);
+}
+.pf003-tag-read { color: var(--app-accent); background: transparent; border: 1px solid var(--app-accent); }
+.pf003-tag-recite { color: var(--app-pos); background: transparent; border: 1px solid var(--app-pos); }
+.pf003-tag-success { color: var(--app-pos); background: var(--app-pos-soft); }
+.pf003-tag-pending { color: var(--app-pending); background: var(--app-pending-soft); }
+.pf003-tag-danger { color: var(--app-warn); background: var(--app-warn-soft); }
+.pf003-tag-muted { color: var(--app-ink3); background: var(--app-surface2); }
+.pf003-tag-solid { color: var(--app-bg); background: var(--app-ink); font-weight: 600; }
+.pf003-tag-accent { color: var(--app-accent); }
+
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 18px; border-radius: var(--app-r-pill);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.btn-primary { background: var(--app-accent); color: var(--app-on-accent); }
+.btn-secondary { background: var(--app-card); color: var(--app-ink); border: 1px solid var(--app-line-strong); }
+.btn-ghost { background: transparent; color: var(--app-accent); }
+.btn-block { flex: 1; }
+.actionbar {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 12px; background: var(--app-card);
+  border-top: 1px solid var(--app-line);
+}
+.actionbar .pf003-hint { flex: 1; font-size: 11px; line-height: 1.5; color: var(--app-ink3); }
+.actionbar .pf003-hint b { color: var(--app-ink); }
+
+/* ---------- 课本原页图（占位视觉，不是真实扫描图） ---------- */
+.pf003-page-image {
+  position: relative; overflow: hidden;
+  border-radius: var(--app-r-field); border: 1px solid #d8dfc8;
+  background: linear-gradient(135deg, #f7f4e8 0%, #eef3e3 58%, #e7efdc 100%);
+  padding: 16px 16px 18px; min-height: 196px;
+}
+.pf003-page-image.pf003-small { min-height: 132px; padding: 12px; }
+.pf003-page-image .pf003-paper-badge {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(61,74,47,.78); color: #f7f4e8;
+  font-size: 9px; font-weight: 600; letter-spacing: .3px;
+}
+.pf003-page-image .pf003-paper-head { font-size: 11px; font-weight: 700; color: #4b5d3a; letter-spacing: .5px; }
+.pf003-page-image .pf003-paper-title {
+  margin: 8px 0 14px; text-align: center;
+  font-size: 18px; font-weight: 700; color: #3d4a2f; letter-spacing: .2px;
+}
+.pf003-page-image.pf003-small .pf003-paper-title { font-size: 15px; margin: 4px 0 10px; }
+.pf003-page-image .pf003-paper-line {
+  height: 5px; margin: 7px 0; border-radius: 3px;
+  background: rgba(61,74,47,.18);
+}
+.pf003-page-image .pf003-paper-line.pf003-w90 { width: 90%; } .pf003-page-image .pf003-paper-line.pf003-w80 { width: 80%; }
+.pf003-page-image .pf003-paper-line.pf003-w65 { width: 65%; } .pf003-page-image .pf003-paper-line.pf003-w45 { width: 45%; }
+.pf003-page-image .pf003-paper-illus {
+  position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9e6c3 0%, #a9c184 55%, #7f9d5b 100%);
+  box-shadow: inset 0 0 0 1px rgba(61,74,47,.18);
+}
+.pf003-page-image .pf003-paper-illus::after {
+  content: '🌿'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 22px; opacity: .8;
+}
+.pf003-page-image .pf003-paper-content { position: relative; z-index: 1; }
+.pf003-page-image.pf003-blurred .pf003-paper-content { filter: blur(5px); opacity: .62; }
+.pf003-blur-lock {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(246,245,241,.22); color: #3d4a2f;
+}
+.pf003-blur-lock .pf003-lock { font-size: 22px; }
+.pf003-blur-lock .pf003-lock-text { font-size: 11px; font-weight: 600; }
+
+/* ---------- 段落卡片 ---------- */
+.pf003-para { padding: 13px 0; border-top: 1px solid var(--app-line); }
+.pf003-para:first-child { border-top: 0; }
+.pf003-para-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.pf003-para-no {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--app-accent); color: var(--app-on-accent);
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.pf003-para-label { font-size: 12px; color: var(--app-ink3); font-weight: 500; }
+.pf003-para-tags { margin-left: auto; display: flex; gap: 12px; }
+.pf003-para-text { font-size: 13px; line-height: 1.75; color: var(--app-ink); }
+.pf003-para.pf003-dim { opacity: .42; }
+.pf003-para-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.pf003-switch-group { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--app-ink2); white-space: nowrap; }
+.pf003-switch {
+  position: relative; width: 34px; height: 20px; border-radius: 999px;
+  background: var(--app-surface3); transition: background .15s;
+}
+.pf003-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.16);
+}
+.pf003-switch.pf003-on-read { background: var(--app-accent); }
+.pf003-switch.pf003-on-recite { background: var(--app-pos); }
+.pf003-switch.pf003-on-read::after, .pf003-switch.pf003-on-recite::after { transform: translateX(14px); }
+
+/* ---------- 课文页 ---------- */
+.pf003-unit-head { padding: 14px; }
+.pf003-unit-head .pf003-unit-kicker { font-size: 11px; font-weight: 700; color: var(--app-accent); letter-spacing: .5px; }
+.pf003-unit-head .pf003-unit-title { margin-top: 4px; font-size: 18px; font-weight: 700; color: var(--app-ink); line-height: 1.35; }
+.pf003-unit-head .pf003-unit-meta { margin-top: 6px; font-size: 12px; color: var(--app-ink3); }
+.pf003-lesson-head { padding: 14px 14px 10px; }
+.pf003-lesson-title { font-size: 15px; font-weight: 600; color: var(--app-ink); }
+.pf003-lesson-meta { margin-top: 3px; font-size: 11px; color: var(--app-ink3); }
+.pf003-lesson-body { padding: 0 14px 14px; }
+.pf003-lesson-body .pf003-page-image { margin-bottom: 4px; }
+.pf003-lesson-foot { padding: 0 14px 14px; }
+
+/* ---------- 作业详情 ---------- */
+.pf003-info-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pf003-info-card .pf003-due { font-size: 12px; color: var(--app-ink2); }
+.pf003-info-card .pf003-label { font-size: 11px; color: var(--app-ink3); }
+.pf003-info-card .pf003-requirement { font-size: 13px; line-height: 1.7; color: var(--app-ink); }
+.pf003-task-row {
+  display: flex; align-items: center; gap: 10px; min-height: 58px;
+  padding: 10px 14px; border-top: 1px solid var(--app-line);
+}
+.pf003-task-row:first-child { border-top: 0; }
+.pf003-task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf003-task-title { font-size: 14px; font-weight: 600; color: var(--app-ink); }
+.pf003-task-sub { font-size: 11px; color: var(--app-ink3); }
+.pf003-task-status { margin-left: auto; }
+.pf003-task-chev { font-size: 20px; line-height: 22px; color: var(--app-ink3); margin-top: -1px; }
+
+/* ---------- 读/背练习 ---------- */
+.pf003-progress-track { height: 6px; border-radius: 999px; background: var(--app-surface2); overflow: hidden; }
+.pf003-progress-fill { height: 100%; border-radius: 999px; background: var(--app-accent); }
+.pf003-progress-fill.pf003-recite { background: var(--app-pos); }
+.pf003-sentence-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pf003-sentence-kicker { font-size: 11px; color: var(--app-ink3); }
+.pf003-sentence-text { font-size: 18px; line-height: 28px; font-weight: 500; color: var(--app-ink); }
+.pf003-sentence-text .pf003-word-ok { color: var(--app-pos); }
+.pf003-sentence-text .pf003-word-bad { color: var(--app-warn); }
+.pf003-sentence-hidden {
+  min-height: 76px; border-radius: var(--app-r-field); background: var(--app-surface2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--app-ink3); font-size: 12px;
+}
+.pf003-sentence-hidden .pf003-lock { font-size: 20px; }
+.pf003-problem-line { font-size: 12px; line-height: 1.6; color: var(--app-warn); }
+.pf003-problem-tip { font-size: 12px; line-height: 1.6; color: var(--app-ink2); }
+.pf003-sentence-list { padding: 4px 0; }
+.pf003-sentence-row {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 8px 14px; border-top: 1px solid var(--app-line);
+}
+.pf003-sentence-row:first-child { border-top: 0; }
+.pf003-sentence-row.pf003-active { background: var(--app-surface2); }
+.pf003-sentence-seq { flex: none; width: 20px; font-size: 11px; color: var(--app-ink3); }
+.pf003-sentence-preview { flex: 1; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--app-ink); }
+.pf003-sentence-preview.pf003-hidden { color: var(--app-ink3); }
+.pf003-para-tab-row { display: flex; gap: 8px; margin: 10px 0; }
+.pf003-para-tab {
+  flex: 1; min-height: 34px; border-radius: var(--app-r-pill);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--app-ink2); background: var(--app-card);
+  border: 1px solid var(--app-line-strong);
+}
+.pf003-para-tab.pf003-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf003-note {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: var(--app-r-field);
+  background: var(--app-surface2); color: var(--app-ink2); font-size: 11px; line-height: 1.6;
+}
+.pf003-note b { color: var(--app-ink); }
+
+/* ---------- 发布作业 ---------- */
+.pf003-summary-card {
+  padding: 12px 14px; border-radius: var(--app-r-item);
+  background: var(--app-ink); color: var(--app-bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.pf003-summary-card .pf003-sum-main { font-size: 13px; font-weight: 600; }
+.pf003-summary-card .pf003-sum-sub { margin-top: 2px; font-size: 11px; opacity: .7; }
+.pf003-summary-card .pf003-sum-link { font-size: 11px; color: #FFD9C7; }
+.pf003-fixed-classes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf003-edit-warning {
+  display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--app-r-field);
+  background: var(--app-warn-soft); color: var(--app-warn); font-size: 11px; line-height: 1.6;
+}
+.pf003-edit-warning b { font-weight: 700; }
+.pf003-publish-hint { padding: 8px 0 0; font-size: 11px; color: var(--app-ink3); line-height: 1.6; }
+
+/* ---------- 发布页固定汇总、表单与开卷背开关 ---------- */
+.pf003-sticky { flex: none; padding: 0 var(--app-page) 8px; background: var(--app-bg); }
+.pf003-form-card { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pf003-field { display: flex; flex-direction: column; gap: 6px; }
+.pf003-field-label { font-size: 12px; font-weight: 500; color: var(--app-ink3); }
+.pf003-required { color: var(--app-accent); }
+.pf003-field-box {
+  min-height: 46px; border-radius: var(--app-r-field); background: var(--app-surface2);
+  padding: 13px 12px; font-size: 14px; line-height: 20px; color: var(--app-ink);
+}
+.pf003-field-multiline { min-height: 84px; }
+.pf003-field-count { font-size: 11px; color: var(--app-ink3); text-align: right; }
+.pf003-field-row { display: flex; gap: 10px; }
+.pf003-switch-row { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.pf003-switch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf003-switch-title { font-size: 14px; font-weight: 600; color: var(--app-ink); }
+.pf003-switch-desc { font-size: 11px; line-height: 1.6; color: var(--app-ink3); }
+
+/* ---------- 状态样例 ---------- */
+.pf003-state-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px; }
+.pf003-state-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--app-surface2); color: var(--app-ink3); font-size: 17px;
+}
+.pf003-state-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf003-state-title { font-size: 14px; font-weight: 600; color: var(--app-ink); line-height: 1.4; }
+.pf003-state-desc { font-size: 11px; color: var(--app-ink3); line-height: 1.6; }
+.pf003-state-btn { align-self: flex-start; min-height: 34px; padding: 0 14px; font-size: 13px; margin-top: 6px; }
+.pf003-spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--app-surface3); border-top-color: var(--app-accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 深色模式说明：本原型以浅色主场景呈现；深色 Token 见 app/src/ui/theme.ts，
+   深色下卡片 #1B1A1E、底色 #131214、强调色 #FF8A3D。 */
+</style>
+</head>
+<body class="has-sidebar">
+
+<aside class="sidebar">
+  <div class="sb-brand">app 原型画板</div>
+  <div class="sb-title">REQ-003 课本分段选读</div>
+  <div class="sb-sub">APP（zizi英语）HTML 设计稿<br>390 × 844 · 浅色主场景</div>
+  <div class="sb-group">学生端</div>
+  <a class="sb-link" href="#s1">S1 · 课本 Unit 页</a>
+  <a class="sb-link" href="#s2">S2 · 课文跟读页</a>
+  <a class="sb-link" href="#s3">S3 · 作业详情</a>
+  <a class="sb-link" href="#s4">S4 · 朗读练习</a>
+  <a class="sb-link" href="#s5">S5 · 背诵练习（闭卷）</a>
+  <a class="sb-link" href="#s6">S6 · 背诵练习（开卷）</a>
+  <div class="sb-group">老师端</div>
+  <a class="sb-link" href="#s7">S7 · 发布作业</a>
+  <a class="sb-link" href="#s8">S8 · 修改作业</a>
+  <div class="sb-group">状态</div>
+  <a class="sb-link" href="#s9">S9 · 加载/空/错/权限</a>
+</aside>
+
+<div class="board-header">
+  <div class="crumb">REQ-003 课本分段选读 / APP</div>
+  <h1>课本分段选读 — APP 设计稿</h1>
+  <p>按 Unit 展示所有课文和段落；读/背按整段勾选；学生预览看全篇并标出范围，练习只看选中段。管理端“分段 + 预览”线框见 PRD §4.4，本画板只覆盖 APP。<br>示例数据：《The history of tea》3 段 8 句；作业里第 1 段读+背、第 2 段读、第 3 段不布置。本画板按浅色模式呈现；深色模式下卡片 #1B1A1E、页面底色 #131214、强调色 #FF8A3D，布局不变。</p>
+</div>
+
+<div class="board">
+
+<!-- ================= S1 课本 Unit 页 ================= -->
+<section class="scene" id="s1">
+  <div class="scene-tag"><span class="no">1</span><span class="name">课本 Unit 页</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">五年级上册</div>
+        <div class="pf003-nav-subtitle">共 6 个单元 / 24 篇课文</div>
+      </div>
+      <div class="nav-action">目录</div>
+    </div>
+    <div class="page-body">
+      <div class="pf003-chip-scroll">
+        <span class="chip">Unit 1</span><span class="chip">Unit 2</span><span class="chip">Unit 3</span>
+        <span class="chip">Unit 4</span><span class="chip pf003-active">Unit 5</span><span class="chip">Unit 6</span>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-unit-head">
+          <div class="pf003-unit-kicker">UNIT 5</div>
+          <div class="pf003-unit-title">There is a big bed</div>
+          <div class="pf003-unit-meta">3 篇课文 · 点段落可以直接跟读</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head">
+          <div class="pf003-lesson-title">The history of tea</div>
+          <div class="pf003-lesson-meta">Reading time · 3 段 / 8 句 · 原页图 1 页</div>
+        </div>
+        <div class="pf003-lesson-body">
+          <div class="pf003-page-image">
+            <div class="pf003-paper-badge">课本原页图</div>
+            <div class="pf003-paper-content">
+              <div class="pf003-paper-head">Reading time</div>
+              <div class="pf003-paper-title">The history of tea</div>
+              <div class="pf003-paper-line pf003-w90"></div><div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+              <div class="pf003-paper-line pf003-w90"></div><div class="pf003-paper-line pf003-w45"></div>
+              <div class="pf003-paper-illus"></div>
+            </div>
+          </div>
+
+          <div class="pf003-para" style="border-top:0">
+            <div class="pf003-para-head"><span class="pf003-para-no">1</span><span class="pf003-para-label">第 1 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-read">跟读</span></span></div>
+            <p class="pf003-para-text">At first, people didn't drink tea. But they did eat tea leaves!</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head"><span class="pf003-para-no">2</span><span class="pf003-para-label">第 2 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-read">跟读</span></span></div>
+            <p class="pf003-para-text">Later, more people began to drink tea. There were many different kinds of tea. People put tea leaves in hot water to make a drink.</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head"><span class="pf003-para-no">3</span><span class="pf003-para-label">第 3 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-read">跟读</span></span></div>
+            <p class="pf003-para-text">Tea was first popular in China. Then it travelled to Japan and other countries. In the 1700s, tea became popular in the UK.</p>
+          </div>
+        </div>
+        <div class="pf003-lesson-foot"><div class="btn btn-secondary btn-block" style="min-height:40px">从第 1 段开始跟读</div></div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head">
+          <div class="pf003-lesson-title">Story time · The tea horse road</div>
+          <div class="pf003-lesson-meta">Story time · 2 段 / 8 句 · 原页图 1 页</div>
+        </div>
+        <div class="pf003-lesson-body">
+          <div class="pf003-page-image pf003-small">
+            <div class="pf003-paper-badge">课本原页图</div>
+            <div class="pf003-paper-content">
+              <div class="pf003-paper-head">Story time</div>
+              <div class="pf003-paper-title">The tea horse road</div>
+              <div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+              <div class="pf003-paper-illus"></div>
+            </div>
+          </div>
+        </div>
+        <div class="pf003-lesson-foot"><div class="pf003-tiny pf003-muted">下滑查看本单元全部课文</div></div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S1 · 学生打开一个 Unit。</b>看到该单元所有课文、原页图和段落；点“从第 1 段开始跟读”进入逐句练习。课文很多时继续下滑，不跳页。</div>
+</section>
+
+<!-- ================= S2 课文跟读页 ================= -->
+<section class="scene" id="s2">
+  <div class="scene-tag"><span class="no">2</span><span class="name">课文跟读页</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">The history of tea</div>
+        <div class="pf003-nav-subtitle">Unit 5 · 3 段 · 已练 1/8 句</div>
+      </div>
+      <div class="nav-action">结束</div>
+    </div>
+    <div class="page-body">
+      <div class="pf003-page-image pf003-small">
+        <div class="pf003-paper-badge">课本原页图</div>
+        <div class="pf003-paper-content">
+          <div class="pf003-paper-head">Reading time</div>
+          <div class="pf003-paper-title">The history of tea</div>
+          <div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+          <div class="pf003-paper-illus"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head" style="padding-bottom:8px">
+          <div class="pf003-row-between">
+            <div class="pf003-lesson-title">第 1 段 · 2 句</div>
+            <span class="tag pf003-tag-accent">跟读中</span>
+          </div>
+        </div>
+        <div class="pf003-sentence-card" style="padding-top:4px">
+          <div class="pf003-row-between">
+            <span class="pf003-sentence-kicker">第 1 句 / 共 2 句</span>
+            <span class="tag pf003-tag-success">最好一次全对</span>
+          </div>
+          <div class="pf003-sentence-text"><span class="pf003-word-ok">At</span> <span class="pf003-word-ok">first,</span> <span class="pf003-word-ok">people</span> <span class="pf003-word-ok">didn't</span> <span class="pf003-word-ok">drink</span> <span class="pf003-word-ok">tea.</span> <span class="pf003-word-ok">But</span> <span class="pf003-word-ok">they</span> <span class="pf003-word-ok">did</span> <span class="pf003-word-ok">eat</span> <span class="pf003-word-ok">tea</span> <span class="pf003-word-ok">leaves!</span></div>
+          <div class="pf003-row" style="gap:8px;margin-top:2px">
+            <div class="btn btn-secondary btn-block" style="min-height:40px">听示范</div>
+            <div class="btn btn-primary btn-block" style="min-height:40px">跟读</div>
+          </div>
+        </div>
+        <div class="pf003-sentence-list" style="padding-top:0">
+          <div class="pf003-sentence-row pf003-active">
+            <span class="pf003-sentence-seq">1</span>
+            <span class="pf003-sentence-preview">At first, people didn't drink tea...</span>
+            <span class="tag pf003-tag-success">✓</span>
+          </div>
+          <div class="pf003-sentence-row">
+            <span class="pf003-sentence-seq">2</span>
+            <span class="pf003-sentence-preview">But they did eat tea leaves!</span>
+            <span class="tag pf003-tag-muted">未读</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head" style="padding-bottom:10px">
+          <div class="pf003-row-between">
+            <div>
+              <div class="pf003-lesson-title">第 2 段 · 3 句</div>
+              <div class="pf003-lesson-meta">点开继续练</div>
+            </div>
+            <span class="nav-action">›</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pf003-note"><b>提示：</b>点“结束”才会保存成绩；直接返回不会保存。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">已完成 <b>1/8</b> 句</div>
+      <div class="btn btn-secondary" style="min-height:44px">结束练习</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S2 · 课文跟读页。</b>按段分组，段内仍逐句示范播放、录音评分；段落标题和句数让学生知道“这一段有多少句”；逐词结果直接标在句子里，绿色读对、红色读错。</div>
+</section>
+
+<!-- ================= S3 作业详情 ================= -->
+<section class="scene" id="s3">
+  <div class="scene-tag"><span class="no">3</span><span class="name">作业详情</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">11月24日作业</div>
+        <div class="pf003-nav-subtitle">五年级(1)班 · 截止 11月29日 23:59</div>
+      </div>
+      <div class="nav-action">· · ·</div>
+    </div>
+    <div class="page-body">
+      <div class="card pf003-info-card">
+        <div class="pf003-row-between">
+          <span class="tag pf003-tag-accent">读 2 段 · 背 1 段</span>
+          <span class="tag">1 篇课文</span>
+        </div>
+        <div class="pf003-label">书写要求</div>
+        <div class="pf003-requirement">用四线三格抄写本单元单词，每个单词两遍。</div>
+      </div>
+
+      <div class="section-title">作业任务</div>
+      <div class="card">
+        <div class="pf003-task-row">
+          <div class="pf003-task-main"><div class="pf003-task-title">听</div><div class="pf003-task-sub">已听完 1/1 篇</div></div>
+          <span class="tag pf003-tag-success pf003-task-status">已完成</span>
+          <span class="pf003-task-chev">›</span>
+        </div>
+        <div class="pf003-task-row">
+          <div class="pf003-task-main"><div class="pf003-task-title">读</div><div class="pf003-task-sub">已完成 2/5 句</div></div>
+          <span class="tag pf003-tag-pending pf003-task-status">进行中</span>
+          <span class="pf003-task-chev">›</span>
+        </div>
+        <div class="pf003-task-row">
+          <div class="pf003-task-main"><div class="pf003-task-title">背</div><div class="pf003-task-sub">已完成 0/2 句</div></div>
+          <span class="tag pf003-task-status">未开始</span>
+          <span class="pf003-task-chev">›</span>
+        </div>
+        <div class="pf003-task-row">
+          <div class="pf003-task-main"><div class="pf003-task-title">写</div><div class="pf003-task-sub">0 张照片</div></div>
+          <span class="tag pf003-task-status">未提交</span>
+          <span class="pf003-task-chev">›</span>
+        </div>
+      </div>
+
+      <div class="section-title">本次内容</div>
+      <div class="pf003-tiny pf003-muted" style="margin:-4px 0 8px">看全篇；标“读/背”的是这次要做的段，变淡的不用做。</div>
+
+      <div class="card">
+        <div class="pf003-lesson-head">
+          <div class="pf003-row-between">
+            <div>
+              <div class="pf003-lesson-title">The history of tea</div>
+              <div class="pf003-lesson-meta">Unit 5 · 3 段 / 8 句</div>
+            </div>
+            <span class="pf003-para-tags"><span class="tag pf003-tag-read">读 第 1、2 段</span><span class="tag pf003-tag-recite">背 第 1 段</span></span>
+          </div>
+        </div>
+        <div class="pf003-lesson-body" style="padding-top:0">
+          <div class="pf003-page-image pf003-small">
+            <div class="pf003-paper-badge">课本原页图</div>
+            <div class="pf003-paper-content">
+              <div class="pf003-paper-head">Reading time</div>
+              <div class="pf003-paper-title">The history of tea</div>
+              <div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+              <div class="pf003-paper-illus"></div>
+            </div>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head"><span class="pf003-para-no">1</span><span class="pf003-para-label">第 1 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-read">读</span><span class="tag pf003-tag-recite">背</span></span></div>
+            <p class="pf003-para-text">At first, people didn't drink tea. But they did eat tea leaves!</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head"><span class="pf003-para-no">2</span><span class="pf003-para-label">第 2 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-read">读</span></span></div>
+            <p class="pf003-para-text">Later, more people began to drink tea. There were many different kinds of tea. People put tea leaves in hot water to make a drink.</p>
+          </div>
+          <div class="pf003-para pf003-dim">
+            <div class="pf003-para-head"><span class="pf003-para-no">3</span><span class="pf003-para-label">第 3 段</span><span class="pf003-para-tags"><span class="tag pf003-tag-muted">这次不用做</span></span></div>
+            <p class="pf003-para-text">Tea was first popular in China. Then it travelled to Japan and other countries. In the 1700s, tea became popular in the UK.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S3 · 学生打开作业。</b>示例作业：第 1 段读+背、第 2 段读、第 3 段不布置。先看整篇课文和“读/背”标记，再点任务进入练习；未选中的段变淡但能读，方便对照上下文。</div>
+</section>
+
+<!-- ================= S4 朗读练习 ================= -->
+<section class="scene" id="s4">
+  <div class="scene-tag"><span class="no">4</span><span class="name">朗读练习</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">朗读</div>
+        <div class="pf003-nav-subtitle">The history of tea · 已完成 2/5 句</div>
+      </div>
+      <div class="nav-action">· · ·</div>
+    </div>
+    <div class="page-body">
+      <div class="pf003-page-image pf003-small">
+        <div class="pf003-paper-badge">课本原页图</div>
+        <div class="pf003-paper-content">
+          <div class="pf003-paper-head">Reading time</div>
+          <div class="pf003-paper-title">The history of tea</div>
+          <div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+          <div class="pf003-paper-illus"></div>
+        </div>
+      </div>
+
+      <div class="pf003-para-tab-row">
+        <div class="pf003-para-tab">第 1 段 · 2 句</div>
+        <div class="pf003-para-tab pf003-active">第 2 段 · 3 句</div>
+      </div>
+
+      <div class="card">
+        <div class="pf003-sentence-card">
+          <div class="pf003-row-between">
+            <span class="pf003-sentence-kicker">第 3 句 / 共 5 句</span>
+            <span class="tag pf003-tag-pending">最好一次 1 个问题</span>
+          </div>
+          <div class="pf003-sentence-text"><span class="pf003-word-ok">Later,</span> <span class="pf003-word-ok">more</span> <span class="pf003-word-ok">people</span> <span class="pf003-word-bad">began</span> <span class="pf003-word-ok">to</span> <span class="pf003-word-ok">drink</span> <span class="pf003-word-ok">tea.</span></div>
+          <div class="pf003-problem-line">「began」读错了，再读一遍试试</div>
+          <div class="pf003-row" style="gap:8px;margin-top:2px">
+            <div class="btn btn-secondary btn-block" style="min-height:40px">重录这一句</div>
+            <div class="btn btn-primary btn-block" style="min-height:40px">下一句</div>
+          </div>
+        </div>
+        <div class="pf003-sentence-list">
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">1</span><span class="pf003-sentence-preview">At first, people didn't drink tea.</span><span class="tag pf003-tag-success">✓</span></div>
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">2</span><span class="pf003-sentence-preview">But they did eat tea leaves!</span><span class="tag pf003-tag-success">✓</span></div>
+          <div class="pf003-sentence-row pf003-active"><span class="pf003-sentence-seq">3</span><span class="pf003-sentence-preview">Later, more people began to drink tea.</span><span class="tag pf003-tag-danger">×</span></div>
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">4</span><span class="pf003-sentence-preview">There were many different kinds of tea.</span><span class="tag pf003-tag-muted">未读</span></div>
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">5</span><span class="pf003-sentence-preview">People put tea leaves in hot water to make a drink.</span><span class="tag pf003-tag-muted">未读</span></div>
+        </div>
+      </div>
+
+      <div class="pf003-note"><b>进度：</b>只算这次选中的第 1、2 段，共 5 句；没选的第 3 段不会出现在这里。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">已完成 <b>2/5</b> 句，可先提交</div>
+      <div class="btn btn-secondary" style="min-height:44px">提交本项</div>
+      <div class="btn btn-primary" style="min-height:44px">下一句</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S4 · 朗读练习。</b>只出现选中的段落；原页图清晰；逐句录音、逐词 ✓/×、重录、部分提交都沿用现有能力。</div>
+</section>
+
+<!-- ================= S5 背诵练习（闭卷） ================= -->
+<section class="scene" id="s5">
+  <div class="scene-tag"><span class="no">5</span><span class="name">背诵练习（闭卷）</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">背诵</div>
+        <div class="pf003-nav-subtitle">The history of tea · 已完成 0/2 句</div>
+      </div>
+      <div class="nav-action">· · ·</div>
+    </div>
+    <div class="page-body">
+      <div class="pf003-row-between" style="margin-bottom:8px">
+        <span class="tag pf003-tag-recite">闭卷背</span>
+        <span class="pf003-tiny pf003-muted">背完这 2 句，原页图恢复清晰</span>
+      </div>
+
+      <div class="pf003-page-image pf003-blurred">
+        <div class="pf003-paper-badge">课本原页图</div>
+        <div class="pf003-paper-content">
+          <div class="pf003-paper-head">Reading time</div>
+          <div class="pf003-paper-title">The history of tea</div>
+          <div class="pf003-paper-line pf003-w90"></div><div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+          <div class="pf003-paper-illus"></div>
+        </div>
+        <div class="pf003-blur-lock"><span class="pf003-lock">🔒</span><span class="pf003-lock-text">背完这段会显示</span></div>
+      </div>
+
+      <div class="pf003-row-between" style="margin:10px 0 8px">
+        <span class="pf003-strong pf003-small">第 1 段 · 2 句</span>
+        <span class="pf003-tiny pf003-muted">这次只背这一段</span>
+      </div>
+
+      <div class="card">
+        <div class="pf003-sentence-card">
+          <div class="pf003-row-between">
+            <span class="pf003-sentence-kicker">第 1 句 / 共 2 句</span>
+            <span class="tag pf003-tag-muted">未背诵</span>
+          </div>
+          <div class="pf003-sentence-hidden"><span class="pf003-lock">🔒</span><span>背诵后显示原文</span></div>
+          <div class="pf003-row" style="gap:8px">
+            <div class="btn btn-primary btn-block" style="min-height:40px">开始录音</div>
+          </div>
+        </div>
+        <div class="pf003-sentence-list">
+          <div class="pf003-sentence-row pf003-active"><span class="pf003-sentence-seq">1</span><span class="pf003-sentence-preview pf003-hidden">（背诵后显示）</span><span class="tag pf003-tag-muted">未背</span></div>
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">2</span><span class="pf003-sentence-preview pf003-hidden">（背诵后显示）</span><span class="tag pf003-tag-muted">未背</span></div>
+        </div>
+      </div>
+
+      <div class="pf003-note"><b>闭卷背：</b>原页图模糊、文字隐藏；每评完一句显示这一句；这课要背的 2 句全部出分后图片恢复清晰。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">已完成 <b>0/2</b> 句，至少完成 1 句后可提交</div>
+      <div class="btn btn-secondary" style="min-height:44px">提交本项</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S5 · 闭卷背诵。</b>图片模糊、文字隐藏，防止照着课本背；评完一句显示一句，整课要背的句子全部完成才恢复清晰。</div>
+</section>
+
+<!-- ================= S6 背诵练习（开卷） ================= -->
+<section class="scene" id="s6">
+  <div class="scene-tag"><span class="no">6</span><span class="name">背诵练习（开卷）</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">背诵</div>
+        <div class="pf003-nav-subtitle">The history of tea · 已完成 1/2 句</div>
+      </div>
+      <div class="nav-action">· · ·</div>
+    </div>
+    <div class="page-body">
+      <div class="pf003-row-between" style="margin-bottom:8px">
+        <span class="tag pf003-tag-read">开卷背 · 练习模式</span>
+        <span class="pf003-tiny pf003-muted">老师已打开“背诵时显示原文”</span>
+      </div>
+
+      <div class="pf003-page-image">
+        <div class="pf003-paper-badge">课本原页图</div>
+        <div class="pf003-paper-content">
+          <div class="pf003-paper-head">Reading time</div>
+          <div class="pf003-paper-title">The history of tea</div>
+          <div class="pf003-paper-line pf003-w90"></div><div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+          <div class="pf003-paper-illus"></div>
+        </div>
+      </div>
+
+      <div class="pf003-row-between" style="margin:10px 0 8px">
+        <span class="pf003-strong pf003-small">第 1 段 · 2 句</span>
+        <span class="pf003-tiny pf003-muted">这次只背这一段</span>
+      </div>
+
+      <div class="card">
+        <div class="pf003-sentence-card">
+          <div class="pf003-row-between">
+            <span class="pf003-sentence-kicker">第 2 句 / 共 2 句</span>
+            <span class="tag pf003-tag-muted">未背诵</span>
+          </div>
+          <div class="pf003-sentence-text">But they did eat tea leaves!</div>
+          <div class="pf003-row" style="gap:8px">
+            <div class="btn btn-primary btn-block" style="min-height:40px">开始录音</div>
+            <div class="btn btn-secondary btn-block" style="min-height:40px">下一句</div>
+          </div>
+        </div>
+        <div class="pf003-sentence-list">
+          <div class="pf003-sentence-row"><span class="pf003-sentence-seq">1</span><span class="pf003-sentence-preview">At first, people didn't drink tea.</span><span class="tag pf003-tag-success">✓</span></div>
+          <div class="pf003-sentence-row pf003-active"><span class="pf003-sentence-seq">2</span><span class="pf003-sentence-preview">But they did eat tea leaves!</span><span class="tag pf003-tag-muted">未背</span></div>
+        </div>
+      </div>
+
+      <div class="pf003-note"><b>开卷背：</b>从进入起就显示完整文字和清晰原页图，适合低年级练习；仍然逐句录音评分。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">已完成 <b>1/2</b> 句，可先提交</div>
+      <div class="btn btn-secondary" style="min-height:44px">提交本项</div>
+      <div class="btn btn-primary" style="min-height:44px">下一句</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S6 · 开卷背。</b>老师打开“背诵时显示原文”后，整篇文字和清晰原页图从进入起可见；背诵仍按句评分。</div>
+</section>
+
+<!-- ================= S7 发布作业 ================= -->
+<section class="scene" id="s7">
+  <div class="scene-tag"><span class="no">7</span><span class="name">发布作业</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap"><div class="nav-title">发布作业</div></div>
+      <div class="nav-action">取消</div>
+    </div>
+    <div class="pf003-sticky">
+      <div class="pf003-summary-card">
+          <div>
+            <div class="pf003-sum-main">已选：读 2 段、背 1 段</div>
+            <div class="pf003-sum-sub">共 1 篇课文 · 跨 Unit 可继续选</div>
+          </div>
+          <span class="pf003-sum-link">查看已选 ›</span>
+        </div>
+    </div>
+    <div class="page-body">
+      <div class="section-title" style="margin-top:2px">目标班级</div>
+      <div class="pf003-chip-row">
+        <span class="chip pf003-active">五年级(1)班</span>
+        <span class="chip">五年级(2)班</span>
+        <span class="chip">五年级(3)班</span>
+      </div>
+
+      <div class="section-title">选内容</div>
+      <div class="pf003-chip-row" style="margin-bottom:8px">
+        <span class="chip pf003-active">五年级上册</span>
+        <span class="chip">五年级下册</span>
+      </div>
+      <div class="pf003-chip-scroll" style="margin-bottom:10px">
+        <span class="chip">Unit 1</span><span class="chip">Unit 2</span><span class="chip">Unit 3</span>
+        <span class="chip">Unit 4</span><span class="chip pf003-active">Unit 5</span><span class="chip">Unit 6</span>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head">
+          <div class="pf003-row-between">
+            <div>
+              <div class="pf003-lesson-title">The history of tea</div>
+              <div class="pf003-lesson-meta">Unit 5 · 3 段 / 8 句 · 原页图 1 页</div>
+            </div>
+            <span class="tag pf003-tag-accent">读 2 · 背 1</span>
+          </div>
+        </div>
+        <div class="pf003-lesson-body" style="padding-top:0">
+          <div class="pf003-page-image pf003-small">
+            <div class="pf003-paper-badge">课本原页图</div>
+            <div class="pf003-paper-content">
+              <div class="pf003-paper-head">Reading time</div>
+              <div class="pf003-paper-title">The history of tea</div>
+              <div class="pf003-paper-line pf003-w80"></div><div class="pf003-paper-line pf003-w65"></div>
+              <div class="pf003-paper-illus"></div>
+            </div>
+          </div>
+
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">1</span><span class="pf003-para-label">第 1 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch pf003-on-read"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch pf003-on-recite"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">At first, people didn't drink tea. But they did eat tea leaves!</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">2</span><span class="pf003-para-label">第 2 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch pf003-on-read"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">Later, more people began to drink tea. There were many different kinds of tea. People put tea leaves in hot water to make a drink.</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">3</span><span class="pf003-para-label">第 3 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">Tea was first popular in China. Then it travelled to Japan and other countries. In the 1700s, tea became popular in the UK.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">读 <b>2</b> 段 · 背 <b>1</b> 段</div>
+      <div class="btn btn-primary" style="min-height:44px;min-width:132px">发布作业</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S7 · 老师发布作业。</b>按 Unit 看到所有课文、原页图和段落；每段直接切“读/背”（第 1 段同时选了读和背）；已选汇总固定在顶部、实时更新，可以切其他 Unit 继续选；书写要求等表单在下方，见 S7b。</div>
+</section>
+
+<!-- ================= S7b 发布作业（继续下滑） ================= -->
+<section class="scene" id="s7b">
+  <div class="scene-tag"><span class="no" style="font-size:10px">7b</span><span class="name">发布作业（继续下滑）</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap"><div class="nav-title">发布作业</div></div>
+      <div class="nav-action">取消</div>
+    </div>
+    <div class="pf003-sticky">
+      <div class="pf003-summary-card">
+        <div>
+          <div class="pf003-sum-main">已选：读 2 段、背 1 段</div>
+          <div class="pf003-sum-sub">共 1 篇课文 · 跨 Unit 可继续选</div>
+        </div>
+        <span class="pf003-sum-link">查看已选 ›</span>
+      </div>
+    </div>
+    <div class="page-body">
+      <div class="card">
+        <div class="pf003-lesson-head" style="padding-bottom:8px">
+          <div class="pf003-row-between">
+            <div><div class="pf003-lesson-title">Story time</div><div class="pf003-lesson-meta">Unit 5 · 2 段 / 8 句</div></div>
+            <span class="tag pf003-tag-muted">未选</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">书写要求与截止时间</div>
+      <div class="card">
+        <div class="pf003-form-card">
+          <div class="pf003-field">
+            <div class="pf003-field-label">书写要求 <span class="pf003-required">*</span></div>
+            <div class="pf003-field-box pf003-field-multiline">用四线三格抄写本单元单词，每个单词两遍。</div>
+            <div class="pf003-field-count">20/200</div>
+          </div>
+          <div class="pf003-field-row">
+            <div class="pf003-field" style="flex:1.6">
+              <div class="pf003-field-label">截止日期 <span class="pf003-required">*</span></div>
+              <div class="pf003-field-box">2026-11-29</div>
+            </div>
+            <div class="pf003-field" style="flex:1">
+              <div class="pf003-field-label">时间 <span class="pf003-required">*</span></div>
+              <div class="pf003-field-box">23:59</div>
+            </div>
+          </div>
+          <div class="pf003-tiny pf003-muted">默认发布后 5 天，截止时间必须晚于当前时间。</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-switch-row">
+          <div class="pf003-switch-main">
+            <div class="pf003-switch-title">背诵时显示原文</div>
+            <div class="pf003-switch-desc">打开后，学生背的时候能直接看到完整文字和清晰原页图，适合低年级练习。</div>
+          </div>
+          <span class="pf003-switch-group"><i class="pf003-switch"></i></span>
+        </div>
+      </div>
+
+      <div class="pf003-publish-hint">读、背都为 0 段时不能发布；关闭“背诵时显示原文”时，学生默认闭卷背。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">读 <b>2</b> 段 · 背 <b>1</b> 段</div>
+      <div class="btn btn-primary" style="min-height:44px;min-width:132px">发布作业</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S7b · 发布页继续下滑。</b>书写要求、截止时间沿用现有表单；新增“背诵时显示原文”开关，默认关闭（闭卷背）。已选汇总固定在顶部，滑到哪都能看到选了多少段。</div>
+</section>
+
+<!-- ================= S8 修改作业 ================= -->
+<section class="scene" id="s8">
+  <div class="scene-tag"><span class="no">8</span><span class="name">修改作业</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap">
+        <div class="nav-title">修改作业</div>
+        <div class="pf003-nav-subtitle">11月24日作业</div>
+      </div>
+      <div class="nav-action">取消</div>
+    </div>
+    <div class="pf003-sticky">
+      <div class="pf003-summary-card">
+          <div>
+            <div class="pf003-sum-main">已选：读 2 段、背 2 段</div>
+            <div class="pf003-sum-sub">与上次相比：背加 1 段</div>
+          </div>
+          <span class="pf003-sum-link">查看已选 ›</span>
+        </div>
+    </div>
+    <div class="page-body">
+      <div class="section-title" style="margin-top:2px">目标班级</div>
+      <div class="pf003-fixed-classes">
+        <span class="tag pf003-tag-accent">五年级(1)班</span>
+        <span class="tag pf003-tag-accent">五年级(2)班</span>
+        <span class="pf003-tiny pf003-muted" style="align-self:center">发布后不能更换班级</span>
+      </div>
+
+      <div class="pf003-edit-warning" style="margin-top:10px">
+        <span>⚠️</span>
+        <span><b>保存后：</b>背诵范围变了，已提交旧范围的学生需要按新范围重新提交背诵；朗读任务不受影响。</span>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <div class="pf003-lesson-head">
+          <div class="pf003-row-between">
+            <div><div class="pf003-lesson-title">The history of tea</div><div class="pf003-lesson-meta">Unit 5 · 3 段 / 8 句</div></div>
+            <span class="tag pf003-tag-accent">读 2 · 背 2</span>
+          </div>
+        </div>
+        <div class="pf003-lesson-body" style="padding-top:0">
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">1</span><span class="pf003-para-label">第 1 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch pf003-on-read"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch pf003-on-recite"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">At first, people didn't drink tea. But they did eat tea leaves!</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">2</span><span class="pf003-para-label">第 2 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch pf003-on-read"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch pf003-on-recite"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">Later, more people began to drink tea. There were many different kinds of tea. People put tea leaves in hot water to make a drink.</p>
+          </div>
+          <div class="pf003-para">
+            <div class="pf003-para-head">
+              <span class="pf003-para-no">3</span><span class="pf003-para-label">第 3 段</span>
+              <span class="pf003-para-tags">
+                <span class="pf003-switch-group">读 <i class="pf003-switch"></i></span>
+                <span class="pf003-switch-group">背 <i class="pf003-switch"></i></span>
+              </span>
+            </div>
+            <p class="pf003-para-text">Tea was first popular in China. Then it travelled to Japan and other countries. In the 1700s, tea became popular in the UK.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pf003-publish-hint">修改读/背范围只影响对应任务；书写要求和截止时间也可以改。</div>
+    </div>
+    <div class="actionbar">
+      <div class="pf003-hint">读 <b>2</b> 段 · 背 <b>2</b> 段</div>
+      <div class="btn btn-primary" style="min-height:44px;min-width:132px">保存修改</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S8 · 修改已发布作业。</b>目标班级固定；读/背范围可改；保存前明确提示“学生需按新范围补做”，只影响被改的任务。</div>
+</section>
+
+<!-- ================= S9 状态与异常 ================= -->
+<section class="scene" id="s9">
+  <div class="scene-tag"><span class="no">9</span><span class="name">加载 / 空 / 错 / 权限</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf003-nav-title-wrap"><div class="nav-title">状态样例</div><div class="pf003-nav-subtitle">同一套组件，不同状态</div></div>
+    </div>
+    <div class="page-body">
+      <div class="card">
+        <div class="pf003-state-row">
+          <div class="pf003-state-icon"><div class="pf003-spinner"></div></div>
+          <div class="pf003-state-main">
+            <div class="pf003-state-title">正在加载 Unit…</div>
+            <div class="pf003-state-desc">先显示课文标题，原页图加载后替换占位</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:8px">
+        <div class="pf003-state-row">
+          <div class="pf003-state-icon">▤</div>
+          <div class="pf003-state-main">
+            <div class="pf003-state-title">这个 Unit 还没有课文</div>
+            <div class="pf003-state-desc">管理员添加课文后就能在这里练习了</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:8px">
+        <div class="pf003-state-row">
+          <div class="pf003-state-icon">!</div>
+          <div class="pf003-state-main">
+            <div class="pf003-state-title">加载失败</div>
+            <div class="pf003-state-desc">检查网络后重试，已选内容不会丢</div>
+            <div class="btn btn-secondary pf003-state-btn">重试</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:8px">
+        <div class="pf003-state-row">
+          <div class="pf003-state-icon">🎙️</div>
+          <div class="pf003-state-main">
+            <div class="pf003-state-title">需要麦克风权限才能跟读</div>
+            <div class="pf003-state-desc">本次不计入进度，已出分的句子会保留</div>
+            <div class="btn btn-primary pf003-state-btn">前往设置</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:8px">
+        <div class="pf003-state-row">
+          <div class="pf003-state-icon">🖼️</div>
+          <div class="pf003-state-main">
+            <div class="pf003-state-title">原页图加载失败</div>
+            <div class="pf003-state-desc">文字段落仍可读；点重试重新加载图片</div>
+            <div class="btn btn-secondary pf003-state-btn">重试图片</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>S9 · 状态覆盖。</b>加载、空、错误、麦克风权限、图片失败五种状态；文案都用日常话，不出现技术词。</div>
+</section>
+
+</div>
+</body>
+</html>
