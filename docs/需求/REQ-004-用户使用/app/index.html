@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REQ-004 用户使用 — APP 设计稿</title>
+<!--
+REQ-004 用户使用（B）— APP HTML 设计稿
+基线来源清单（flow-prd Step 4.2）:
+- 稳定基线快照: docs/designs/基线快照/app-基线快照.md
+  - 2026-12-13 校验: app/src/ui/theme.ts、ThemeProvider、feedback、components/base/*、app/_layout、(tabs)/_layout、app.json 锚点与快照一致。
+- Token: app/src/ui/theme.ts（浅色主场景；深色 Token 见快照）
+- 基座组件: app/src/components/base/*（Page/NavBar/Card/Buttons/Fields/Tags/States/Segmented/Avatar）
+- 外壳: app/src/app/_layout.tsx、app/src/app/(tabs)/_layout.tsx、app/app.json
+- 目标页面范式: app/src/app/teacher/homeworks/edit.tsx、app/src/app/homeworks/[id]/index.tsx、app/src/app/homeworks/[id]/practice.tsx、app/src/app/lessons/[id].tsx、app/src/app/textbooks/[id].tsx、app/src/components/homework/TaskRow.tsx（读取骨架；新增页面按 PRD §4.4 线框）
+- 需求专属样式: pf004- 前缀；不改基线类。
+- 换算: 390×844 机框，RN dp 1:1；颜色原样。
+-->
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  background: #eef0f2; color: #333; -webkit-font-smoothing: antialiased;
+}
+body.has-sidebar { padding-left: 250px; }
+.sidebar {
+  position: fixed; top: 0; left: 0; bottom: 0; width: 250px;
+  background: #fff; border-right: 1px solid #e3e5e9; overflow-y: auto; z-index: 50; padding: 24px 0;
+}
+.sidebar .sb-brand { font-size: 12px; font-weight: 600; color: #9aa0a6; letter-spacing: 1px; padding: 0 20px; }
+.sidebar .sb-title { font-size: 17px; font-weight: 700; color: #1f2329; line-height: 1.4; padding: 6px 20px 4px; }
+.sidebar .sb-sub { font-size: 11px; line-height: 1.6; color: #8a8f98; padding: 0 20px 14px; border-bottom: 1px solid #f2f3f4; }
+.sidebar .sb-group { font-size: 12px; font-weight: 600; color: #8a8f98; letter-spacing: .5px; padding: 14px 20px 6px; }
+.sidebar a.sb-link {
+  display: block; padding: 6px 16px 6px 28px; font-size: 13px; line-height: 1.5;
+  color: #5b616b; text-decoration: none; border-left: 2px solid transparent;
+}
+.sidebar a.sb-link:hover { color: #C43E0A; border-left-color: #C43E0A; }
+section[id] { scroll-margin-top: 24px; }
+
+.board-header { max-width: 1320px; margin: 0 auto; padding: 40px 32px 8px; }
+.board-header .crumb { font-size: 13px; color: #8a8f98; margin-bottom: 8px; }
+.board-header h1 { font-size: 26px; font-weight: 600; color: #1f2329; margin-bottom: 8px; }
+.board-header p { font-size: 14px; line-height: 1.8; color: #5b616b; max-width: 960px; }
+.board { max-width: 1320px; margin: 0 auto; padding: 24px 32px 64px; display: flex; flex-wrap: wrap; gap: 40px 36px; align-items: flex-start; }
+.scene { width: 390px; flex: none; }
+.scene-tag { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.scene-tag .no {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: #C43E0A; color: #fff; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.scene-tag .name { font-size: 15px; font-weight: 600; color: #1f2329; }
+.scene-desc { font-size: 12px; line-height: 1.7; color: #5b616b; margin: 10px 2px 0; }
+.scene-desc b { color: #1f2329; }
+
+/* ---------- 机框与基座（来源：app/src/ui/theme.ts + components/base） ---------- */
+.phone {
+  width: 390px; height: 844px; display: flex; flex-direction: column;
+  background: var(--app-bg); border-radius: 32px; overflow: hidden; position: relative;
+  box-shadow: 0 12px 40px rgba(30, 41, 36, .14), 0 0 0 1px rgba(0, 0, 0, .04);
+  font-size: 12px; color: var(--app-ink);
+
+  /* Token：浅色主场景；深色值见文件头说明 */
+  --app-bg: #F6F5F1;
+  --app-card: #FFFFFF;
+  --app-surface2: #EFEEE9;
+  --app-surface3: #E5E3DC;
+  --app-line: rgba(33,30,27,.08);
+  --app-line-strong: rgba(33,30,27,.16);
+  --app-ink: #211E1B;
+  --app-ink2: #57524C;
+  --app-ink3: #736D65;
+  --app-accent: #C43E0A;
+  --app-on-accent: #FFFFFF;
+  --app-pos: #187A3E;
+  --app-pos-soft: rgba(24,122,62,.10);
+  --app-pending: #2568C4;
+  --app-pending-soft: rgba(37,104,196,.10);
+  --app-warn: #C4342B;
+  --app-warn-soft: rgba(196,52,43,.10);
+  --app-mask: rgba(33,28,23,.45);
+  --app-r-card: 20px;
+  --app-r-item: 18px;
+  --app-r-field: 12px;
+  --app-r-pill: 999px;
+  --app-r-dialog: 24px;
+  --app-page: 16px;
+  --app-gap: 10px;
+}
+.statusbar {
+  height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px; font-size: 11px; font-weight: 600; color: var(--app-ink);
+}
+.navbar {
+  min-height: 52px; flex: none; display: flex; align-items: center;
+  padding: 8px 16px 6px; position: relative; gap: 10px;
+}
+.navbar .nav-back {
+  flex: none; width: 44px; display: flex; align-items: center;
+  color: var(--app-ink); font-size: 30px; line-height: 32px; margin-top: -2px;
+}
+.navbar .pf004-nav-title-wrap { flex: 1; min-width: 0; text-align: center; }
+.navbar .nav-title {
+  font-size: 17px; font-weight: 600; color: var(--app-ink); letter-spacing: .2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.navbar .pf004-nav-subtitle { margin-top: 2px; font-size: 11px; color: var(--app-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.navbar .nav-action {
+  flex: none; min-width: 44px; text-align: right;
+  font-size: 13px; font-weight: 600; color: var(--app-accent);
+}
+.page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--app-page) 24px; }
+.page-body::-webkit-scrollbar { width: 0; }
+.home-indicator { height: 20px; flex: none; display: flex; align-items: center; justify-content: center; }
+.home-indicator::after { content: ''; width: 134px; height: 5px; border-radius: 999px; background: #1a1a1a; opacity: .85; }
+
+.card { background: var(--app-card); border-radius: var(--app-r-item); overflow: hidden; }
+.pf004-card-pad { padding: 14px; }
+.section-title { font-size: 16px; font-weight: 600; color: var(--app-ink); margin: 16px 0 8px; letter-spacing: .2px; }
+.section-title:first-child { margin-top: 4px; }
+.pf004-section-sub { font-size: 12px; color: var(--app-ink3); margin-top: 2px; }
+.pf004-hairline { height: 1px; background: var(--app-line); }
+.pf004-row { display: flex; align-items: center; gap: 8px; }
+.pf004-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pf004-col { display: flex; flex-direction: column; gap: 6px; }
+.pf004-muted { color: var(--app-ink3); }
+.pf004-ink2 { color: var(--app-ink2); }
+.pf004-tiny { font-size: 11px; line-height: 1.5; }
+.pf004-small { font-size: 12px; line-height: 1.5; }
+.pf004-body { font-size: 13px; line-height: 1.7; color: var(--app-ink); }
+.pf004-strong { font-weight: 600; color: var(--app-ink); }
+.pf004-center { text-align: center; }
+
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 34px; padding: 0 12px; border-radius: var(--app-r-pill);
+  border: 1px solid var(--app-line-strong); background: var(--app-card);
+  font-size: 13px; color: var(--app-ink2); white-space: nowrap;
+}
+.chip.pf004-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf004-chip-scroll { display: flex; gap: 8px; overflow: hidden; padding-bottom: 2px; }
+.tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 22px; padding: 0 8px; border-radius: 6px;
+  font-size: 11px; line-height: 1; color: var(--app-ink2); background: var(--app-surface2);
+}
+.pf004-tag-read { color: var(--app-accent); background: transparent; border: 1px solid var(--app-accent); }
+.pf004-tag-recite { color: var(--app-pos); background: transparent; border: 1px solid var(--app-pos); }
+.pf004-tag-success { color: var(--app-pos); background: var(--app-pos-soft); }
+.pf004-tag-pending { color: var(--app-pending); background: var(--app-pending-soft); }
+.pf004-tag-danger { color: var(--app-warn); background: var(--app-warn-soft); }
+.pf004-tag-muted { color: var(--app-ink3); background: var(--app-surface2); }
+.pf004-tag-solid { color: var(--app-bg); background: var(--app-ink); font-weight: 600; }
+.pf004-tag-accent { color: var(--app-accent); }
+
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 18px; border-radius: var(--app-r-pill);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.btn-primary { background: var(--app-accent); color: var(--app-on-accent); }
+.btn-secondary { background: var(--app-card); color: var(--app-ink); border: 1px solid var(--app-line-strong); }
+.btn-ghost { background: transparent; color: var(--app-accent); }
+.btn-block { flex: 1; }
+.actionbar {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 12px; background: var(--app-card);
+  border-top: 1px solid var(--app-line);
+}
+.actionbar .pf004-hint { flex: 1; font-size: 11px; line-height: 1.5; color: var(--app-ink3); }
+.actionbar .pf004-hint b { color: var(--app-ink); }
+
+/* ---------- 课本原页图（占位视觉，不是真实扫描图） ---------- */
+.pf004-page-image {
+  position: relative; overflow: hidden;
+  border-radius: var(--app-r-field); border: 1px solid #d8dfc8;
+  background: linear-gradient(135deg, #f7f4e8 0%, #eef3e3 58%, #e7efdc 100%);
+  padding: 16px 16px 18px; min-height: 196px;
+}
+.pf004-page-image.pf004-small { min-height: 132px; padding: 12px; }
+.pf004-page-image .pf004-paper-badge {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(61,74,47,.78); color: #f7f4e8;
+  font-size: 9px; font-weight: 600; letter-spacing: .3px;
+}
+.pf004-page-image .pf004-paper-head { font-size: 11px; font-weight: 700; color: #4b5d3a; letter-spacing: .5px; }
+.pf004-page-image .pf004-paper-title {
+  margin: 8px 0 14px; text-align: center;
+  font-size: 18px; font-weight: 700; color: #3d4a2f; letter-spacing: .2px;
+}
+.pf004-page-image.pf004-small .pf004-paper-title { font-size: 15px; margin: 4px 0 10px; }
+.pf004-page-image .pf004-paper-line {
+  height: 5px; margin: 7px 0; border-radius: 3px;
+  background: rgba(61,74,47,.18);
+}
+.pf004-page-image .pf004-paper-line.pf004-w90 { width: 90%; } .pf004-page-image .pf004-paper-line.pf004-w80 { width: 80%; }
+.pf004-page-image .pf004-paper-line.pf004-w65 { width: 65%; } .pf004-page-image .pf004-paper-line.pf004-w45 { width: 45%; }
+.pf004-page-image .pf004-paper-illus {
+  position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9e6c3 0%, #a9c184 55%, #7f9d5b 100%);
+  box-shadow: inset 0 0 0 1px rgba(61,74,47,.18);
+}
+.pf004-page-image .pf004-paper-illus::after {
+  content: '🌿'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 22px; opacity: .8;
+}
+.pf004-page-image .pf004-paper-content { position: relative; z-index: 1; }
+.pf004-page-image.pf004-blurred .pf004-paper-content { filter: blur(5px); opacity: .62; }
+.pf004-blur-lock {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(246,245,241,.22); color: #3d4a2f;
+}
+.pf004-blur-lock .pf004-lock { font-size: 22px; }
+.pf004-blur-lock .pf004-lock-text { font-size: 11px; font-weight: 600; }
+
+/* ---------- 段落卡片 ---------- */
+.pf004-para { padding: 13px 0; border-top: 1px solid var(--app-line); }
+.pf004-para:first-child { border-top: 0; }
+.pf004-para-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.pf004-para-no {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--app-accent); color: var(--app-on-accent);
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.pf004-para-label { font-size: 12px; color: var(--app-ink3); font-weight: 500; }
+.pf004-para-tags { margin-left: auto; display: flex; gap: 12px; }
+.pf004-para-text { font-size: 13px; line-height: 1.75; color: var(--app-ink); }
+.pf004-para.pf004-dim { opacity: .42; }
+.pf004-para-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.pf004-switch-group { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--app-ink2); white-space: nowrap; }
+.pf004-switch {
+  position: relative; width: 34px; height: 20px; border-radius: 999px;
+  background: var(--app-surface3); transition: background .15s;
+}
+.pf004-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.16);
+}
+.pf004-switch.pf004-on-read { background: var(--app-accent); }
+.pf004-switch.pf004-on-recite { background: var(--app-pos); }
+.pf004-switch.pf004-on-read::after, .pf004-switch.pf004-on-recite::after { transform: translateX(14px); }
+
+/* ---------- 课文页 ---------- */
+.pf004-unit-head { padding: 14px; }
+.pf004-unit-head .pf004-unit-kicker { font-size: 11px; font-weight: 700; color: var(--app-accent); letter-spacing: .5px; }
+.pf004-unit-head .pf004-unit-title { margin-top: 4px; font-size: 18px; font-weight: 700; color: var(--app-ink); line-height: 1.35; }
+.pf004-unit-head .pf004-unit-meta { margin-top: 6px; font-size: 12px; color: var(--app-ink3); }
+.pf004-lesson-head { padding: 14px 14px 10px; }
+.pf004-lesson-title { font-size: 15px; font-weight: 600; color: var(--app-ink); }
+.pf004-lesson-meta { margin-top: 3px; font-size: 11px; color: var(--app-ink3); }
+.pf004-lesson-body { padding: 0 14px 14px; }
+.pf004-lesson-body .pf004-page-image { margin-bottom: 4px; }
+.pf004-lesson-foot { padding: 0 14px 14px; }
+
+/* ---------- 作业详情 ---------- */
+.pf004-info-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pf004-info-card .pf004-due { font-size: 12px; color: var(--app-ink2); }
+.pf004-info-card .pf004-label { font-size: 11px; color: var(--app-ink3); }
+.pf004-info-card .pf004-requirement { font-size: 13px; line-height: 1.7; color: var(--app-ink); }
+.pf004-task-row {
+  display: flex; align-items: center; gap: 10px; min-height: 58px;
+  padding: 10px 14px; border-top: 1px solid var(--app-line);
+}
+.pf004-task-row:first-child { border-top: 0; }
+.pf004-task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf004-task-title { font-size: 14px; font-weight: 600; color: var(--app-ink); }
+.pf004-task-sub { font-size: 11px; color: var(--app-ink3); }
+.pf004-task-status { margin-left: auto; }
+.pf004-task-chev { font-size: 20px; line-height: 22px; color: var(--app-ink3); margin-top: -1px; }
+
+/* ---------- 读/背练习 ---------- */
+.pf004-progress-track { height: 6px; border-radius: 999px; background: var(--app-surface2); overflow: hidden; }
+.pf004-progress-fill { height: 100%; border-radius: 999px; background: var(--app-accent); }
+.pf004-progress-fill.pf004-recite { background: var(--app-pos); }
+.pf004-sentence-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pf004-sentence-kicker { font-size: 11px; color: var(--app-ink3); }
+.pf004-sentence-text { font-size: 18px; line-height: 28px; font-weight: 500; color: var(--app-ink); }
+.pf004-sentence-text .pf004-word-ok { color: var(--app-pos); }
+.pf004-sentence-text .pf004-word-bad { color: var(--app-warn); }
+.pf004-sentence-hidden {
+  min-height: 76px; border-radius: var(--app-r-field); background: var(--app-surface2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--app-ink3); font-size: 12px;
+}
+.pf004-sentence-hidden .pf004-lock { font-size: 20px; }
+.pf004-problem-line { font-size: 12px; line-height: 1.6; color: var(--app-warn); }
+.pf004-problem-tip { font-size: 12px; line-height: 1.6; color: var(--app-ink2); }
+.pf004-sentence-list { padding: 4px 0; }
+.pf004-sentence-row {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 8px 14px; border-top: 1px solid var(--app-line);
+}
+.pf004-sentence-row:first-child { border-top: 0; }
+.pf004-sentence-row.pf004-active { background: var(--app-surface2); }
+.pf004-sentence-seq { flex: none; width: 20px; font-size: 11px; color: var(--app-ink3); }
+.pf004-sentence-preview { flex: 1; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--app-ink); }
+.pf004-sentence-preview.pf004-hidden { color: var(--app-ink3); }
+.pf004-para-tab-row { display: flex; gap: 8px; margin: 10px 0; }
+.pf004-para-tab {
+  flex: 1; min-height: 34px; border-radius: var(--app-r-pill);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--app-ink2); background: var(--app-card);
+  border: 1px solid var(--app-line-strong);
+}
+.pf004-para-tab.pf004-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-note {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: var(--app-r-field);
+  background: var(--app-surface2); color: var(--app-ink2); font-size: 11px; line-height: 1.6;
+}
+.pf004-note b { color: var(--app-ink); }
+
+/* ---------- 发布作业 ---------- */
+.pf004-summary-card {
+  padding: 12px 14px; border-radius: var(--app-r-item);
+  background: var(--app-ink); color: var(--app-bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.pf004-summary-card .pf004-sum-main { font-size: 13px; font-weight: 600; }
+.pf004-summary-card .pf004-sum-sub { margin-top: 2px; font-size: 11px; opacity: .7; }
+.pf004-summary-card .pf004-sum-link { font-size: 11px; color: #FFD9C7; }
+.pf004-fixed-classes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf004-edit-warning {
+  display: flex; gap: 8px; padding: 10px 12px; border-radius: var(--app-r-field);
+  background: var(--app-warn-soft); color: var(--app-warn); font-size: 11px; line-height: 1.6;
+}
+.pf004-edit-warning b { font-weight: 700; }
+.pf004-publish-hint { padding: 8px 0 0; font-size: 11px; color: var(--app-ink3); line-height: 1.6; }
+
+/* ---------- 发布页固定汇总、表单与开卷背开关 ---------- */
+.pf004-sticky { flex: none; padding: 0 var(--app-page) 8px; background: var(--app-bg); }
+.pf004-form-card { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pf004-field { display: flex; flex-direction: column; gap: 6px; }
+.pf004-field-label { font-size: 12px; font-weight: 500; color: var(--app-ink3); }
+.pf004-required { color: var(--app-accent); }
+.pf004-field-box {
+  min-height: 46px; border-radius: var(--app-r-field); background: var(--app-surface2);
+  padding: 13px 12px; font-size: 14px; line-height: 20px; color: var(--app-ink);
+}
+.pf004-field-multiline { min-height: 84px; }
+.pf004-field-count { font-size: 11px; color: var(--app-ink3); text-align: right; }
+.pf004-field-row { display: flex; gap: 10px; }
+.pf004-switch-row { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.pf004-switch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf004-switch-title { font-size: 14px; font-weight: 600; color: var(--app-ink); }
+.pf004-switch-desc { font-size: 11px; line-height: 1.6; color: var(--app-ink3); }
+
+/* ---------- 状态样例 ---------- */
+.pf004-state-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px; }
+.pf004-state-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--app-surface2); color: var(--app-ink3); font-size: 17px;
+}
+.pf004-state-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf004-state-title { font-size: 14px; font-weight: 600; color: var(--app-ink); line-height: 1.4; }
+.pf004-state-desc { font-size: 11px; color: var(--app-ink3); line-height: 1.6; }
+.pf004-state-btn { align-self: flex-start; min-height: 34px; padding: 0 14px; font-size: 13px; margin-top: 6px; }
+.pf004-spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--app-surface3); border-top-color: var(--app-accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 深色模式说明：本原型以浅色主场景呈现；深色 Token 见 app/src/ui/theme.ts，
+   深色下卡片 #1B1A1E、底色 #131214、强调色 #FF8A3D。 */
+/* =========================================================================
+   REQ-004 用户使用 — 需求专属样式（pf004-）
+   基线：app/src/ui/theme.ts + app/src/components/base（见基线快照）
+   新增页面：老师发布/查看/批改/报表；学生跟读页三模式、分数报告、其它作业
+   ========================================================================= */
+
+/* ---------- 原页 + 段框 ---------- */
+.pf004-sheet {
+  position: relative; overflow: hidden;
+  border-radius: 12px; border: 1px solid #d8dfc8;
+  background: linear-gradient(160deg, #fbf9ef 0%, #f4f6ea 100%);
+  padding: 12px 12px 14px; min-height: 300px;
+}
+.pf004-sheet.pf004-small { min-height: 156px; padding: 9px 9px 10px; }
+.pf004-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 8px; font-weight: 600; color: #6b7757; letter-spacing: .3px;
+}
+.pf004-sheet-title {
+  margin: 4px 0 8px; text-align: center;
+  font-size: 16px; font-weight: 700; color: #3d4a2f; letter-spacing: .2px;
+}
+.pf004-sheet.pf004-small .pf004-sheet-title { font-size: 11px; margin: 2px 0 5px; }
+.pf004-sec {
+  position: relative; border: 1.5px dashed rgba(196,62,10,.55);
+  border-radius: 10px; padding: 7px 8px 6px; margin: 6px 0;
+  background: rgba(255,255,255,.38);
+}
+.pf004-sheet.pf004-small .pf004-sec { padding: 5px 6px; margin: 4px 0; border-radius: 8px; }
+.pf004-sec.pf004-sec-off { border-style: solid; border-color: rgba(33,30,27,.12); opacity: .5; background: rgba(255,255,255,.2); }
+.pf004-sec.pf004-sec-read { border-color: rgba(196,62,10,.62); background: rgba(196,62,10,.045); }
+.pf004-sec.pf004-sec-recite { border-color: rgba(24,122,62,.62); background: rgba(24,122,62,.045); }
+.pf004-sec-head { display: flex; align-items: center; gap: 5px; min-height: 16px; }
+.pf004-sec-label {
+  flex: none; width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #4b5d3a; color: #fff; font-size: 9px; font-weight: 700;
+}
+.pf004-sheet.pf004-small .pf004-sec-label { width: 14px; height: 14px; font-size: 7px; }
+.pf004-sec-title { font-size: 10px; font-weight: 700; color: #3d4a2f; white-space: nowrap; }
+.pf004-sheet.pf004-small .pf004-sec-title { font-size: 8px; }
+.pf004-sec-text { margin-top: 3px; font-size: 8.5px; line-height: 1.45; color: #3d4a2f; }
+.pf004-sheet.pf004-small .pf004-sec-text { font-size: 7px; line-height: 1.35; }
+.pf004-sec-illus {
+  position: absolute; right: 7px; bottom: 6px; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  background: radial-gradient(circle at 35% 30%, #e7f0d7 0%, #c5d9a8 60%, #9bb878 100%);
+  box-shadow: inset 0 0 0 1px rgba(61,74,47,.14); opacity: .9;
+}
+.pf004-sheet.pf004-small .pf004-sec-illus { width: 18px; height: 18px; font-size: 10px; }
+.pf004-sec-toggles { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 7.5px; color: #57524C; }
+.pf004-mini-switch {
+  position: relative; width: 24px; height: 14px; border-radius: 999px; background: var(--app-surface3);
+}
+.pf004-mini-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15);
+}
+.pf004-mini-switch.pf004-on-read { background: var(--app-accent); }
+.pf004-mini-switch.pf004-on-recite { background: var(--app-pos); }
+.pf004-mini-switch.pf004-on-read::after, .pf004-mini-switch.pf004-on-recite::after { transform: translateX(10px); }
+.pf004-mini-tag {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 16px;
+  padding: 0 5px; border-radius: 5px; font-size: 7.5px; line-height: 1;
+  color: var(--app-ink3); background: var(--app-surface2); white-space: nowrap;
+}
+.pf004-mini-tag.pf004-read { color: var(--app-accent); background: transparent; border: 1px solid var(--app-accent); }
+.pf004-mini-tag.pf004-recite { color: var(--app-pos); background: transparent; border: 1px solid var(--app-pos); }
+.pf004-mini-tag.pf004-off { color: var(--app-ink3); background: var(--app-surface2); }
+.pf004-page-caption { margin-top: 4px; font-size: 9px; color: var(--app-ink3); line-height: 1.4; }
+
+/* ---------- 跟读页模式 tab ---------- */
+.pf004-mode-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
+.pf004-mode-tab {
+  flex: 1; min-height: 38px; border-radius: 12px; border: 1px solid var(--app-line-strong);
+  background: var(--app-card); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 1px; font-size: 12px; color: var(--app-ink2); line-height: 1.2;
+}
+.pf004-mode-tab.pf004-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-mode-badge { font-size: 8.5px; opacity: .72; font-weight: 400; }
+.pf004-mode-tab.pf004-active .pf004-mode-badge { opacity: .8; }
+
+/* ---------- 指标 / 记录 ---------- */
+.pf004-metric-row { display: flex; gap: 6px; margin-top: 6px; }
+.pf004-metric {
+  flex: 1; border-radius: 10px; background: var(--app-surface2); padding: 7px 6px; text-align: center;
+}
+.pf004-metric-label { font-size: 9px; color: var(--app-ink3); line-height: 1.3; }
+.pf004-metric-value { margin-top: 2px; font-size: 15px; font-weight: 700; color: var(--app-ink); line-height: 1.2; }
+.pf004-metric-value.pf004-accent { color: var(--app-accent); }
+.pf004-metric-value.pf004-pos { color: var(--app-pos); }
+.pf004-metric-unit { font-size: 9px; font-weight: 500; color: var(--app-ink3); margin-left: 1px; }
+.pf004-banner {
+  margin: 7px 0; padding: 8px 10px; border-radius: 10px;
+  background: var(--app-pos-soft); color: var(--app-pos); font-size: 10.5px; line-height: 1.5;
+}
+.pf004-banner.pf004-warn { background: var(--app-warn-soft); color: var(--app-warn); }
+.pf004-banner b { font-weight: 700; }
+.pf004-record { padding: 8px 0; border-top: 1px solid var(--app-line); }
+.pf004-record:first-child { border-top: 0; }
+.pf004-record-head { display: flex; align-items: center; gap: 6px; }
+.pf004-record-title { font-size: 11px; color: var(--app-ink2); }
+.pf004-record-score { font-size: 15px; font-weight: 700; color: var(--app-ink); }
+.pf004-record-score.pf004-pos { color: var(--app-pos); }
+.pf004-record-score.pf004-warn { color: var(--app-warn); }
+.pf004-record-state { margin-left: auto; }
+.pf004-record-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pf004-small-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--app-line-strong); background: var(--app-card);
+  font-size: 10.5px; color: var(--app-ink2); white-space: nowrap;
+}
+.pf004-small-btn.pf004-primary { border-color: var(--app-accent); color: var(--app-accent); }
+.pf004-score-pill {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; padding: 0 9px; border-radius: 999px;
+  background: var(--app-surface2); font-size: 10px; color: var(--app-ink2);
+}
+.pf004-score-pill b { color: var(--app-ink); font-size: 12px; }
+
+/* ---------- 分数报告 ---------- */
+.pf004-report-card { padding: 14px; }
+.pf004-report-total { text-align: center; padding: 4px 0 2px; }
+.pf004-report-total-num { font-size: 42px; line-height: 1; font-weight: 700; color: var(--app-accent); letter-spacing: -1px; }
+.pf004-report-total-label { margin-top: 3px; font-size: 9.5px; color: var(--app-ink3); }
+.pf004-report-dims { display: flex; gap: 6px; margin-top: 10px; }
+.pf004-dim { flex: 1; border-radius: 10px; background: var(--app-surface2); padding: 7px 4px; text-align: center; }
+.pf004-dim-value { font-size: 15px; font-weight: 700; color: var(--app-ink); line-height: 1.2; }
+.pf004-dim-label { font-size: 9px; color: var(--app-ink3); margin-top: 1px; }
+.pf004-report-note { margin-top: 8px; font-size: 9.5px; line-height: 1.5; color: var(--app-ink3); }
+.pf004-report-section { margin-top: 10px; }
+.pf004-report-row { padding: 7px 0; border-top: 1px solid var(--app-line); }
+.pf004-report-row:first-child { border-top: 0; }
+.pf004-report-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--app-ink); }
+.pf004-report-meta .pf004-report-score { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--app-ink); }
+.pf004-report-sentence { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf004-details { margin-top: 4px; }
+.pf004-details summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px;
+  font-size: 9.5px; color: var(--app-ink3); padding: 2px 0;
+}
+.pf004-details summary::-webkit-details-marker { display: none; }
+.pf004-details summary .pf004-chev { transition: transform .15s; font-size: 10px; }
+.pf004-details[open] summary .pf004-chev { transform: rotate(90deg); }
+.pf004-report-detail {
+  margin-top: 5px; padding: 8px; border-radius: 10px; background: var(--app-surface2);
+  font-size: 10px; line-height: 1.5; color: var(--app-ink2);
+}
+.pf004-word-row, .pf004-phone-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.pf004-word { min-width: 52px; color: var(--app-ink); font-weight: 500; }
+.pf004-word-score { margin-left: auto; color: var(--app-ink2); }
+.pf004-word-score.pf004-ok { color: var(--app-pos); }
+.pf004-word-score.pf004-bad { color: var(--app-warn); }
+.pf004-phone-label { min-width: 52px; color: var(--app-ink); }
+.pf004-phone-score { margin-left: auto; color: var(--app-ink2); }
+.pf004-report-divider { height: 1px; background: var(--app-line); margin: 6px 0; }
+
+/* ---------- 其它作业 ---------- */
+.pf004-other-head { display: flex; align-items: center; gap: 6px; }
+.pf004-other-title { font-size: 13px; font-weight: 600; color: var(--app-ink); }
+.pf004-other-note { margin-top: 4px; font-size: 10px; line-height: 1.5; color: var(--app-ink3); }
+.pf004-upload {
+  margin-top: 6px; min-height: 72px; border-radius: 12px; border: 1px dashed var(--app-line-strong);
+  background: var(--app-surface2); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; font-size: 11px; color: var(--app-ink2);
+}
+.pf004-upload span { font-size: 9px; color: var(--app-ink3); }
+.pf004-attach-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pf004-attach {
+  position: relative; width: 58px; height: 58px; border-radius: 10px;
+  border: 1px solid rgba(61,74,47,.18); background: linear-gradient(145deg, #f7f4e8, #e7efdc);
+  display: flex; align-items: center; justify-content: center; font-size: 16px; color: #4b5d3a;
+}
+.pf004-attach span {
+  position: absolute; left: 4px; bottom: 3px; font-size: 7.5px; color: #4b5d3a; opacity: .8;
+}
+.pf004-grade-row { display: flex; gap: 8px; margin-top: 6px; }
+.pf004-grade-choice {
+  flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--app-line-strong);
+  background: var(--app-card); display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--app-ink2);
+}
+.pf004-grade-choice.pf004-pass { border-color: var(--app-pos); color: var(--app-pos); background: var(--app-pos-soft); font-weight: 600; }
+.pf004-grade-choice.pf004-fail { border-color: var(--app-warn); color: var(--app-warn); background: var(--app-warn-soft); font-weight: 600; }
+.pf004-stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
+.pf004-stat { border-radius: 10px; background: var(--app-surface2); padding: 7px 8px; }
+.pf004-stat-value { font-size: 16px; font-weight: 700; color: var(--app-ink); line-height: 1.2; }
+.pf004-stat-label { font-size: 9px; color: var(--app-ink3); margin-top: 1px; }
+.pf004-tag-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pf004-tag-pick .chip { min-height: 28px; padding: 0 10px; font-size: 11px; }
+.pf004-tag-pick .chip.pf004-active { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+
+/* ---------- 其它/状态/说明 ---------- */
+.pf004-inline-hint { margin-top: 5px; font-size: 9.5px; line-height: 1.5; color: var(--app-ink3); }
+.pf004-scene-note {
+  background: var(--app-card); border-radius: 18px; padding: 16px;
+  font-size: 11px; line-height: 1.75; color: var(--app-ink2);
+}
+.pf004-scene-note h3 { font-size: 13px; font-weight: 700; color: var(--app-ink); margin-bottom: 6px; }
+.pf004-scene-note b { color: var(--app-ink); }
+.pf004-scene-note ul { padding-left: 16px; margin: 4px 0 8px; }
+.pf004-scene-note li { margin: 2px 0; }
+.pf004-scene-note .pf004-kv { display: flex; gap: 8px; font-size: 10.5px; }
+.pf004-scene-note .pf004-kv span:first-child { flex: none; width: 82px; color: var(--app-ink3); }
+
+/* 背诵遮罩 */
+.pf004-sheet.pf004-blurred .pf004-sheet-content { filter: blur(4px); opacity: .55; }
+.pf004-sheet-lock {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; text-align: center;
+  background: rgba(246,245,241,.35); color: #3d4a2f; font-size: 10px; font-weight: 600;
+}
+.pf004-sheet-lock .pf004-lock-icon { font-size: 20px; }
+/* =========================================================================
+   REQ-004 课本视角：整页阅读、左右翻页、页内选块
+   ========================================================================= */
+
+.pf004-viewer {
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column;
+  background: #fbf9ef;
+}
+.pf004-viewer-stage {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 0; display: block; background: #fbf9ef;
+}
+.pf004-viewer-stage::-webkit-scrollbar { width: 0; }
+.pf004-book-page {
+  position: relative; width: 100%; min-height: 100%;
+  background: #fbf9ef; padding: 16px 16px 48px;
+  display: flex; flex-direction: column;
+}
+.pf004-book-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 9px; font-weight: 600; color: #66764f; letter-spacing: .4px;
+}
+.pf004-book-lesson-row { text-align: center; margin: 7px 0 10px; }
+.pf004-book-lesson {
+  display: inline-block; padding: 4px 18px; border-radius: 999px;
+  background: #6d5b9d; color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .2px;
+}
+.pf004-book-page.pf004-page5 .pf004-book-lesson { background: #6d5b9d; opacity: .9; }
+.pf004-book-sec {
+  position: relative; border: 1.5px dashed rgba(196,62,10,.5);
+  border-radius: 10px; padding: 9px 10px; margin: 9px 0;
+  background: rgba(255,255,255,.38);
+  display: flex; flex-direction: column; flex: 1 1 auto;
+}
+.pf004-book-sec.pf004-selected {
+  border-style: solid; border-color: var(--app-accent);
+  background: rgba(196,62,10,.055); box-shadow: 0 0 0 2px rgba(196,62,10,.08);
+}
+.pf004-book-sec.pf004-off { border-style: solid; border-color: rgba(33,30,27,.12); opacity: .5; background: rgba(255,255,255,.2); }
+.pf004-book-sec-head { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.pf004-book-label {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #6d5b9d; color: #fff; font-size: 11px; font-weight: 700;
+}
+.pf004-book-title { font-size: 13px; font-weight: 700; color: #3d4a2f; white-space: nowrap; }
+.pf004-book-audio { font-size: 11px; margin-left: 1px; }
+.pf004-book-mark {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 20px; padding: 0 6px; border-radius: 5px;
+  border: 1px solid var(--app-accent); color: var(--app-accent);
+  font-size: 9px; font-weight: 600; white-space: nowrap;
+}
+.pf004-book-mark.pf004-mark-recite { border-color: var(--app-pos); color: var(--app-pos); }
+.pf004-book-mark.pf004-mark-both { border-color: var(--app-pos); color: var(--app-pos); background: var(--app-pos-soft); }
+.pf004-book-body { position: relative; flex: 1; display: flex; flex-direction: column; }
+.pf004-book-text { margin-top: 6px; font-size: 11px; line-height: 1.65; color: #3d4a2f; }
+.pf004-book-text .pf004-speaker { color: #2f7f8a; font-weight: 600; }
+.pf004-book-text .pf004-role { color: #6d5b9d; font-weight: 600; }
+.pf004-book-illus {
+  margin-top: 8px; height: 90px; flex: 1; min-height: 90px; border-radius: 8px;
+  background: linear-gradient(135deg, #f2ecd8 0%, #e4edda 60%, #d8e6cd 100%);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 36px; color: #4b5d3a; opacity: .95;
+  box-shadow: inset 0 0 0 1px rgba(61,74,47,.1);
+}
+.pf004-book-page.pf004-page5 .pf004-book-illus { height: 60px; min-height: 60px; font-size: 24px; }
+.pf004-book-page.pf004-compact .pf004-book-illus { min-height: 60px; }
+.pf004-book-pagefoot {
+  position: absolute; bottom: 14px; right: 18px;
+  font-size: 10px; color: #6b7757; font-weight: 600;
+}
+.pf004-book-cover {
+  position: absolute; inset: 0; z-index: 3; border-radius: 9px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding-top: 24px; gap: 4px; background: rgba(246,245,241,.62); color: #3d4a2f;
+  font-size: 11px; font-weight: 600; text-align: center;
+}
+.pf004-book-cover .pf004-lock-icon { font-size: 22px; }
+.pf004-book-covered .pf004-book-text, .pf004-book-covered .pf004-book-illus { filter: blur(4px); opacity: .52; }
+
+/* 页脚页码：当前页 / 总页，左下角，不占一整条 */
+.pf004-page-indicator {
+  position: sticky; bottom: 12px; z-index: 3;
+  width: max-content; margin-left: 16px;
+  display: flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  background: rgba(251,249,239,.86); color: #6b7757;
+  font-size: 10px; font-weight: 500; letter-spacing: .2px;
+}
+.pf004-page-indicator .pf004-page-arrow { font-size: 14px; line-height: 1; opacity: .65; }
+.pf004-tap-hint {
+  position: absolute; left: 50%; bottom: 38px; transform: translateX(-50%); z-index: 4;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(255,255,255,.94); color: var(--app-accent);
+  border: 1px solid rgba(196,62,10,.22);
+  box-shadow: 0 6px 18px rgba(33,30,27,.12);
+  font-size: 10px; font-weight: 600; white-space: nowrap;
+}
+
+/* 点块后从底部弹出的操作栏 */
+.pf004-action-sheet {
+  position: absolute; left: 12px; right: 12px; bottom: 38px; z-index: 6;
+  min-height: 0; border: 0; overflow: visible;
+  padding: 7px 12px 10px;
+  background: rgba(255,255,255,.98);
+  border-radius: 18px;
+  box-shadow: 0 14px 34px rgba(33,30,27,.22);
+}
+.pf004-sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--app-surface3); margin: 0 auto 6px; }
+.pf004-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pf004-sheet-title { font-size: 14px; font-weight: 600; color: var(--app-ink); line-height: 1.3; }
+.pf004-sheet-sub { margin-top: 2px; font-size: 10px; line-height: 1.4; color: var(--app-ink3); }
+.pf004-sheet-score { flex: none; font-size: 22px; font-weight: 700; color: var(--app-accent); line-height: 1; }
+.pf004-sheet-modes { display: flex; align-items: center; gap: 4px; margin: 6px 0; }
+.pf004-sheet-mode {
+  flex: 1; min-height: 26px; border-radius: 999px; background: var(--app-surface2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; color: var(--app-ink3);
+}
+.pf004-sheet-mode.pf004-active { background: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-sheet-link { flex: none; margin-left: 4px; font-size: 9px; color: var(--app-accent); white-space: nowrap; }
+.pf004-auto-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pf004-auto-label { font-size: 11px; font-weight: 500; color: var(--app-ink); }
+.pf004-switch {
+  position: relative; width: 34px; height: 20px; border-radius: 999px;
+  background: var(--app-surface3);
+}
+.pf004-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.16);
+}
+.pf004-switch.pf004-on { background: var(--app-pos); }
+.pf004-switch.pf004-on::after { transform: translateX(14px); }
+.pf004-auto-hint { margin-left: auto; font-size: 9px; color: var(--app-ink3); white-space: nowrap; }
+.pf004-countdown { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.pf004-countdown-track { flex: 1; height: 4px; border-radius: 999px; background: var(--app-surface2); overflow: hidden; }
+.pf004-countdown-fill { height: 100%; border-radius: 999px; background: var(--app-accent); }
+.pf004-countdown-time { flex: none; font-size: 10px; font-weight: 600; color: var(--app-accent); }
+.pf004-rec-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--app-warn); }
+.pf004-rec-text { font-size: 9px; color: var(--app-ink3); white-space: nowrap; }
+.pf004-sheet-actions { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.pf004-sheet-actions .btn { min-height: 36px; font-size: 12px; }
+
+/* 第 5 页 C 的四组人物 */
+.pf004-book-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+.pf004-book-group {
+  position: relative; border-radius: 7px; background: #eef4fb;
+  border: 1px solid rgba(60,90,120,.12); padding: 5px 4px 4px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+}
+.pf004-book-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6e6d2 0%, #dcc3a6 60%, #c2a585 100%);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.pf004-book-group-name { font-size: 8px; color: #3d4a2f; line-height: 1.2; text-align: center; }
+.pf004-book-instruction { margin-top: auto; padding-top: 6px; font-size: 9px; color: #6b7757; }
+.pf004-book-group .pf004-num-circle {
+  position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
+  width: 12px; height: 12px; border-radius: 50%; background: #fff;
+  border: 1px solid rgba(60,90,120,.18); font-size: 7px; color: #3d4a2f;
+  display: flex; align-items: center; justify-content: center;
+}
+.pf004-book-dialog {
+  margin-top: 6px; font-size: 10.5px; line-height: 1.5; color: #3d4a2f;
+  background: #fff; border: 1px solid rgba(60,90,120,.14); border-radius: 8px;
+  padding: 7px 9px;
+}
+.pf004-book-dialog + .pf004-book-dialog { margin-top: 4px; margin-left: 18px; }
+
+/* 翻页条 */
+.pf004-pagebar {
+  flex: none; height: 40px; background: #2b2b2b; color: #f5f2ea;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px; font-size: 10px;
+}
+.pf004-pagebar .pf004-page-arrow { font-size: 17px; line-height: 1; color: #f5f2ea; opacity: .9; }
+.pf004-pagebar .pf004-page-num { font-size: 9.5px; letter-spacing: .4px; }
+.pf004-pagebar .pf004-page-hint { font-size: 8px; opacity: .55; }
+
+/* 页底操作面板 */
+.pf004-sheet-panel {
+  flex: none; background: var(--app-card); border-radius: 18px 18px 0 0;
+  padding: 7px 14px 10px; box-shadow: 0 -5px 18px rgba(33,30,27,.09);
+  max-height: 305px; overflow-y: auto;
+}
+.pf004-sheet-panel::-webkit-scrollbar { width: 0; }
+.pf004-sheet-panel.pf004-panel-tall { max-height: 336px; }
+.pf004-panel-handle { width: 34px; height: 4px; border-radius: 999px; background: var(--app-surface3); margin: 0 auto 6px; }
+.pf004-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pf004-panel-title { font-size: 13px; font-weight: 600; color: var(--app-ink); line-height: 1.3; }
+.pf004-panel-sub { margin-top: 2px; font-size: 9px; line-height: 1.45; color: var(--app-ink3); }
+.pf004-panel-tabs { display: flex; gap: 6px; margin: 6px 0 5px; }
+.pf004-panel-tab {
+  flex: 1; min-height: 30px; border-radius: 999px; border: 1px solid var(--app-line-strong);
+  background: var(--app-card); display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; color: var(--app-ink2);
+}
+.pf004-panel-tab.pf004-active { background: var(--app-ink); border-color: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-sel-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.pf004-sel-chip {
+  display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 0 7px;
+  border-radius: 6px; background: var(--app-surface2); font-size: 8.5px; color: var(--app-ink2);
+}
+.pf004-sel-chip b { color: var(--app-ink); }
+.pf004-sel-chip.pf004-read { background: rgba(196,62,10,.09); color: var(--app-accent); }
+.pf004-sel-chip.pf004-recite { background: var(--app-pos-soft); color: var(--app-pos); }
+.pf004-panel-actions { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+.pf004-panel-actions .btn { min-height: 36px; font-size: 12px; }
+.pf004-panel-hint { margin-top: 5px; font-size: 8.5px; line-height: 1.45; color: var(--app-ink3); }
+
+/* 跟读/朗读/背诵面板 */
+.pf004-practice-sub { margin-top: 4px; font-size: 9.5px; color: var(--app-ink3); line-height: 1.45; }
+.pf004-practice-current {
+  margin-top: 4px; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--app-ink);
+}
+.pf004-practice-current .pf004-speaker { font-size: 10px; color: #2f7f8a; display: block; margin-bottom: 1px; }
+.pf004-practice-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pf004-practice-actions .btn { min-height: 36px; font-size: 12px; }
+.pf004-practice-progress { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pf004-practice-progress .pf004-progress-track { flex: 1; }
+.pf004-practice-progress .pf004-progress-label { font-size: 9px; color: var(--app-ink3); white-space: nowrap; }
+.pf004-practice-score { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.pf004-practice-score .pf004-score-num { font-size: 24px; font-weight: 700; color: var(--app-accent); line-height: 1; }
+.pf004-practice-score .pf004-score-label { font-size: 9px; color: var(--app-ink3); line-height: 1.4; }
+.pf004-practice-nav { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.pf004-practice-nav .pf004-small-btn { flex: 1; }
+.pf004-mini-records { display: flex; gap: 5px; margin-top: 5px; }
+.pf004-mini-record {
+  flex: 1; border-radius: 7px; background: var(--app-surface2); padding: 5px 6px;
+  font-size: 8.5px; color: var(--app-ink2); line-height: 1.4;
+}
+.pf004-mini-record b { display: block; font-size: 11px; color: var(--app-ink); }
+.pf004-mini-record.pf004-ok b { color: var(--app-pos); }
+.pf004-mini-record.pf004-bad b { color: var(--app-warn); }
+/* ---------- 通用色值工具 ---------- */
+.pf004-accent { color: var(--app-accent); }
+.pf004-pos { color: var(--app-pos); }
+.pf004-warn { color: var(--app-warn); }
+
+/* ---------- 学生主页：课本预览 + 作业列表 ---------- */
+.pf004-home-avatar {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--app-ink); color: var(--app-bg);
+  font-size: 13px; font-weight: 600;
+}
+.pf004-home-hero { padding: 4px 2px 12px; }
+.pf004-home-hello { font-size: 22px; font-weight: 700; color: var(--app-ink); letter-spacing: .2px; }
+.pf004-home-sub { margin-top: 4px; font-size: 11.5px; line-height: 1.5; color: var(--app-ink3); }
+.pf004-home-section { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px; }
+.pf004-home-title { font-size: 15px; font-weight: 600; color: var(--app-ink); }
+.pf004-home-more { font-size: 11px; color: var(--app-accent); }
+.pf004-book-preview-card { display: flex; gap: 12px; padding: 14px; align-items: center; }
+.pf004-preview-pages { flex: none; display: flex; gap: 4px; }
+.pf004-preview-page {
+  position: relative; width: 52px; height: 70px; border-radius: 4px; overflow: hidden;
+  background: linear-gradient(160deg, #fbf9ef 0%, #f4f6ea 100%);
+  border: 1px solid #d8dfc8; padding: 7px 5px;
+}
+.pf004-preview-page::before {
+  content: ''; display: block; width: 70%; height: 3px; border-radius: 2px;
+  background: rgba(61,74,47,.22);
+}
+.pf004-preview-page::after {
+  content: ''; display: block; width: 90%; height: 2px; margin-top: 3px; border-radius: 2px;
+  background: rgba(61,74,47,.12);
+  box-shadow: 0 5px 0 rgba(61,74,47,.12), 0 10px 0 rgba(61,74,47,.12), 0 15px 0 rgba(61,74,47,.12);
+}
+.pf004-preview-page span { position: absolute; bottom: 3px; right: 5px; font-size: 6px; color: #6b7757; }
+.pf004-preview-main { flex: 1; min-width: 0; }
+.pf004-preview-kicker { font-size: 9.5px; color: var(--app-ink3); }
+.pf004-preview-title { margin-top: 2px; font-size: 16px; font-weight: 600; color: var(--app-ink); }
+.pf004-preview-sub { margin-top: 3px; font-size: 10.5px; line-height: 1.45; color: var(--app-ink3); }
+.pf004-preview-btn { margin-top: 8px; min-height: 34px; padding: 0 14px; font-size: 11.5px; }
+.pf004-hw-list { overflow: hidden; }
+.pf004-hw-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--app-line); }
+.pf004-hw-row:first-child { border-top: 0; }
+.pf004-hw-icon {
+  flex: none; width: 30px; height: 30px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; background: var(--app-surface2); color: var(--app-ink2);
+}
+.pf004-hw-icon.pf004-read { color: var(--app-accent); background: rgba(196,62,10,.08); }
+.pf004-hw-icon.pf004-recite { color: var(--app-pos); background: var(--app-pos-soft); }
+.pf004-hw-main { flex: 1; min-width: 0; }
+.pf004-hw-title { font-size: 13px; font-weight: 600; color: var(--app-ink); line-height: 1.35; }
+.pf004-hw-sub { margin-top: 2px; font-size: 10px; line-height: 1.4; color: var(--app-ink3); }
+.pf004-hw-go { flex: none; font-size: 9px; color: var(--app-accent); }
+.pf004-tabbar {
+  flex: none; height: 54px; display: flex; border-top: 1px solid var(--app-line);
+  background: var(--app-card);
+}
+.pf004-tabbar-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font-size: 9px; color: var(--app-ink3);
+}
+.pf004-tabbar-item.pf004-active { color: var(--app-accent); font-weight: 600; }
+.pf004-tabbar-icon { font-size: 15px; line-height: 1; }
+
+/* ---------- 课本上的浮动操作条 ---------- */
+.pf004-dock {
+  position: absolute; left: 12px; right: 12px; bottom: 50px; z-index: 6;
+  padding: 7px 9px;
+  background: rgba(255,255,255,.94);
+  border: 1px solid rgba(33,30,27,.08);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(33,30,27,.16);
+  backdrop-filter: blur(10px);
+}
+.pf004-dock-modes { display: flex; align-items: center; gap: 4px; }
+.pf004-dock-mode {
+  flex: 1; min-height: 24px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--app-ink3); background: var(--app-surface2);
+}
+.pf004-dock-mode.pf004-active { background: var(--app-ink); color: var(--app-bg); font-weight: 600; }
+.pf004-dock-link { flex: none; margin-left: 4px; font-size: 9px; color: var(--app-accent); white-space: nowrap; }
+.pf004-dock-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pf004-dock-status {
+  flex: none; min-width: 58px; padding-left: 2px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+}
+.pf004-dock-status b { font-size: 18px; font-weight: 700; color: var(--app-accent); line-height: 1; }
+.pf004-dock-status span { font-size: 8.5px; color: var(--app-ink3); line-height: 1.2; white-space: nowrap; }
+.pf004-dock-btn {
+  flex: 1; min-height: 34px; border-radius: 999px;
+  border: 1px solid var(--app-line-strong); background: var(--app-card);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--app-ink2); white-space: nowrap;
+}
+.pf004-dock-btn.pf004-rec {
+  background: var(--app-accent); border-color: var(--app-accent);
+  color: var(--app-on-accent); font-weight: 600;
+}
+.pf004-book-current {
+  background: rgba(255,211,77,.5);
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: inset 0 -1px 0 rgba(196,62,10,.5);
+}
+
+</style>
+</head>
+<body class="has-sidebar">
+<aside class="sidebar">
+  <div class="sb-brand">APP 原型画板</div>
+  <div class="sb-title">REQ-004 用户使用</div>
+  <div class="sb-sub">APP（zizi英语）HTML 设计稿<br>390 × 844 · 浅色主场景</div>
+  <div class="sb-group">老师端</div>
+  <a class="sb-link" href="#t1">T1 · 发布作业（第4页选块）</a>
+  <a class="sb-link" href="#t1b">T1b · 其它作业配置</a>
+  <a class="sb-link" href="#t1c">T1c · 翻到第5页</a>
+  <a class="sb-link" href="#t2">T2 · 读/背报告与改分</a>
+  <a class="sb-link" href="#t3">T3 · 其它批改与报表</a>
+  <div class="sb-group">学生端</div>
+  <a class="sb-link" href="#s1">S1 · 学生主页（预览+作业）</a>
+  <a class="sb-link" href="#s2">S2 · 跟读页 · 点块操作栏</a>
+  <a class="sb-link" href="#s2b">S2b · 跟读页 · 默认全屏</a>
+  <a class="sb-link" href="#s3">S3 · 跟读页 · 朗读自动提交</a>
+  <a class="sb-link" href="#s4">S4 · 跟读页 · 背诵自动提交</a>
+  <a class="sb-link" href="#s5">S5 · 跟读页 · 已自动提交</a>
+  <a class="sb-link" href="#s6">S6 · 分数报告</a>
+  <a class="sb-link" href="#s7">S7 · 其它提交（0 附件）</a>
+  <a class="sb-link" href="#s8">S8 · 其它已批改</a>
+  <div class="sb-group">状态</div>
+  <a class="sb-link" href="#s9">S9 · 加载/空/错/权限</a>
+  <div class="sb-group">说明</div>
+  <a class="sb-link" href="#s10">S10 · 基线与口径</a>
+</aside>
+
+<div class="board-header">
+  <div class="crumb">REQ-004 用户使用 / APP</div>
+  <h1>用户使用 — APP 设计稿</h1>
+  <p>完全按课本视角：老师发布时一页课本占满屏幕，左右翻页，段框直接画在课本页上，按“第 4 页 · A 块”选读/背；学生主页不进课本，提供课本预览/跟读入口和作业列表，点作业直接进对应跟读页。跟读/朗读/背诵时课本整页保留，左右滑翻页，左下角默认当前页/总页；点块从底部弹出操作栏；自动提交按范读时长倒计时。<br>示例：Unit 1 Lesson 1，第 4 页 A/B、第 5 页 C/D；第 4 页 A 读、B 读+背，其它作业「听写 Unit 1 单词」。浅色主场景；深色卡片 #1B1A1E、页面底 #131214、强调色 #FF8A3D。</p>
+</div>
+
+<div class="board">
+
+<!-- ================= T1 发布作业：第4页选块 ================= -->
+<section class="scene" id="t1">
+  <div class="scene-tag"><span class="no">T1</span><span class="name">发布作业 · 第4页选块</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">发布作业</div><div class="pf004-nav-subtitle">Unit 1 Lesson 1 · 第 4 页</div></div>
+      <div class="nav-action">发布</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+        <div class="pf004-book-page">
+          <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+          <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+          <div class="pf004-book-sec pf004-selected">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark">读</span></div>
+            <div class="pf004-book-body">
+              <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+              <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+            </div>
+          </div>
+
+          <div class="pf004-book-sec pf004-selected">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark pf004-mark-both">读+背</span></div>
+            <div class="pf004-book-body">
+              <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+              <div class="pf004-book-illus">🦊 🐶</div>
+            </div>
+          </div>
+          <div class="pf004-book-pagefoot">4</div>
+        </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+      </div>
+    </div>
+    <div class="pf004-sheet-panel">
+      <div class="pf004-panel-handle"></div>
+      <div class="pf004-panel-head">
+        <div><div class="pf004-panel-title">第 4 页 · 已选 2 块</div><div class="pf004-panel-sub">点课本上的段框选择；左右翻页继续选</div></div>
+        <span class="tag pf004-tag-read">读 2</span><span class="tag pf004-tag-recite">背 1</span>
+      </div>
+      <div class="pf004-sel-chips">
+        <span class="pf004-sel-chip pf004-read"><b>第4页 A块</b> · 读</span>
+        <span class="pf004-sel-chip pf004-recite"><b>第4页 B块</b> · 读+背</span>
+      </div>
+      <div class="pf004-panel-tabs"><div class="pf004-panel-tab pf004-active">选段</div><div class="pf004-panel-tab">其它作业</div></div>
+      <div class="pf004-metric-row">
+        <div class="pf004-metric"><div class="pf004-metric-label">读分数线</div><div class="pf004-metric-value pf004-accent">80</div></div>
+        <div class="pf004-metric"><div class="pf004-metric-label">读有效次数</div><div class="pf004-metric-value">2<span class="pf004-metric-unit">份</span></div></div>
+        <div class="pf004-metric"><div class="pf004-metric-label">背分数线</div><div class="pf004-metric-value pf004-pos">80</div></div>
+      </div>
+      <div class="pf004-panel-actions"><button class="btn btn-secondary btn-block">其它作业</button><button class="btn btn-primary btn-block">发布作业</button></div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>按页 + 块选。</b>老师直接在课本页上点 A/B/C/D 段框；已选显示“第4页 A块”等；左右翻页继续选。</div>
+</section>
+
+<!-- ================= T1b 其它作业配置 ================= -->
+<section class="scene" id="t1b">
+  <div class="scene-tag"><span class="no">T1b</span><span class="name">其它作业配置</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">发布作业</div><div class="pf004-nav-subtitle">Unit 1 Lesson 1 · 其它作业</div></div>
+      <div class="nav-action">发布</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+        <div class="pf004-book-page pf004-compact">
+          <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+          <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+          <div class="pf004-book-sec pf004-selected">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark">读</span></div>
+            <div class="pf004-book-body"><div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div><div class="pf004-book-illus">👩‍🏫 🧒 🧒</div></div>
+          </div>
+          <div class="pf004-book-sec pf004-selected">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark pf004-mark-both">读+背</span></div>
+            <div class="pf004-book-body"><div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div><div class="pf004-book-illus">🦊 🐶</div></div>
+          </div>
+          <div class="pf004-book-pagefoot">4</div>
+        </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+    </div>
+    <div class="pf004-sheet-panel pf004-panel-tall">
+      <div class="pf004-panel-handle"></div>
+      <div class="pf004-panel-head"><div><div class="pf004-panel-title">第 4 页 · 已选 2 块 · 其它作业</div><div class="pf004-panel-sub">写作业改为其它；说明/标签用于批改和报表</div></div></div>
+      <div class="pf004-panel-tabs"><div class="pf004-panel-tab">选段</div><div class="pf004-panel-tab pf004-active">其它作业</div></div>
+      <div class="pf004-field">
+        <div class="pf004-field-label">作业说明</div>
+        <div class="pf004-field-box pf004-field-multiline">听写 Unit 1 单词，写完拍照上传。</div>
+      </div>
+      <div class="pf004-field" style="margin-top:6px">
+        <div class="pf004-field-label">统计标签</div>
+        <div class="pf004-tag-pick"><span class="chip pf004-active">听写</span><span class="chip">抄写</span><span class="chip">+ 新建</span></div>
+      </div>
+      <div class="pf004-inline-hint">学生看到：听写 Unit 1 单词 · 0 附件也能交；老师可批通过/不通过+人工分。</div>
+      <div class="pf004-panel-actions"><button class="btn btn-secondary btn-block">返回选段</button><button class="btn btn-primary btn-block">发布作业</button></div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">其它作业在同一个发布页里配置：说明、自由标签；学生 0~5 张图片+说明，0 可提交。</div>
+</section>
+
+<!-- ================= T1c 翻到第5页 ================= -->
+<section class="scene" id="t1c">
+  <div class="scene-tag"><span class="no">T1c</span><span class="name">翻到第5页 · C/D 可选</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">发布作业</div><div class="pf004-nav-subtitle">Unit 1 Lesson 1 · 第 5 页</div></div>
+      <div class="nav-action">发布</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+        <div class="pf004-book-page pf004-page5">
+          <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+          <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+          <div class="pf004-book-sec">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">C</span><span class="pf004-book-title">Look, listen and number.</span><span class="pf004-book-audio">🎧</span></div>
+            <div class="pf004-book-groups">
+              <div class="pf004-book-group"><span class="pf004-num-circle"></span><span class="pf004-book-avatar">👩</span><span class="pf004-book-avatar">👩🏾</span><span class="pf004-book-group-name">Li Yaoyao<br>Sofia Smith</span></div>
+              <div class="pf004-book-group"><span class="pf004-num-circle"></span><span class="pf004-book-avatar">👦</span><span class="pf004-book-avatar">🧑🏿</span><span class="pf004-book-group-name">Wang Haoran<br>Andy Clark</span></div>
+              <div class="pf004-book-group"><span class="pf004-num-circle"></span><span class="pf004-book-avatar">👦</span><span class="pf004-book-avatar">👦🏼</span><span class="pf004-book-group-name">Su Jiaming<br>Harry White</span></div>
+              <div class="pf004-book-group"><span class="pf004-num-circle">1</span><span class="pf004-book-avatar">👧</span><span class="pf004-book-avatar">👧🏼</span><span class="pf004-book-group-name">Zhao Xinxin<br>Lisa Miller</span></div>
+            </div>
+            <div class="pf004-book-instruction">听录音，给人名编号。</div>
+          </div>
+
+          <div class="pf004-book-sec">
+            <div class="pf004-book-sec-head"><span class="pf004-book-label">D</span><span class="pf004-book-title">Let's play.</span></div>
+            <div class="pf004-book-body">
+              <div class="pf004-book-dialog">Hello! I'm Li Yaoyao. What's your name?</div>
+              <div class="pf004-book-dialog">Hi! I'm Su Jiaming.</div>
+              <div class="pf004-book-illus">🧑‍🏫 👧 👦 🧑</div>
+            </div>
+          </div>
+          <div class="pf004-book-pagefoot">5</div>
+        </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>5 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+    </div>
+    <div class="pf004-sheet-panel">
+      <div class="pf004-panel-handle"></div>
+      <div class="pf004-panel-head"><div><div class="pf004-panel-title">第 5 页 · 本页未选择</div><div class="pf004-panel-sub">C/D 可点选；已选仍在第 4 页 A/B，跨页保留</div></div></div>
+      <div class="pf004-sel-chips"><span class="pf004-sel-chip pf004-read"><b>第4页 A块</b> · 读</span><span class="pf004-sel-chip pf004-recite"><b>第4页 B块</b> · 读+背</span></div>
+      <div class="pf004-panel-tabs"><div class="pf004-panel-tab pf004-active">选段</div><div class="pf004-panel-tab">其它作业</div></div>
+      <div class="pf004-metric-row">
+        <div class="pf004-metric"><div class="pf004-metric-label">读分数线</div><div class="pf004-metric-value pf004-accent">80</div></div>
+        <div class="pf004-metric"><div class="pf004-metric-label">读有效次数</div><div class="pf004-metric-value">2<span class="pf004-metric-unit">份</span></div></div>
+        <div class="pf004-metric"><div class="pf004-metric-label">背分数线</div><div class="pf004-metric-value pf004-pos">80</div></div>
+      </div>
+      <div class="pf004-panel-actions"><button class="btn btn-secondary btn-block">上一页</button><button class="btn btn-primary btn-block">发布作业</button></div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">左右翻页；每页都能直接点块；已选按“第几页 + 第几块”跨页保留。示例第5页 C/D 未选。</div>
+</section>
+
+<!-- ================= T2 读/背报告与改分 ================= -->
+<section class="scene" id="t2">
+  <div class="scene-tag"><span class="no">T2</span><span class="name">读/背报告与改分</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">作业查看</div><div class="pf004-nav-subtitle">三年级 1 班 · 李明 · 第 4 页</div></div>
+      <div class="nav-action">报表</div>
+    </div>
+    <div class="page-body">
+      <div class="pf004-sheet pf004-small">
+        <div class="pf004-sheet-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-sheet-title">Lesson 1</div>
+        <div class="pf004-sec pf004-sec-read"><div class="pf004-sec-head"><span class="pf004-sec-label">A</span><span class="pf004-sec-title">Let's talk.</span><span class="pf004-mini-tag pf004-read" style="margin-left:auto">读</span></div><div class="pf004-sec-text">Miss Wu / Yaoyao / Harry · 6 句</div></div>
+        <div class="pf004-sec pf004-sec-recite"><div class="pf004-sec-head"><span class="pf004-sec-label">B</span><span class="pf004-sec-title">Look, say and chant.</span><span class="pf004-mini-tag pf004-recite" style="margin-left:auto">背</span></div><div class="pf004-sec-text">Mimi / Lucky · 3 句</div></div>
+        <div class="pf004-sec pf004-sec-off"><div class="pf004-sec-head"><span class="pf004-sec-label">C</span><span class="pf004-sec-title">第 5 页 · 未布置</span><span class="pf004-mini-tag pf004-off" style="margin-left:auto">未布置</span></div></div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">第4页 A块 · 朗读</span><span class="pf004-tiny pf004-muted">分数线 80 · 有效 1/2</span></div>
+        <div class="pf004-record"><div class="pf004-record-head"><span class="pf004-record-title">记录 1</span><span class="pf004-record-score pf004-pos">85</span><span class="tag pf004-tag-success">有效</span></div><div class="pf004-record-actions"><span class="pf004-small-btn">看报告</span><span class="pf004-small-btn pf004-primary">老师分 85</span></div></div>
+        <div class="pf004-record"><div class="pf004-record-head"><span class="pf004-record-title">记录 2</span><span class="pf004-record-score pf004-warn">70</span><span class="tag pf004-tag-danger">未达标</span></div><div class="pf004-record-actions"><span class="pf004-small-btn">看报告</span><span class="pf004-small-btn pf004-primary">老师分 70</span></div></div>
+        <div class="pf004-inline-hint">改总分只影响有效次数，报告里的逐句/逐词/音素不变。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">第4页 B块 · 背诵</span><span class="pf004-tiny pf004-muted">分数线 80 · 未达标</span></div>
+        <div class="pf004-record"><div class="pf004-record-head"><span class="pf004-record-title">记录 1</span><span class="pf004-record-score pf004-warn">75</span><span class="tag pf004-tag-danger">未达标</span></div><div class="pf004-record-actions"><span class="pf004-small-btn">看报告</span><span class="pf004-small-btn pf004-primary">老师分 75</span></div></div>
+        <div class="pf004-inline-hint">总分 ≥ 80 才达标；老师改分后只重判达标。</div>
+      </div>
+      <div class="pf004-note">拦截只看总分；报告可预览完整内容（总分/三维度/逐句/逐词/音素）。</div>
+    </div>
+    <div class="actionbar"><button class="btn btn-secondary btn-block">看完整报告</button><button class="btn btn-primary btn-block">保存改分</button></div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">读/背按“第4页 A块/B块”查看；逐份报告、改总分；读重算有效、背重判达标。</div>
+</section>
+
+<!-- ================= T3 其它批改与报表 ================= -->
+<section class="scene" id="t3">
+  <div class="scene-tag"><span class="no">T3</span><span class="name">其它批改与报表</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">其它作业</div><div class="pf004-nav-subtitle">李明 · 听写 Unit 1 单词 · 已提交</div></div>
+      <div class="nav-action">报表</div>
+    </div>
+    <div class="page-body">
+      <div class="card pf004-card-pad">
+        <div class="pf004-other-head"><span class="pf004-other-title">学生提交</span><span class="tag pf004-tag-pending">已提交</span></div>
+        <div class="pf004-attach-grid">
+          <div class="pf004-attach">📄<span>1</span></div><div class="pf004-attach">📄<span>2</span></div><div class="pf004-attach">📄<span>3</span></div><div class="pf004-attach">📄<span>4</span></div><div class="pf004-attach">📄<span>5</span></div>
+        </div>
+        <div class="pf004-other-note">说明：Unit 1 单词抄写 3 遍，已拍照。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-strong">批改</div>
+        <div class="pf004-grade-row"><div class="pf004-grade-choice pf004-pass">通过</div><div class="pf004-grade-choice">不通过</div></div>
+        <div class="pf004-field" style="margin-top:8px"><div class="pf004-field-label">人工分</div><div class="pf004-field-box">90</div></div>
+        <div class="pf004-inline-hint">可通过/不通过 + 人工分 0~100；学生修改附件/说明后回到待批改。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">其它报表</span><span class="pf004-tiny pf004-muted">按标签统计</span></div>
+        <div class="pf004-tag-pick"><span class="chip pf004-active">听写</span><span class="chip">抄写</span><span class="chip">全部</span></div>
+        <div class="pf004-stat-grid">
+          <div class="pf004-stat"><div class="pf004-stat-value">18/20</div><div class="pf004-stat-label">已提交</div></div>
+          <div class="pf004-stat"><div class="pf004-stat-value">15</div><div class="pf004-stat-label">通过</div></div>
+          <div class="pf004-stat"><div class="pf004-stat-value">2</div><div class="pf004-stat-label">不通过</div></div>
+          <div class="pf004-stat"><div class="pf004-stat-value">3</div><div class="pf004-stat-label">未批改</div></div>
+        </div>
+        <div class="pf004-inline-hint">标签由老师自由配置；报表按标签/班级/时间统计。</div>
+      </div>
+      <div class="pf004-note">其它作业支持 0~5 份图片 + 说明；0 附件也能提交。</div>
+    </div>
+    <div class="actionbar"><div class="pf004-hint"><b>通过 · 90 分</b><br>可重批；修改后回到待批改</div><button class="btn btn-primary btn-block">保存批改</button></div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">其它作业看附件/说明；通过/不通过 + 人工分；报表按标签统计提交与批改。</div>
+</section>
+
+<!-- ================= S1 学生作业详情：课本页 ================= -->
+<section class="scene" id="s1">
+  <div class="scene-tag"><span class="no">S1</span><span class="name">学生主页 · 课本预览 + 作业</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="pf004-home-avatar">李</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">首页</div><div class="pf004-nav-subtitle">三年级 1 班 · 李明</div></div>
+      <div class="nav-action">消息</div>
+    </div>
+    <div class="page-body">
+      <div class="pf004-home-hero">
+        <div class="pf004-home-hello">下午好，李明</div>
+        <div class="pf004-home-sub">今天有 2 个读/背任务、1 个其它作业。</div>
+      </div>
+
+      <div class="pf004-home-section"><span class="pf004-home-title">我的课本</span><span class="pf004-home-more">全部课本</span></div>
+      <div class="card pf004-book-preview-card">
+        <div class="pf004-preview-pages"><div class="pf004-preview-page"><span>4</span></div><div class="pf004-preview-page"><span>5</span></div></div>
+        <div class="pf004-preview-main">
+          <div class="pf004-preview-kicker">三年级上册 · Unit 1 · Lesson 1</div>
+          <div class="pf004-preview-title">课本预览</div>
+          <div class="pf004-preview-sub">第 4~5 页 · A Let's talk / B Look, say and chant</div>
+          <button class="btn btn-primary pf004-preview-btn">进入跟读</button>
+        </div>
+      </div>
+
+      <div class="pf004-home-section"><span class="pf004-home-title">作业</span><span class="pf004-home-more">3 个</span></div>
+      <div class="card pf004-hw-list">
+        <div class="pf004-hw-row">
+          <div class="pf004-hw-icon pf004-read">读</div>
+          <div class="pf004-hw-main"><div class="pf004-hw-title">Unit 1 Lesson 1 · 朗读</div><div class="pf004-hw-sub">第4页 A块 · 分数线 80 · 有效 1/2</div></div>
+          <span class="tag pf004-tag-pending">进行中</span><span class="pf004-hw-go">进朗读 ›</span>
+        </div>
+        <div class="pf004-hw-row">
+          <div class="pf004-hw-icon pf004-recite">背</div>
+          <div class="pf004-hw-main"><div class="pf004-hw-title">Unit 1 Lesson 1 · 背诵</div><div class="pf004-hw-sub">第4页 B块 · 分数线 80 · 未达标</div></div>
+          <span class="tag pf004-tag-danger">未达标</span><span class="pf004-hw-go">进背诵 ›</span>
+        </div>
+        <div class="pf004-hw-row">
+          <div class="pf004-hw-icon">其</div>
+          <div class="pf004-hw-main"><div class="pf004-hw-title">其它作业 · 听写 Unit 1 单词</div><div class="pf004-hw-sub">0 附件可交 · 截止前可改</div></div>
+          <span class="tag pf004-tag-muted">未提交</span><span class="pf004-hw-go">去提交 ›</span>
+        </div>
+      </div>
+      <div class="pf004-note">作业列表直达：读任务进朗读模式、背任务进背诵模式，其它进提交页；不经过课本详情页。</div>
+    </div>
+    <div class="pf004-tabbar">
+      <div class="pf004-tabbar-item pf004-active"><span class="pf004-tabbar-icon">⌂</span>首页</div>
+      <div class="pf004-tabbar-item"><span class="pf004-tabbar-icon">📄</span>作业</div>
+      <div class="pf004-tabbar-item"><span class="pf004-tabbar-icon">👤</span>我的</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>主页不进课本。</b>上面是课本预览/跟读入口；下面是作业列表，点任务直接进对应跟读页：读=朗读、背=背诵。</div>
+</section>
+
+<!-- ================= S2 跟读页 · 跟读 ================= -->
+<section class="scene" id="s2">
+  <div class="scene-tag"><span class="no">S2</span><span class="name">跟读页 · 点块弹出操作栏</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">A Let's talk</div><div class="pf004-nav-subtitle">第 4 页 · 跟读页</div></div>
+      <div class="nav-action">分数报告</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+      <div class="pf004-book-page">
+        <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+        <div class="pf004-book-sec pf004-selected">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark">跟读</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> <span class="pf004-book-current">Hello! I'm Miss Wu.</span> What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+            <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+          </div>
+        </div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+            <div class="pf004-book-illus">🦊 🐶</div>
+
+          </div>
+        </div>
+        <div class="pf004-book-pagefoot">4</div>
+      </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+      <div class="pf004-action-sheet">
+        <div class="pf004-sheet-handle"></div>
+        <div class="pf004-sheet-head">
+          <div><div class="pf004-sheet-title">A Let's talk · 跟读</div><div class="pf004-sheet-sub">第4页 A块 · 自主练习</div></div>
+          <div class="pf004-sheet-score">92</div>
+        </div>
+        <div class="pf004-sheet-modes"><span class="pf004-sheet-mode pf004-active">跟读</span><span class="pf004-sheet-mode ">朗读</span><span class="pf004-sheet-mode ">背诵</span></div>
+        <div class="pf004-auto-row"><span class="pf004-auto-label">自动提交</span><span class="pf004-switch pf004-on"></span><span class="pf004-auto-hint">本句范读 3s · 倒计时 3s</span></div>
+        <div class="pf004-countdown"><span class="pf004-rec-dot"></span><span class="pf004-rec-text">录音中</span><div class="pf004-countdown-track"><div class="pf004-countdown-fill" style="width:30%"></div></div><span class="pf004-countdown-time">00:03</span></div>
+        <div class="pf004-sheet-actions"><button class="btn btn-secondary btn-block">▶ 范读</button><button class="btn btn-primary btn-block">停止并提交</button></div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>整页课本，左右滑翻页。</b>点 A 块从底部弹出操作栏；左下角默认“4 / 104”，不再用大黑条。自动提交已开，按本句范读 3s 倒计时。</div>
+</section>
+
+<section class="scene" id="s2b">
+  <div class="scene-tag"><span class="no">S2b</span><span class="name">跟读页 · 默认全屏</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">A Let's talk</div><div class="pf004-nav-subtitle">第 4 页 · 跟读页</div></div>
+      <div class="nav-action">分数报告</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+      <div class="pf004-book-page">
+        <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+            <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+          </div>
+        </div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+            <div class="pf004-book-illus">🦊 🐶</div>
+          </div>
+        </div>
+        <div class="pf004-book-pagefoot">4</div>
+      </div>
+      </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+      <div class="pf004-tap-hint">点 A 块 · 操作</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>默认就是整页课本。</b>左下角“4 / 104”，左右滑翻页；没有底部大卡片。点 A 块才从底部弹出操作栏。</div>
+</section>
+
+<!-- ================= S3 跟读页 · 朗读 ================= -->
+<section class="scene" id="s3">
+  <div class="scene-tag"><span class="no">S3</span><span class="name">跟读页 · 朗读 + 自动提交</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">A Let's talk</div><div class="pf004-nav-subtitle">第 4 页 · 跟读页</div></div>
+      <div class="nav-action">分数报告</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+      <div class="pf004-book-page">
+        <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+        <div class="pf004-book-sec pf004-selected">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark">读</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+            <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+          </div>
+        </div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+            <div class="pf004-book-illus">🦊 🐶</div>
+
+          </div>
+        </div>
+        <div class="pf004-book-pagefoot">4</div>
+      </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+      <div class="pf004-action-sheet">
+        <div class="pf004-sheet-handle"></div>
+        <div class="pf004-sheet-head">
+          <div><div class="pf004-sheet-title">A Let's talk · 朗读</div><div class="pf004-sheet-sub">第4页 A块 · 作业 · 有效 1/2</div></div>
+          <div class="pf004-sheet-score">85</div>
+        </div>
+        <div class="pf004-sheet-modes"><span class="pf004-sheet-mode ">跟读</span><span class="pf004-sheet-mode pf004-active">朗读</span><span class="pf004-sheet-mode ">背诵</span></div>
+        <div class="pf004-auto-row"><span class="pf004-auto-label">自动提交</span><span class="pf004-switch pf004-on"></span><span class="pf004-auto-hint">范读 19s · 倒计时 12s</span></div>
+        <div class="pf004-countdown"><span class="pf004-rec-dot"></span><span class="pf004-rec-text">录音中</span><div class="pf004-countdown-track"><div class="pf004-countdown-fill" style="width:63%"></div></div><span class="pf004-countdown-time">00:12</span></div>
+        <div class="pf004-sheet-actions"><button class="btn btn-secondary btn-block">▶ 范读</button><button class="btn btn-primary btn-block">停止并提交</button></div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>朗读自动提交。</b>开启后按范读 19s 估算倒计时；倒计时结束自动停录并提交，也可提前“停止并提交”。</div>
+</section>
+
+<!-- ================= S4 跟读页 · 背诵未达标 ================= -->
+<section class="scene" id="s4">
+  <div class="scene-tag"><span class="no">S4</span><span class="name">跟读页 · 背诵（未达标）</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">B Look, say and chant</div><div class="pf004-nav-subtitle">第 4 页 · 跟读页</div></div>
+      <div class="nav-action">分数报告</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+      <div class="pf004-book-page">
+        <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+            <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+          </div>
+        </div>
+
+        <div class="pf004-book-sec pf004-selected pf004-book-covered">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark pf004-mark-recite">背</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+            <div class="pf004-book-illus">🦊 🐶</div>
+            <div class="pf004-book-cover"><span class="pf004-lock-icon">🔒</span><span>闭卷背 · 评分后显示原文</span></div>
+          </div>
+        </div>
+        <div class="pf004-book-pagefoot">4</div>
+      </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+      <div class="pf004-action-sheet">
+        <div class="pf004-sheet-handle"></div>
+        <div class="pf004-sheet-head">
+          <div><div class="pf004-sheet-title">B Look, say and chant · 背诵</div><div class="pf004-sheet-sub">第4页 B块 · 作业 · 分数线 80</div></div>
+          <div class="pf004-sheet-score">75</div>
+        </div>
+        <div class="pf004-sheet-modes"><span class="pf004-sheet-mode ">跟读</span><span class="pf004-sheet-mode ">朗读</span><span class="pf004-sheet-mode pf004-active">背诵</span><span class="pf004-sheet-link">查看原文</span></div>
+        <div class="pf004-auto-row"><span class="pf004-auto-label">自动提交</span><span class="pf004-switch pf004-on"></span><span class="pf004-auto-hint">范读 12s · 倒计时 8s</span></div>
+        <div class="pf004-countdown"><span class="pf004-rec-dot"></span><span class="pf004-rec-text">录音中</span><div class="pf004-countdown-track"><div class="pf004-countdown-fill" style="width:67%"></div></div><span class="pf004-countdown-time">00:08</span></div>
+        <div class="pf004-sheet-actions"><button class="btn btn-secondary btn-block">▶ 范读</button><button class="btn btn-primary btn-block">停止并提交</button></div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>背诵自动提交。</b>只遮 B 块；倒计时按范读 12s 估算；结束后自动停录提交。未达标可重录/查看原文。</div>
+</section>
+
+<!-- ================= S5 跟读页 · 背诵达标 ================= -->
+<section class="scene" id="s5">
+  <div class="scene-tag"><span class="no">S5</span><span class="name">跟读页 · 背诵（已自动提交）</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">B Look, say and chant</div><div class="pf004-nav-subtitle">第 4 页 · 跟读页</div></div>
+      <div class="nav-action">分数报告</div>
+    </div>
+    <div class="pf004-viewer">
+      <div class="pf004-viewer-stage">
+      <div class="pf004-book-page">
+        <div class="pf004-book-head"><span>人民教育出版社</span><span>Unit 1</span></div>
+        <div class="pf004-book-lesson-row"><span class="pf004-book-lesson">Lesson 1</span></div>
+
+        <div class="pf004-book-sec ">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">A</span><span class="pf004-book-title">Let's talk.</span><span class="pf004-book-audio">🎧</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Miss Wu:</span> Hello! I'm Miss Wu. What's your name?<br><span class="pf004-speaker">Yaoyao:</span> Hi, Miss Wu. I'm Li Yaoyao.<br><span class="pf004-speaker">Harry:</span> Hello, Miss Wu. I'm Harry White.</div>
+            <div class="pf004-book-illus">👩‍🏫 🧒 🧒</div>
+          </div>
+        </div>
+
+        <div class="pf004-book-sec pf004-selected">
+          <div class="pf004-book-sec-head"><span class="pf004-book-label">B</span><span class="pf004-book-title">Look, say and chant.</span><span class="pf004-book-audio">🎧</span><span class="pf004-book-mark pf004-mark-recite">背</span></div>
+          <div class="pf004-book-body">
+            <div class="pf004-book-text"><span class="pf004-speaker">Mimi:</span> Hello! I'm Mimi. What's your name?<br><span class="pf004-speaker">Lucky:</span> Hi, Mimi. I'm Lucky.</div>
+            <div class="pf004-book-illus">🦊 🐶</div>
+
+          </div>
+        </div>
+        <div class="pf004-book-pagefoot">4</div>
+      </div>
+      <div class="pf004-page-indicator"><span class="pf004-page-arrow">‹</span>4 / 104<span class="pf004-page-arrow">›</span></div>
+    </div>
+      <div class="pf004-action-sheet">
+        <div class="pf004-sheet-handle"></div>
+        <div class="pf004-sheet-head">
+          <div><div class="pf004-sheet-title">B Look, say and chant · 背诵</div><div class="pf004-sheet-sub">第4页 B块 · 作业 · 分数线 80</div></div>
+          <div class="pf004-sheet-score">85</div>
+        </div>
+        <div class="pf004-sheet-modes"><span class="pf004-sheet-mode ">跟读</span><span class="pf004-sheet-mode ">朗读</span><span class="pf004-sheet-mode pf004-active">背诵</span></div>
+        <div class="pf004-auto-row"><span class="pf004-auto-label">自动提交</span><span class="pf004-switch pf004-on"></span><span class="pf004-auto-hint">范读 12s · 已自动提交</span></div>
+        <div class="pf004-countdown"><span class="pf004-rec-dot" style="background:var(--app-pos)"></span><span class="pf004-rec-text">已提交</span><div class="pf004-countdown-track"><div class="pf004-countdown-fill" style="width:0%"></div></div><span class="pf004-countdown-time">00:00</span></div>
+        <div class="pf004-sheet-actions"><button class="btn btn-secondary btn-block">▶ 范读</button><button class="btn btn-primary btn-block">完成</button></div>
+      </div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc"><b>自动提交完成。</b>85 ≥ 80 达标；B 块原文显示；操作栏显示“已提交”，不再倒计时。</div>
+</section>
+
+<!-- ================= S6 分数报告 ================= -->
+<section class="scene" id="s6">
+  <div class="scene-tag"><span class="no">S6</span><span class="name">分数报告</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">分数报告</div><div class="pf004-nav-subtitle">第4页 A块 · 朗读</div></div>
+      <div class="nav-action">完成</div>
+    </div>
+    <div class="page-body">
+      <div class="card pf004-report-card">
+        <div class="pf004-report-total"><div class="pf004-report-total-num">85</div><div class="pf004-report-total-label">总分 · 本次录音</div></div>
+        <div class="pf004-report-dims"><div class="pf004-dim"><div class="pf004-dim-value">82</div><div class="pf004-dim-label">准确度</div></div><div class="pf004-dim"><div class="pf004-dim-value">88</div><div class="pf004-dim-label">流利度</div></div><div class="pf004-dim"><div class="pf004-dim-value">90</div><div class="pf004-dim-label">完整度</div></div></div>
+        <div class="pf004-report-note">读/背拦截只看总分；本报告用于预览，不改变有效/达标。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">逐句</span><span class="pf004-tiny pf004-muted">腾讯 SentenceInfo</span></div>
+        <div class="pf004-report-section">
+          <div class="pf004-report-row"><div class="pf004-report-meta"><span class="pf004-report-sentence">句 1 · Miss Wu: Hello!</span><span class="pf004-report-score">86</span></div><details class="pf004-details" open><summary>展开逐词 / 音素 <span class="pf004-chev">›</span></summary><div class="pf004-report-detail"><div class="pf004-word-row"><span class="pf004-word">Hello</span><span class="pf004-word-score pf004-ok">92 · 匹配</span></div><div class="pf004-word-row"><span class="pf004-word">Miss</span><span class="pf004-word-score pf004-ok">88 · 匹配</span></div><div class="pf004-phone-row"><span class="pf004-phone-label">音素 /ɪ/</span><span class="pf004-phone-score">88 · 重音 对</span></div></div></details></div>
+          <div class="pf004-report-row"><div class="pf004-report-meta"><span class="pf004-report-sentence">句 2 · I'm Miss Wu.</span><span class="pf004-report-score">84</span></div><details class="pf004-details"><summary>展开逐词 / 音素 <span class="pf004-chev">›</span></summary><div class="pf004-report-detail"><div class="pf004-word-row"><span class="pf004-word">Miss</span><span class="pf004-word-score pf004-bad">62 · 读错</span></div><div class="pf004-phone-row"><span class="pf004-phone-label">音素 /s/</span><span class="pf004-phone-score">55 · 重音 对</span></div></div></details></div>
+          <div class="pf004-report-row"><div class="pf004-report-meta"><span class="pf004-report-sentence">句 3 · What's your name?</span><span class="pf004-report-score">85</span></div><details class="pf004-details"><summary>展开逐词 / 音素 <span class="pf004-chev">›</span></summary><div class="pf004-report-detail"><div class="pf004-word-row"><span class="pf004-word">name</span><span class="pf004-word-score pf004-ok">90 · 匹配</span></div></div></details></div>
+        </div>
+        <div class="pf004-report-note">老师改分只改总分，不重写这里的腾讯明细。</div>
+      </div>
+    </div>
+    <div class="actionbar"><div class="pf004-hint"><b>总分 85</b><br>准确 82 · 流利 88 · 完整 90</div><button class="btn btn-primary btn-block">返回课本</button></div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">完整报告：总分/三维度/逐句/逐词/音素；可折叠；读/背拦截只看总分；跟读报告同样结构。</div>
+</section>
+
+<!-- ================= S7 其它提交（0 附件） ================= -->
+<section class="scene" id="s7">
+  <div class="scene-tag"><span class="no">S7</span><span class="name">其它提交 · 0 附件</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">其它作业</div><div class="pf004-nav-subtitle">听写 Unit 1 单词</div></div>
+      <div class="nav-action">提交</div>
+    </div>
+    <div class="page-body">
+      <div class="card pf004-card-pad">
+        <div class="pf004-other-head"><span class="pf004-other-title">老师说明</span><span class="tag pf004-tag-muted">其它</span></div>
+        <div class="pf004-other-note">听写 Unit 1 单词，写完拍照上传；也可以不传附件直接提交。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">附件</span><span class="pf004-tiny pf004-muted">0/5</span></div>
+        <div class="pf004-upload">＋ 上传图片<span>最多 5 张，单张 ≤20MB</span></div>
+        <div class="pf004-inline-hint">0 附件也能提交；截止前可补充/替换。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px"><div class="pf004-field-label">我的说明（可选）</div><div class="pf004-field-box pf004-field-multiline pf004-muted">写一点说明，比如听写了几遍、哪几个词容易错…</div></div>
+      <div class="pf004-note">其它作业替代写作业；老师会通过/不通过并给人工分。</div>
+    </div>
+    <div class="actionbar"><div class="pf004-hint"><b>0 附件也可提交</b><br>提交后截止前可改</div><button class="btn btn-primary btn-block">提交</button></div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">其它作业：说明 + 0~5 张图片 + 学生说明；0 附件也能提交；老师批改后看结果。</div>
+</section>
+
+<!-- ================= S8 其它已批改 ================= -->
+<section class="scene" id="s8">
+  <div class="scene-tag"><span class="no">S8</span><span class="name">其它已批改</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar">
+      <div class="nav-back">‹</div>
+      <div class="pf004-nav-title-wrap"><div class="nav-title">其它作业</div><div class="pf004-nav-subtitle">听写 Unit 1 单词 · 已批改</div></div>
+      <div class="nav-action">…</div>
+    </div>
+    <div class="page-body">
+      <div class="card pf004-card-pad">
+        <div class="pf004-other-head"><span class="pf004-other-title">我的提交</span><span class="tag pf004-tag-success">已批改</span></div>
+        <div class="pf004-attach-grid"><div class="pf004-attach">📄<span>1</span></div><div class="pf004-attach">📄<span>2</span></div><div class="pf004-attach">📄<span>3</span></div><div class="pf004-attach">📄<span>4</span></div><div class="pf004-attach">📄<span>5</span></div></div>
+        <div class="pf004-other-note">说明：Unit 1 单词抄写 3 遍，已拍照。</div>
+      </div>
+      <div class="card pf004-card-pad" style="margin-top:8px">
+        <div class="pf004-row-between"><span class="pf004-strong">批改结果</span><span class="tag pf004-tag-success">通过</span></div>
+        <div class="pf004-report-total" style="padding-top:8px"><div class="pf004-report-total-num" style="font-size:38px">90</div><div class="pf004-report-total-label">人工分</div></div>
+        <div class="pf004-inline-hint">老师可重批；修改附件/说明后会回到待批改。</div>
+      </div>
+      <div class="pf004-note">其它作业支持通过/不通过 + 人工分；标签只用于老师报表。</div>
+    </div>
+    <div class="actionbar"><div class="pf004-hint"><b>通过 · 90 分</b><br>截止前可修改</div><button class="btn btn-secondary btn-block">修改提交</button></div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">学生看到通过/不通过和人工分；修改附件/说明后回到待批改，原批改作废。</div>
+</section>
+
+<!-- ================= S9 状态 ================= -->
+<section class="scene" id="s9">
+  <div class="scene-tag"><span class="no">S9</span><span class="name">加载 / 空 / 错 / 权限</span></div>
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="navbar"><div class="nav-back">‹</div><div class="pf004-nav-title-wrap"><div class="nav-title">作业</div><div class="pf004-nav-subtitle">状态样例</div></div><div class="nav-action">…</div></div>
+    <div class="page-body">
+      <div class="card pf004-state-row"><div class="pf004-state-icon"><span class="pf004-spinner"></span></div><div class="pf004-state-main"><div class="pf004-state-title">正在加载作业</div><div class="pf004-state-desc">课本页、读/背标记和其它作业马上回来。</div></div></div>
+      <div class="card pf004-state-row" style="margin-top:8px"><div class="pf004-state-icon">📄</div><div class="pf004-state-main"><div class="pf004-state-title">还没有作业</div><div class="pf004-state-desc">老师发布后会出现在这里。</div><button class="btn btn-secondary pf004-state-btn">刷新</button></div></div>
+      <div class="card pf004-state-row" style="margin-top:8px"><div class="pf004-state-icon">⚠️</div><div class="pf004-state-main"><div class="pf004-state-title">作业加载失败</div><div class="pf004-state-desc">网络不稳定，稍后再试。</div><button class="btn btn-secondary pf004-state-btn">重试</button></div></div>
+      <div class="card pf004-state-row" style="margin-top:8px"><div class="pf004-state-icon">🎤</div><div class="pf004-state-main"><div class="pf004-state-title">需要麦克风权限才能跟读</div><div class="pf004-state-desc">去系统设置打开后回来继续。</div><button class="btn btn-secondary pf004-state-btn">去设置</button></div></div>
+      <div class="pf004-note">非 iOS 设备：可看课本页/标记/报告，录音入口提示“当前设备暂不支持朗读评测”。</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="scene-desc">覆盖加载、空、错、权限；非 iOS 只读内容，不进入录音/评测。</div>
+</section>
+
+<!-- ================= S10 基线与口径 ================= -->
+<section class="scene" id="s10">
+  <div class="scene-tag"><span class="no">S10</span><span class="name">基线与口径</span></div>
+  <div class="pf004-scene-note">
+    <h3>基线来源</h3>
+    <div class="pf004-kv"><span>稳定基线</span><span><b>docs/designs/基线快照/app-基线快照.md</b>；主题、基座组件、外壳锚点已校验一致。</span></div>
+    <div class="pf004-kv"><span>Token</span><span>app/src/ui/theme.ts</span></div>
+    <div class="pf004-kv"><span>组件</span><span>app/src/components/base/*（Page/NavBar/Card/Buttons/Fields/Tags/States/Segmented/Avatar）</span></div>
+    <div class="pf004-kv"><span>目标页面</span><span>teacher/homeworks/edit、homeworks/[id]/index、practice、lessons/[id]、textbooks/[id]（读取骨架；新增页按 PRD §4.4 线框）</span></div>
+    <div class="pf004-kv"><span>换算</span><span>390×844 机框，RN dp 1:1；颜色原样。</span></div>
+
+    <h3 style="margin-top:12px">覆盖场景</h3>
+    <ul>
+      <li>T1/T1b/T1c：课本整页、左右翻页、按“第4页 A块”选读/背、其它作业配置。</li>
+      <li>T2/T3：读/背报告与改分、其它批改与报表。</li>
+      <li>S1：学生主页（不进课本）= 课本预览/跟读入口 + 作业列表；读/背任务直达对应跟读页。</li>
+      <li>S2~S5：整页课本，左右滑翻页；左下角当前页/总页；点块从底部弹出操作栏；自动提交倒计时；朗读有效 X/N；背诵未达标/达标。</li>
+      <li>S6：完整报告（总分/三维度/逐句/逐词/音素）。</li>
+      <li>S7~S8：其它作业 0 附件/5 附件/已批改。</li>
+      <li>S9：加载/空/错/权限。</li>
+    </ul>
+
+    <h3>关键口径</h3>
+    <ul>
+      <li>作业按“第几页 + 第几块”选择；跨页保留。</li>
+      <li>学生主页不进课本：课本预览 + 作业列表；读/背任务直达对应跟读页。</li>
+      <li>点块从底部弹出操作栏；左下角默认当前页/总页，不用大黑条；课本区域最大化。</li>
+      <li>自动提交默认关；开启后按范读时长+缓冲倒计时，结束自动停录并提交，可提前停止。</li>
+      <li>读/背拦截只看总分；分项/逐句/逐词不参与。</li>
+      <li>完整报告可预览，但不改有效/达标；老师改分只改总分。</li>
+      <li>跟读是自主练习，不进作业；报告只学生本人看。</li>
+      <li>其它作业：0~5 图片 + 说明，0 可提交；通过/不通过 + 人工分；修改后回待批改。</li>
+      <li>新设计不含听，不做旧数据/旧作业/旧写作业兼容。</li>
+    </ul>
+
+    <h3>深色</h3>
+    <div class="pf004-kv"><span>页面底</span><span>#131214</span></div>
+    <div class="pf004-kv"><span>卡片</span><span>#1B1A1E</span></div>
+    <div class="pf004-kv"><span>强调</span><span>#FF8A3D</span></div>
+  </div>
+  <div class="scene-desc">本原型只做评审介质；视觉以 app 真实源码与基线快照为准。</div>
+</section>
+
+</div>
+</body>
+</html>
