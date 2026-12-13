@@ -379,6 +379,7 @@ export function createSpeechSessionEngine(deps: SpeechSessionDeps): SpeechSessio
         throw new SpeechError('no-speech', '录音太短');
       }
 
+      // 自动化测试的 mock 凭证在本地生成结果；本地开发与联调走真实腾讯结果。
       if (credential?.mode === 'mock') {
         return buildMockResult(referenceText, duration, purpose);
       }

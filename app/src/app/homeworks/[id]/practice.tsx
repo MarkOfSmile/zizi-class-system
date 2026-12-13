@@ -257,7 +257,7 @@ export default function PracticeTaskScreen() {
       if (!mountedRef.current || targetRef.current !== target) {
         return;
       }
-      // 模拟凭证直接按录音时长生成结果，不启动采集；Android 仍不提供评测。
+      // 自动化测试的模拟凭证直接按录音时长生成结果，不启动采集；Android 仍不提供评测。
       const localMock = credential.mode === 'mock'
         && (Platform.OS === 'ios' || Platform.OS === 'web');
       if (!localMock && !isSpeechSupported()) {

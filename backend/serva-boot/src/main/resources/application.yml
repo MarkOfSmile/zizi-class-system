@@ -31,7 +31,7 @@ mybatis-plus:
 
 serva:
   file:
-    type: ${SERVA_FILE_TYPE:defaultFile}
+    type: ${SERVA_FILE_TYPE:cos}
     resources-path: ${SERVA_FILE_PATH:./data/files}
     link-secret: ${SERVA_FILE_LINK_SECRET:serva-dev-only-change-me}
     upload-link-ttl-seconds: 900
@@ -67,7 +67,7 @@ serva:
     cors:
       allowed-origins: ${SERVA_CORS_ALLOWED_ORIGINS:}
   speech:
-    provider: ${SERVA_SPEECH_PROVIDER:mock}
+    provider: ${SERVA_SPEECH_PROVIDER:tencent}
     score-coeff: 1.0
     credential-ttl-seconds: 1800
     credential-rate-limit-per-minute: 20

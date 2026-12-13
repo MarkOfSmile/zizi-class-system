@@ -25,7 +25,7 @@ export interface ReadingParseResult {
   errorWords: WordIssue[];
 }
 
-/** 申请评测凭证；服务器按 `serva.speech.provider` 返回 mock 或 STS 临时凭证。 */
+/** 申请评测凭证；本地开发与联调返回真实 STS 临时凭证，mock 仅自动化测试 profile 返回。 */
 export async function fetchSpeechCredential(): Promise<SpeechCredential> {
   return request<SpeechCredential>('/api/v1/speech/credentials', { method: 'POST' });
 }

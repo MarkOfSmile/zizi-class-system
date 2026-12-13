@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 
 /**
  * 本地磁盘实现：正式区平铺在根目录，临时区在 {@code pending/} 子目录；
- * 用签名端点令牌模拟对象存储的直传与直链，供开发与自动化测试使用。
+ * 用签名端点令牌模拟对象存储的直传与直链，仅供自动化测试使用。
  */
 @Slf4j
 public class ServaDefaultFile implements ServaFile {

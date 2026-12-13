@@ -19,9 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 端侧评测凭证实现。
  *
- * <p>mock 模式只返回评测参数；tencent 模式调用 STS 签发有效期默认 1800 秒、
- * 只授权 {@code soe:SpeakingAssessmentStream} 的临时凭证。同一用户每分钟的申请次数
- * 记录在本地 Caffeine 缓存中，超限返回 18007。</p>
+ * <p>tencent 模式调用 STS 签发有效期默认 1800 秒、只授权
+ * {@code soe:SpeakingAssessmentStream} 的临时凭证；mock 仅供自动化测试，只返回评测参数。
+ * 同一用户每分钟的申请次数记录在本地 Caffeine 缓存中，超限返回 18007。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -74,8 +74,12 @@ public class SpeechCredentialServiceImpl implements SpeechCredentialService {
             throw SpeechErrorCode.EVAL_PARAM_INVALID.toException();
         }
         checkRateLimit(userId);
-        if (!"tencent".equalsIgnoreCase(speechProperties.getProvider())) {
+        String provider = speechProperties.getProvider();
+        if (MODE_MOCK.equalsIgnoreCase(provider)) {
             return mockCredential();
+        }
+        if (!MODE_TENCENT.equalsIgnoreCase(provider)) {
+            throw SpeechErrorCode.EVAL_SERVICE_UNAVAILABLE.toException();
         }
         return tencentCredential();
     }

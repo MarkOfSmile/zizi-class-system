@@ -365,8 +365,8 @@ admin-web/
 | 构建 | `npm run build`，产物 `admin-web/dist/` |
 | 预览 | `npm run preview`；SPA 回退与 `/api` 反代见 `admin-web/nginx.conf.example` |
 | 数据库 | PostgreSQL 16，库 `classbuddy`；联调可用独立库 `classbuddy_webtest` |
-| 存储实现 | `SERVA_FILE_TYPE=defaultFile`（默认）或 `cos`；COS 另需 `TENCENT_COS_BUCKET`、`TENCENT_COS_REGION`、`TENCENT_COS_SECRET_ID`、`TENCENT_COS_SECRET_KEY` |
-| 文件目录 | `SERVA_FILE_PATH`（默认 `./data/files`），仅本地磁盘模式使用 |
+| 存储实现 | `SERVA_FILE_TYPE=cos`（默认，本地开发/联调/生产）；另需 `TENCENT_COS_BUCKET`、`TENCENT_COS_REGION`、`TENCENT_COS_SECRET_ID`、`TENCENT_COS_SECRET_KEY`；`defaultFile` 仅自动化测试 |
+| 文件目录 | `SERVA_FILE_PATH`（默认 `./data/files`），仅 `defaultFile` 自动化测试使用 |
 
 ## 13. 依赖与风险
 

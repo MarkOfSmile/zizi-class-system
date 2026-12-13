@@ -8,8 +8,9 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 语音评测配置。
  *
- * <p>{@code provider} 默认 mock；配置为 tencent 时由服务器签发腾讯云 STS 临时凭证。
- * 未配置密钥不影响应用启动，只在申请凭证时返回失败。</p>
+ * <p>{@code provider} 默认 tencent，由服务器签发腾讯云 STS 临时凭证，本地开发与联调
+ * 固定使用该模式；mock 仅供自动化测试 profile。未配置密钥不影响应用启动，只在申请
+ * 凭证时返回失败。</p>
  */
 @Getter
 @Setter
@@ -17,8 +18,8 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "serva.speech")
 public class SpeechProperties {
 
-    /** 评测提供方：mock（默认）/ tencent */
-    private String provider = "mock";
+    /** 评测提供方：tencent（默认，本地开发与联调）/ mock（仅自动化测试） */
+    private String provider = "tencent";
 
     /** 评分苛刻系数，随凭证下发给手机，默认 1.0（1.0~4.0，越小越宽松） */
     private double scoreCoeff = 1.0;

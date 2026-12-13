@@ -2,8 +2,8 @@
  * APP 端侧评测层出口。
  *
  * <p>页面推荐两种用法：iOS 上用 `useSpeechSession` Hook（可直接拿 `isRecording`），
- * 或按凭证模式选择：`credential.mode === 'mock'` 时走模拟评测（Web 预览也可用
- * `buildMockResult`），腾讯模式在 iOS 上调 `startSpeechSession` / `stopSpeechSession`。</p>
+ * 或按凭证模式选择：默认 `tencent` 在 iOS 上调 `startSpeechSession` / `stopSpeechSession`；
+ * `mock` 凭证只由自动化测试 profile 返回，用于测试模拟评测分支。</p>
  */
 import { speechSession } from './runtime';
 import type { SpeechRawResult, SpeechStartParams } from './types';

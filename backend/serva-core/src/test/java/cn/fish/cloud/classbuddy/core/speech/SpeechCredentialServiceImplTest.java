@@ -28,6 +28,7 @@ class SpeechCredentialServiceImplTest {
     @BeforeEach
     void setUp() {
         properties = new SpeechProperties();
+        properties.setProvider("mock");
     }
 
     @Test
@@ -47,6 +48,16 @@ class SpeechCredentialServiceImplTest {
         assertEquals(1.0, credential.getScoreCoeff());
         assertEquals("16k_en", credential.getEngineType());
         assertEquals(1, credential.getEvalMode());
+    }
+
+    @Test
+    void shouldRejectUnknownProviderInsteadOfFallingBackToMock() {
+        properties.setProvider("unknown");
+        SpeechCredentialServiceImpl service = new SpeechCredentialServiceImpl(properties, request -> {
+            throw new AssertionError("未知 provider 不应调用 STS");
+        });
+
+        assertCode("18002", () -> service.credential(1L));
     }
 
     @Test

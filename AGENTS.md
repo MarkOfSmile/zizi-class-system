@@ -14,7 +14,7 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - `backend/serva-common`：JWT、加解密、trace、`PageData`、`ErrorCode`/`BusinessException`。
 - `backend/serva-starter-web`：统一响应/异常、trace、JWT 鉴权、BaseController、Long→String。
 - `backend/serva-starter-mybatis`：MyBatis-Plus 分页配置。
-- `backend/serva-starter-file`：文件存储 `ServaFile`（本地磁盘为默认，腾讯云 COS 可选）。
+- `backend/serva-starter-file`：文件存储 `ServaFile`（腾讯云 COS 为默认，本地磁盘仅自动化测试）。
 - `backend/serva-infrastructure`：Entity/Mapper/Db，数据库唯一出口。
 - `backend/serva-core`：core Service、DTO、Converter、错误码。
 - `backend/serva-web-app`：APP 端 `/api/v1/**` Controller、Request/Response。
@@ -36,9 +36,10 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - 数据库固定 PostgreSQL 16，直接安装在本机（不使用 Docker），库 `classbuddy`，本地账号 `classbuddy`/`classbuddy`，schema `public`，结构脚本 `db/schema/pg/`；启动不自动迁移，按序号用 `psql` 手动执行。
 - 接口统一 `/api/v1/**`，响应 `{code,message,traceId,data,pageParam}`；成功码字符串 `"200"`；Long 主键字符串化。
 - 文件一律客户端直传对象存储（申请登记凭证 → `PUT` 预签名地址 → 登记），读取走带时效的签名直链；服务器不接收、不中转文件，不写 multipart 接口。见 `docs/规范/文件存储规范.md`。
+- 本地开发、联调与验收统一使用真实腾讯云 COS 与真实腾讯云口语评测（SOE）；`defaultFile` 本地磁盘与 `serva.speech.provider=mock` 只在自动化测试 profile 使用，不作为本地手工联调的降级选项。
 - 错误码按 `docs/规范/错误码规范.md` 分段登记（11xxx 用户/认证、13xxx 文件、14xxx 班级/学生、15xxx 教材、16xxx 作业、17xxx 打卡、18xxx 语音评测、19xxx 周报、20xxx 词典），抛 `XxxErrorCode.toException()`，Controller 不 try-catch。
 - APP 登录为手机号登录；未注册手机号首次登录自动创建学生账号；API 统一走 `app/src/api/client.ts`；颜色/间距用 `useTheme()` Token。
-- 朗读评测在 iOS 端完成（本地原生模块 `app/modules/classbuddy-speech`，录音只发往腾讯云），结果上报服务器解析；Android 上跟读与读/背评测不可用。后端 `serva.speech.provider` 默认 `mock`。
+- 朗读评测在 iOS 端完成（本地原生模块 `app/modules/classbuddy-speech`，录音只发往腾讯云），结果上报服务器解析；Android 上跟读与读/背评测不可用。后端 `serva.speech.provider` 默认 `tencent`，本地开发与联调必须使用真实腾讯凭证；`mock` 仅自动化测试 profile 使用。
 - Web 管理端只走 `/api/v1/web-admin/**`，固定账号登录（配置 `serva.web-admin.*`，不写 `cs_user`），令牌存 `localStorage`；API 统一走 `admin-web/src/api/client.ts`，基础路径相对 `/api`。
 - 用户首次手机号登录默认为学生，教师身份只在 Web 管理端升级；APP 不提供管理功能（无课本/用户管理入口）。班级创建者可拉学生/教师、维护班级设置；协作教师及创建者均可批改本班作业。
 - iOS 构建只能在 macOS 上进行，需要完整 Xcode 与 CocoaPods；运行命令见 `docs/规范/项目运行规范.md`，iOS 开发细则见 `.agents/skills/dev-ios/SKILL.md`。

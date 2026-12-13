@@ -5,7 +5,7 @@ import cn.fish.cloud.classbuddy.core.speech.entity.SpeechCredentialDTO;
 /**
  * 端侧评测凭证服务。
  *
- * <p>按配置返回 mock 标记，或签发只授权口语评测流的腾讯云 STS 临时凭证。</p>
+ * <p>默认签发只授权口语评测流的腾讯云 STS 临时凭证；mock 标记仅供自动化测试。</p>
  */
 public interface SpeechCredentialService {
 

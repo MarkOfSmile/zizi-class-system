@@ -13,10 +13,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "serva.file")
 public class ServaFileConfig {
 
-    // 文件操作类
-    private String type = "defaultFile";
+    // 文件操作类；默认腾讯云 COS，本地磁盘仅自动化测试显式配置
+    private String type = "cos";
 
-    // 默认为系统路径可以手动配置
+    // 仅本地磁盘实现（自动化测试）使用，默认为系统临时路径
     private String resourcesPath = FilePathUtil.getTempPath();
 
     // 上传登记凭证与本地签名直链的签名密钥
