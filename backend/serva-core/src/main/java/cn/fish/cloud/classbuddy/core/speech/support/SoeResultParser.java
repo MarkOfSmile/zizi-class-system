@@ -37,6 +37,15 @@ public final class SoeResultParser {
     /** 百分制最高分 */
     private static final int MAX_SCORE = 100;
 
+    /** 缺少 SuggestedScore 时，准确度权重 */
+    private static final double ACCURACY_WEIGHT = 0.6;
+
+    /** 缺少 SuggestedScore 时，流利度权重 */
+    private static final double FLUENCY_WEIGHT = 0.2;
+
+    /** 缺少 SuggestedScore 时，完整度权重 */
+    private static final double COMPLETION_WEIGHT = 0.2;
+
     /** 读错的单词准确度阈值 */
     private final int wordPassScore;
 
@@ -120,16 +129,28 @@ public final class SoeResultParser {
     }
 
     /**
-     * 总分：优先 SuggestedScore，缺失或为负时取 PronAccuracy；无法判定时结果不合法。
+     * 总分：优先使用腾讯 SuggestedScore；缺失或为负时，按 PronAccuracy 60%、
+     * PronFluency 20%、PronCompletion 20% 组合；完全无法判定时结果不合法。
      */
     private int totalScore(JSONObject root) {
-        Double suggested = root.getDouble("SuggestedScore");
-        Double pronAccuracy = root.getDouble("PronAccuracy");
-        Double value = suggested != null && suggested >= 0 ? suggested : pronAccuracy;
-        if (value == null || value < 0) {
+        Double suggested = nonNegative(root.getDouble("SuggestedScore"));
+        if (suggested != null) {
+            return normalizeScore(suggested);
+        }
+        Double accuracy = nonNegative(root.getDouble("PronAccuracy"));
+        if (accuracy == null) {
             throw SpeechErrorCode.EVAL_RESULT_INVALID.toException();
         }
-        return normalizeScore(value);
+        Double fluency = nonNegative(root.getDouble("PronFluency"));
+        Double completion = nonNegative(root.getDouble("PronCompletion"));
+        double weighted = accuracy * ACCURACY_WEIGHT
+                + (fluency == null ? accuracy : fluency) * FLUENCY_WEIGHT
+                + (completion == null ? accuracy : completion) * COMPLETION_WEIGHT;
+        return normalizeScore(weighted);
+    }
+
+    private static Double nonNegative(Double value) {
+        return value == null || value < 0 ? null : value;
     }
 
     /**

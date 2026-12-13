@@ -78,7 +78,7 @@ export default function JoinClassScreen() {
         claimedMemberId: claimedMemberId ?? undefined,
       });
       toast(`已加入${result.className}`);
-      router.replace(`/classes/${result.classId}`);
+      router.replace('/');
     } catch (err) {
       toast(errorMessage(err));
     } finally {

@@ -1,5 +1,7 @@
 package cn.fish.cloud.classbuddy.core.clazz.impl;
 
+import cn.fish.cloud.classbuddy.core.assignment.AssignmentProgressReader;
+import cn.fish.cloud.classbuddy.core.assignment.entity.AssignmentClassStatsDTO;
 import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
@@ -14,17 +16,16 @@ import cn.fish.cloud.classbuddy.core.clazz.support.NameSortSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.ExampleErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.UserErrorCode;
-import cn.fish.cloud.classbuddy.core.homework.support.HomeworkPendingSupport;
+import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentClassDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentWeekRowDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentWeekSummaryDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.AssignmentWeekSummaryEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTeacherEntity;
-import cn.fish.cloud.classbuddy.infrastructure.repository.homework.HomeworkClassDb;
-import cn.fish.cloud.classbuddy.infrastructure.repository.summary.WeeklySummaryDb;
-import cn.fish.cloud.classbuddy.infrastructure.repository.summary.WeeklySummaryRowDb;
-import cn.fish.cloud.classbuddy.infrastructure.repository.summary.entity.WeeklySummaryEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserEntity;
 import lombok.RequiredArgsConstructor;
@@ -84,13 +85,13 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
 
     private final UserDb userDb;
 
-    private final HomeworkClassDb homeworkClassDb;
+    private final AssignmentClassDb assignmentClassDb;
 
-    private final WeeklySummaryDb weeklySummaryDb;
+    private final AssignmentWeekSummaryDb assignmentWeekSummaryDb;
 
-    private final WeeklySummaryRowDb weeklySummaryRowDb;
+    private final AssignmentWeekRowDb assignmentWeekRowDb;
 
-    private final HomeworkPendingSupport homeworkPendingSupport;
+    private final AssignmentProgressReader assignmentProgressReader;
 
     private final TransactionTemplate transactionTemplate;
 
@@ -125,6 +126,10 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         ClassEntity entity = requireTeacherClass(teacherId, classId);
         ClassDetailDTO detail = new ClassDetailDTO();
         copySummary(entity, detail, teacherId);
+        AssignmentClassStatsDTO stats = assignmentProgressReader.classStats(classId);
+        detail.setAssignmentCount(stats.getAssignmentCount());
+        detail.setPendingCount(stats.getPendingCount());
+        detail.setLatestAssignmentAt(stats.getLatestAssignmentAt());
         detail.setTeachers(new ArrayList<>(teachersOf(entity)));
         List<ClassMemberDTO> members = classMemberDb.queryByClass(classId).stream()
                 .map(member -> toMemberWithPending(member, classId))
@@ -187,11 +192,11 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             ClassEntity entity = requireOwnedClass(teacherId, classId);
             classMemberDb.removeByClass(classId);
             classTeacherDb.removeByClass(classId);
-            homeworkClassDb.removeByClass(classId);
-            for (WeeklySummaryEntity summary : weeklySummaryDb.queryByClass(classId)) {
-                weeklySummaryRowDb.removeBySummary(summary.getId());
+            assignmentClassDb.removeByClass(classId);
+            for (AssignmentWeekSummaryEntity summary : assignmentWeekSummaryDb.queryByClass(classId)) {
+                assignmentWeekRowDb.removeBySummary(summary.getId());
             }
-            weeklySummaryDb.removeByClass(classId);
+            assignmentWeekSummaryDb.removeByClass(classId);
             if (classDb.remove(entity.getId()) == 0) {
                 throw ClassErrorCode.CLASS_NOT_FOUND.toException();
             }
@@ -284,8 +289,8 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         requireOwnedClass(teacherId, classId);
         ClassMemberEntity member = requireMember(classId, memberId);
         transactionTemplate.executeWithoutResult(status -> {
-            for (WeeklySummaryEntity summary : weeklySummaryDb.queryByClass(classId)) {
-                weeklySummaryRowDb.removeBySummaryAndMember(summary.getId(), member.getId());
+            for (AssignmentWeekSummaryEntity summary : assignmentWeekSummaryDb.queryByClass(classId)) {
+                assignmentWeekRowDb.removeBySummaryAndMember(summary.getId(), member.getId());
             }
             if (classMemberDb.remove(member.getId()) == 0) {
                 throw ClassErrorCode.MEMBER_NOT_FOUND.toException();
@@ -311,7 +316,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 continue;
             }
             ClassSummaryDTO summary = toTeacherSummary(entity, null);
-            summary.setPendingHomeworkCount(homeworkPendingSupport.countPending(userId, entity.getId()));
+            summary.setPendingHomeworkCount(assignmentProgressReader.countPending(userId, entity.getId()));
             result.add(summary);
         }
         return result;
@@ -426,7 +431,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
     private ClassMemberDTO toMemberWithPending(ClassMemberEntity member, Long classId) {
         ClassMemberDTO dto = ClassConverter.toMember(member);
         if (dto != null && dto.isJoined() && dto.getUserId() != null) {
-            dto.setPendingHomework(homeworkPendingSupport.hasPending(dto.getUserId(), classId));
+            dto.setPendingHomework(assignmentProgressReader.hasPending(dto.getUserId(), classId));
         }
         return dto;
     }
@@ -535,8 +540,8 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         summary.setMemberCount(total);
         summary.setJoinedCount(joined);
         summary.setOwner(viewerId != null && viewerId.equals(entity.getTeacherId()));
-        WeeklySummaryEntity latest = weeklySummaryDb.queryLatestByClass(entity.getId());
-        summary.setLatestSummaryStatus(latest == null ? null : latest.getStatus());
+        List<AssignmentWeekSummaryEntity> summaries = assignmentWeekSummaryDb.queryByClass(entity.getId());
+        summary.setLatestSummaryStatus(summaries.isEmpty() ? null : summaries.get(0).getStatus());
         return summary;
     }
 

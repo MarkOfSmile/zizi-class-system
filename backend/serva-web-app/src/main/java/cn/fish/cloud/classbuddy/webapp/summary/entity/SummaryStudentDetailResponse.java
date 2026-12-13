@@ -26,7 +26,7 @@ public class SummaryStudentDetailResponse {
     /** 周日日期 */
     private LocalDate weekEnd;
 
-    /** 听：1 ✓，0 ×，2 — */
+    /** 听：固定 2 —（周汇总不再统计听） */
     private Integer listenStatus;
 
     /** 读状态 */
@@ -35,6 +35,6 @@ public class SummaryStudentDetailResponse {
     /** 背状态 */
     private Integer reciteStatus;
 
-    /** 本周作业 */
-    private List<SummaryHomeworkResponse> homeworks = new ArrayList<>();
+    /** 本周作业读/背详情 */
+    private List<SummaryAssignmentResponse> assignments = new ArrayList<>();
 }

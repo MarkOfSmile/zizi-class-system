@@ -1,5 +1,5 @@
 /**
- * 周汇总表格：姓名、听/读/背、纠正内容。
+ * 周汇总表格：姓名、读/背、纠正内容。
  */
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -30,7 +30,6 @@ export function SummaryTable({ rows, onPressRow }: SummaryTableProps) {
     <View style={styles.table}>
       <View style={[styles.row, styles.head]}>
         <Text style={[styles.name, styles.headText]}>学生</Text>
-        <Text style={[styles.status, styles.headText]}>听</Text>
         <Text style={[styles.status, styles.headText]}>读</Text>
         <Text style={[styles.status, styles.headText]}>背</Text>
         <Text style={[styles.corrections, styles.headText]}>纠正</Text>
@@ -44,7 +43,7 @@ export function SummaryTable({ rows, onPressRow }: SummaryTableProps) {
           <Text style={styles.name} numberOfLines={1}>
             {row.displayName}
           </Text>
-          {[row.listenStatus, row.readStatus, row.reciteStatus].map((status, index) => (
+          {[row.readStatus, row.reciteStatus].map((status, index) => (
             <Text
               key={`${row.memberId}-${index}`}
               style={[

@@ -1,6 +1,6 @@
 # APP 基线快照
 
-> 生成日期：2026-12-10 ｜ 用途：`flow-prd` 生成 APP 原型时复用稳定基线，避免每次全量读取源码。
+> 生成日期：2026-12-10（2026-12-13 刷新锚点）｜ 用途：`flow-prd` 生成 APP 原型时复用稳定基线，避免每次全量读取源码。
 > 锚点算法：`git hash-object <文件>`（含未提交变更）。锚点全部一致时直接采用本快照；失效只重读失效文件并更新本文件；目标页面骨架仍必须读取当次真实源码。
 > 首次生成：REQ-001 朗读课本原型（此前快照缺失，按 `app/` 真实源码全量提取）。
 
@@ -8,12 +8,12 @@
 
 | 文件 | blob SHA |
 |---|---|
-| `app/src/ui/theme.ts` | `2cd0e86c9b4ab736fdd184c2d07f5806a04ff5d3` |
+| `app/src/ui/theme.ts` | `0956037980aa16a8471a3c443c4fa71b81a83f92` |
 | `app/src/ui/ThemeProvider.tsx` | `e259d7c0478c4627c8655a3466fbe2215360287f` |
 | `app/src/ui/feedback.tsx` | `2abf29f1a264ff8b8911dc3a027336ac99eddd3a` |
 | `app/src/ui/iconTones.ts` | `9221726a5283fde6435cfbbb3c76dcec70903d87` |
 | `app/src/components/base/index.ts` | `ce6946958331b0f199b7a0b0911ab3861ff58bb0` |
-| `app/src/components/base/Page.tsx` | `78f7e6e35ed4db65a4113e626b6313b58b54ae17` |
+| `app/src/components/base/Page.tsx` | `4f0e24bb139d1a0f957eba632714667e457ad429` |
 | `app/src/components/base/NavBar.tsx` | `0397439e9eab09ca8c957f198bf7f54e8cd00bd6` |
 | `app/src/components/base/Buttons.tsx` | `0f49b7af8e7cea850d88b8ae0921aa6ff0163561` |
 | `app/src/components/base/Fields.tsx` | `32882ad70f033a5952a8cca12a442ecc0bf66402` |
@@ -25,7 +25,7 @@
 | `app/src/components/base/Avatar.tsx` | `a4be6a242d517cfffdb951680276cca2d7caf0c1` |
 | `app/src/app/_layout.tsx` | `73017a250babe92b8a99b1b00e6ee5ed79e25d0d` |
 | `app/src/app/(tabs)/_layout.tsx` | `9aff7097d942d8b71a262d304b10b7915fefc5c2` |
-| `app/app.json` | `b89b7b8bc20d768331ddc5efd0a3200094e38379` |
+| `app/app.json` | `6edcf49f6350aaaa584d16755af7ad5637bb3b8b` |
 
 ## 二、主题 Token（`app/src/ui/theme.ts`）
 
@@ -87,7 +87,7 @@
 - Stack：`headerShown:false`、`contentStyle.backgroundColor=colors.bg`、`animation:'slide_from_right'`
 - 登录恢复门禁：恢复完成前渲染 `LoadingScreen`；登录过期 `router.replace('/login?expired=1')`
 - Tabs：2 个（笔记 / 我的）；`tabBarActiveTintColor=colors.accent`、未选中 `fg3`、surface 底 + `line` 顶边、标签 11
-- `app/app.json`：name `班级小管家`、slug `class-system`、scheme `classsystem`、竖屏、`userInterfaceStyle:automatic`、启动底色 `#F6F5F1`、包名 `cn.fish.cloud.classbuddy`
+- `app/app.json`：name `zizi英语`、slug `class-system`、scheme `classsystem`、竖屏、`userInterfaceStyle:automatic`、启动底色 `#F6F5F1`、包名 `cn.fish.cloud.classbuddy`
 
 ## 四、基座组件（`app/src/components/base`）
 

@@ -98,7 +98,7 @@ export default function LoginScreen() {
         />
       </View>
 
-      <Text style={styles.note}>登录后进入笔记列表；示例数据可随时删除重建。</Text>
+      <Text style={styles.note}>登录后进入首页，查看我的班级与作业。</Text>
     </Page>
   );
 }

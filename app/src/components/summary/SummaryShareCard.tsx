@@ -1,5 +1,5 @@
 /**
- * 周汇总分享卡：固定浅色导出，包含班级/周/课文/听读背/纠正/图例。
+ * 周汇总分享卡：固定浅色导出，包含班级/周/课文/读背/纠正/图例。
  */
 import React, { forwardRef, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -45,7 +45,6 @@ export const SummaryShareCard = forwardRef<ViewRef, SummaryShareCardProps>(funct
 
       <View style={styles.tableHead}>
         <Text style={[styles.name, styles.headText]}>学生</Text>
-        <Text style={[styles.cell, styles.headText]}>听</Text>
         <Text style={[styles.cell, styles.headText]}>读</Text>
         <Text style={[styles.cell, styles.headText]}>背</Text>
         <Text style={[styles.correction, styles.headText]}>纠正</Text>
@@ -53,7 +52,7 @@ export const SummaryShareCard = forwardRef<ViewRef, SummaryShareCardProps>(funct
       {summary.rows.map((row: SummaryRow) => (
         <View key={row.memberId} style={styles.tableRow}>
           <Text style={styles.name}>{row.displayName}</Text>
-          {[row.listenStatus, row.readStatus, row.reciteStatus].map((status, index) => (
+          {[row.readStatus, row.reciteStatus].map((status, index) => (
             <Text key={`${row.memberId}-${index}`} style={[styles.cell, { color: statusColor(status) }]}>
               {summaryCellText(status)}
             </Text>

@@ -1,0 +1,159 @@
+{
+  "lessonId": 1001,
+  "textbookName": "三年级上册",
+  "unitName": "Unit 1",
+  "lessonTitle": "Lesson 1",
+  "pages": [
+    {
+      "pageId": 2004,
+      "pageNo": 4,
+      "sourceIndex": 1,
+      "imageFileId": "fixture-lesson1-page4.png",
+      "imageContentType": "image/png",
+      "imageSize": 37903,
+      "imageWidth": 1000,
+      "imageHeight": 1400,
+      "sections": [
+        {
+          "sectionId": 3001,
+          "code": "A",
+          "title": "Let's talk",
+          "sort": 1,
+          "boxX": 0.06,
+          "boxY": 0.05,
+          "boxW": 0.88,
+          "boxH": 0.34,
+          "text": "Hello! I'm Miss Wu. What's your name? My name is Li Ming.",
+          "hasSentenceTiming": true,
+          "sentences": [
+            {
+              "seq": 1,
+              "lineNo": 1,
+              "roleName": "Miss Wu",
+              "text": "Hello! I'm Miss Wu.",
+              "startMs": 0,
+              "endMs": 6000
+            },
+            {
+              "seq": 2,
+              "lineNo": 2,
+              "roleName": "Miss Wu",
+              "text": "What's your name?",
+              "startMs": 6000,
+              "endMs": 13000
+            },
+            {
+              "seq": 3,
+              "lineNo": 3,
+              "roleName": "Li Ming",
+              "text": "My name is Li Ming.",
+              "startMs": 13000,
+              "endMs": 19000
+            }
+          ],
+          "audio": {
+            "fileId": "fixture-lesson1-audio-a.wav",
+            "fileName": "fixture-lesson1-audio-a.wav",
+            "contentType": "audio/wav",
+            "size": 608044,
+            "durationMs": 19000
+          }
+        },
+        {
+          "sectionId": 3002,
+          "code": "B",
+          "title": "Look, say and chant",
+          "sort": 2,
+          "boxX": 0.06,
+          "boxY": 0.45,
+          "boxW": 0.88,
+          "boxH": 0.34,
+          "text": "Look at the cat. It is fat.",
+          "hasSentenceTiming": true,
+          "sentences": [
+            {
+              "seq": 1,
+              "lineNo": 1,
+              "roleName": null,
+              "text": "Look at the cat.",
+              "startMs": 0,
+              "endMs": 6000
+            },
+            {
+              "seq": 2,
+              "lineNo": 2,
+              "roleName": null,
+              "text": "It is fat.",
+              "startMs": 6000,
+              "endMs": 12000
+            }
+          ],
+          "audio": {
+            "fileId": "fixture-lesson1-audio-b.wav",
+            "fileName": "fixture-lesson1-audio-b.wav",
+            "contentType": "audio/wav",
+            "size": 384044,
+            "durationMs": 12000
+          }
+        }
+      ]
+    },
+    {
+      "pageId": 2005,
+      "pageNo": 5,
+      "sourceIndex": 2,
+      "imageFileId": "fixture-lesson1-page5.png",
+      "imageContentType": "image/png",
+      "imageSize": 29187,
+      "imageWidth": 1000,
+      "imageHeight": 1400,
+      "sections": [
+        {
+          "sectionId": 3003,
+          "code": "C",
+          "title": "Look, listen and tick",
+          "sort": 3,
+          "boxX": 0.06,
+          "boxY": 0.05,
+          "boxW": 0.88,
+          "boxH": 0.34,
+          "text": "Listen and tick. Good morning.",
+          "hasSentenceTiming": false,
+          "sentences": [
+            {
+              "seq": 1,
+              "lineNo": 1,
+              "roleName": null,
+              "text": "Listen and tick.",
+              "startMs": null,
+              "endMs": null
+            },
+            {
+              "seq": 2,
+              "lineNo": 2,
+              "roleName": null,
+              "text": "Good morning.",
+              "startMs": null,
+              "endMs": null
+            }
+          ],
+          "audio": null
+        },
+        {
+          "sectionId": 3004,
+          "code": "D",
+          "title": "Let's play",
+          "sort": 4,
+          "boxX": 0.06,
+          "boxY": 0.45,
+          "boxW": 0.88,
+          "boxH": 0.34,
+          "text": "",
+          "hasSentenceTiming": false,
+          "sentences": [],
+          "audio": null
+        }
+      ]
+    }
+  ]
+}

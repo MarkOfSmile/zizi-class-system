@@ -219,6 +219,10 @@ export interface ClassTeacher {
 export interface ClassDetail extends ClassSummary {
   teachers: ClassTeacher[];
   members: ClassMember[];
+  /** 后端 Long 序列化为字符串 */
+  assignmentCount: string;
+  pendingCount: string;
+  latestAssignmentAt: string | null;
 }
 
 export interface AddMemberByPhoneResult {
@@ -475,6 +479,17 @@ export interface SummaryHomeworkSnapshot {
   writing: HomeworkWritingState;
 }
 
+export interface SummaryAssignmentSnapshot {
+  assignmentId: string;
+  title: string;
+  readStatus: number;
+  reciteStatus: number;
+  readDone: number;
+  readTotal: number;
+  reciteDone: number;
+  reciteTotal: number;
+}
+
 export interface SummaryStudentDetail {
   memberId: string;
   displayName: string;
@@ -483,7 +498,7 @@ export interface SummaryStudentDetail {
   listenStatus: number;
   readStatus: number;
   reciteStatus: number;
-  homeworks: SummaryHomeworkSnapshot[];
+  assignments: SummaryAssignmentSnapshot[];
 }
 
 export interface CreateClassRequest {
@@ -506,5 +521,395 @@ export interface PublishHomeworkRequest {
 export interface UpdateHomeworkRequest {
   lessons: { lessonId: string }[];
   writingRequirement: string;
+  dueAt: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 班级作业（页/块快照、整段录音、其它作业）                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface AssignmentSentence {
+  seq: number;
+  lineNo: number;
+  roleName: string | null;
+  text: string;
+  startMs: number | null;
+  endMs: number | null;
+}
+
+export interface AssignmentSection {
+  id: string;
+  sourceLessonId: string;
+  sourcePageId: string;
+  sourceSectionId: string;
+  sort: number;
+  pageNo: number;
+  sectionCode: string;
+  sectionTitle: string;
+  textbookName: string;
+  unitName: string;
+  lessonTitle: string;
+  boxX: number;
+  boxY: number;
+  boxW: number;
+  boxH: number;
+  readEnabled: boolean;
+  reciteEnabled: boolean;
+  text: string;
+  sentences: AssignmentSentence[];
+  sentenceCount: number;
+  hasAudio: boolean;
+  hasSentenceTiming: boolean;
+  audioUrl: string | null;
+  audioDurationMs: number | null;
+  pageImageUrl: string | null;
+  pageImageWidth: number | null;
+  pageImageHeight: number | null;
+  myReadValidCount: number | null;
+  myReadCompleted: boolean | null;
+  myRecitePassed: boolean | null;
+}
+
+export interface AssignmentPage {
+  pageNo: number;
+  pageImageUrl: string | null;
+  pageImageWidth: number | null;
+  pageImageHeight: number | null;
+  sections: AssignmentSection[];
+}
+
+export interface AssignmentLesson {
+  lessonId: string;
+  textbookName: string;
+  unitName: string;
+  lessonTitle: string;
+  pages: AssignmentPage[];
+}
+
+export interface AssignmentDetail {
+  id: string;
+  title: string;
+  classIds: string[];
+  classNames: string[];
+  readScoreLine: number;
+  readValidCount: number;
+  reciteScoreLine: number;
+  otherDescription: string;
+  otherTags: string[];
+  dueAt: string;
+  publishedAt: string;
+  sections: AssignmentSection[];
+  lessons: AssignmentLesson[];
+  otherStatus: number;
+  manualScore: number | null;
+  readCompleted: boolean;
+  reciteCompleted: boolean;
+}
+
+export interface AssignmentOverviewClass {
+  id: string;
+  name: string;
+  /** 后端 Long 序列化为字符串 */
+  pendingCount: string;
+}
+
+export interface AssignmentOverviewTask {
+  type: 'READ' | 'RECITE' | 'OTHER';
+  sectionId: string | null;
+  pageNo: number | null;
+  sectionCode: string | null;
+  sectionTitle: string | null;
+  readValidCount: number | null;
+  readRequiredCount: number | null;
+  completed: boolean | null;
+  otherStatus: number | null;
+  manualScore: number | null;
+  description: string | null;
+}
+
+export interface AssignmentOverviewItem {
+  assignmentId: string;
+  classId: string;
+  className: string;
+  title: string;
+  textbookName: string;
+  unitName: string;
+  lessonTitle: string;
+  dueAt: string;
+  publishedAt: string;
+  readSectionTotal: number;
+  readSectionDone: number;
+  reciteSectionTotal: number;
+  reciteSectionDone: number;
+  otherStatus: number;
+  readScoreLine: number;
+  reciteScoreLine: number;
+  tasks: AssignmentOverviewTask[];
+}
+
+export interface AssignmentLessonSummary {
+  lessonId: string;
+  textbookName: string;
+  unitName: string;
+  lessonTitle: string;
+  pageCount: number;
+  sectionCount: number;
+}
+
+export interface AssignmentEdit {
+  id: string;
+  title: string;
+  classIds: string[];
+  classNames: string[];
+  readScoreLine: number;
+  readValidCount: number;
+  reciteScoreLine: number;
+  otherDescription: string;
+  otherTags: string[];
+  dueAt: string;
+  publishedAt: string;
+  sections: AssignmentSection[];
+  lessons: AssignmentLesson[];
+}
+
+export interface AssignmentTextbookPreview {
+  assignmentId: string;
+  lessonId: string;
+  textbookName: string;
+  unitName: string;
+  lessonTitle: string;
+  pageNos: number[];
+  pageCount: number;
+  sectionId: string;
+  sectionTitle: string;
+  pageImageUrl: string | null;
+}
+
+export interface AssignmentOverview {
+  classes: AssignmentOverviewClass[];
+  textbook: AssignmentTextbookPreview | null;
+  items: AssignmentOverviewItem[];
+}
+
+export interface SpeechPhoneReport {
+  phone: string | null;
+  referencePhone: string | null;
+  accuracy: number | null;
+  stress: number | null;
+}
+
+export interface SpeechWordReport {
+  word: string | null;
+  referenceWord: string | null;
+  accuracy: number | null;
+  fluency: number | null;
+  matchTag: string | null;
+  issue: string;
+  phones: SpeechPhoneReport[];
+}
+
+export interface SpeechSentenceReport {
+  seq: number;
+  text: string;
+  score: number;
+  accuracy: number | null;
+  fluency: number | null;
+  completion: number | null;
+  words: SpeechWordReport[];
+  phones: SpeechPhoneReport[];
+}
+
+export interface SpeechReport {
+  score: number;
+  accuracy: number | null;
+  fluency: number | null;
+  completion: number | null;
+  sentences: SpeechSentenceReport[];
+  words: SpeechWordReport[];
+}
+
+export interface AssignmentRecording {
+  id: string;
+  mode: number;
+  systemScore: number;
+  teacherScore: number | null;
+  currentScore: number;
+  accuracy: number | null;
+  fluency: number | null;
+  completion: number | null;
+  submittedAt: string;
+  passed: boolean;
+  report: SpeechReport | null;
+}
+
+export interface AssignmentRecordingResult {
+  recording: AssignmentRecording;
+  readValidCount: number;
+  readRequiredCount: number;
+  readCompleted: boolean;
+  recitePassed: boolean;
+  report: SpeechReport | null;
+}
+
+export interface AssignmentSectionRecordings {
+  sectionId: string;
+  mode: number;
+  readValidCount: number;
+  readRequiredCount: number;
+  readCompleted: boolean;
+  recitePassed: boolean;
+  recordings: AssignmentRecording[];
+}
+
+export interface AssignmentOtherFile {
+  id: string;
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  sort: number;
+  url: string | null;
+}
+
+export interface AssignmentOther {
+  assignmentId: string;
+  status: number;
+  note: string;
+  manualScore: number | null;
+  submittedAt: string | null;
+  gradedAt: string | null;
+  files: AssignmentOtherFile[];
+  deadlinePassed: boolean;
+  canModify: boolean;
+}
+
+export interface ClassAssignmentSummary {
+  id: string;
+  title: string;
+  publishedAt: string;
+  dueAt: string;
+  lessonCount: number;
+  sectionCount: number;
+  readSectionCount: number;
+  reciteSectionCount: number;
+  studentCount: number;
+  readCompletedCount: number;
+  reciteCompletedCount: number;
+  otherSubmittedCount: number;
+  otherGradedCount: number;
+  otherPassedCount: number;
+  tags: string[];
+}
+
+export interface AssignmentStudent {
+  userId: string;
+  memberId: string;
+  displayName: string;
+  joined: boolean;
+  readSectionDone: number;
+  readSectionTotal: number;
+  reciteSectionDone: number;
+  reciteSectionTotal: number;
+  otherStatus: number;
+  manualScore: number | null;
+  pending: boolean;
+}
+
+export interface AssignmentStudentList {
+  assignmentId: string;
+  title: string;
+  classId: string;
+  className: string;
+  publishedAt: string;
+  dueAt: string;
+  readScoreLine: number;
+  readValidCount: number;
+  reciteScoreLine: number;
+  tags: string[];
+  students: AssignmentStudent[];
+}
+
+export interface TeacherAssignmentSection {
+  id: string;
+  pageNo: number;
+  sectionCode: string;
+  sectionTitle: string;
+  readEnabled: boolean;
+  reciteEnabled: boolean;
+  readValidCount: number;
+  readRequiredCount: number;
+  readCompleted: boolean;
+  recitePassed: boolean;
+  recordings: AssignmentRecording[];
+}
+
+export interface TeacherAssignmentStudent {
+  assignmentId: string;
+  title: string;
+  classId: string;
+  className: string;
+  userId: string;
+  memberId: string;
+  displayName: string;
+  sections: TeacherAssignmentSection[];
+  other: AssignmentOther;
+}
+
+export interface OtherReportTag {
+  name: string;
+  count: number;
+}
+
+export interface OtherReportRow {
+  userId: string;
+  displayName: string;
+  status: number;
+  manualScore: number | null;
+  submittedAt: string | null;
+}
+
+export interface OtherReport {
+  tags: OtherReportTag[];
+  studentCount: number;
+  submittedCount: number;
+  passedCount: number;
+  failedCount: number;
+  ungradedCount: number;
+  averageScore: number | null;
+  rows: OtherReportRow[];
+}
+
+export interface MemberAssignmentStatus {
+  assignmentId: string;
+  title: string;
+  publishedAt: string;
+  dueAt: string;
+  readSectionDone: number;
+  readSectionTotal: number;
+  reciteSectionDone: number;
+  reciteSectionTotal: number;
+  otherStatus: number;
+  manualScore: number | null;
+  pending: boolean;
+}
+
+export interface PublishAssignmentRequest {
+  classIds: string[];
+  sections: { lessonId: string; pageId: string; sectionId: string; read: boolean; recite: boolean }[];
+  readScoreLine: number;
+  readValidCount: number;
+  reciteScoreLine: number;
+  otherDescription: string;
+  otherTags: string[];
+  dueAt: string;
+}
+
+export interface UpdateAssignmentRequest {
+  sections: { lessonId: string; pageId: string; sectionId: string; read: boolean; recite: boolean }[];
+  readScoreLine: number;
+  readValidCount: number;
+  reciteScoreLine: number;
+  otherDescription: string;
+  otherTags: string[];
   dueAt: string;
 }

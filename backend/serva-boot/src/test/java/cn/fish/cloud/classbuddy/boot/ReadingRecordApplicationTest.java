@@ -159,13 +159,13 @@ class ReadingRecordApplicationTest {
                 .put("PronAccuracy", 90).put("MatchTag", 1);
         expectCode(postJson("/api/v1/speech/results", token, resultRequest(FIRST_TEXT, onlyExtra)), "18003");
 
-        // SuggestedScore 为负时回退到 PronAccuracy；多读只计数，不进入问题词
+        // SuggestedScore 为负时按准确度/流利度/完整度组合；多读只计数，不进入问题词
         ObjectNode fallback = resultJson(FIRST_TEXT, 73, null);
         fallback.put("SuggestedScore", -1);
         fallback.withArray("Words").addObject().put("Word", "*").put("ReferenceWord", "*")
                 .put("PronAccuracy", 90).put("MatchTag", 1);
         JsonNode parsed = parseResult(token, FIRST_TEXT, fallback);
-        assertEquals(73, parsed.path("score").asInt());
+        assertEquals(78, parsed.path("score").asInt());
         assertEquals(1, parsed.path("extraCount").asInt());
         assertEquals(0, parsed.path("errorWords").size());
 

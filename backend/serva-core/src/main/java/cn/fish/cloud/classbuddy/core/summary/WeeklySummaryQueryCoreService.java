@@ -30,7 +30,7 @@ public interface WeeklySummaryQueryCoreService {
     WeeklySummaryDTO detailForTeacher(Long teacherId, Long summaryId);
 
     /**
-     * 周汇总学生详情；听/读/背取定稿快照，写任务实时查询。
+     * 周汇总学生详情；读/背取定稿快照，听固定为「—」。
      *
      * @param teacherId 老师用户 id
      * @param summaryId 汇总 id

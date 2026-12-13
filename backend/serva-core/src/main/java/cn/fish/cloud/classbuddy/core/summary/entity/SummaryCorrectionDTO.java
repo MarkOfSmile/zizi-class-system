@@ -13,7 +13,7 @@ public class SummaryCorrectionDTO {
     /** 类型：FLAG / WORD */
     private String kind;
 
-    /** 标记：LISTEN_UNFINISHED / UNFINISHED / NOT_JOINED */
+    /** 标记：UNFINISHED / NOT_JOINED */
     private String flag;
 
     /** 问题词 */

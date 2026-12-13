@@ -3,11 +3,12 @@ package cn.fish.cloud.classbuddy.core.clazz.entity;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 班级详情业务对象：摘要字段 + 名单。
+ * 班级详情业务对象：摘要字段 + 作业概况 + 名单。
  */
 @Getter
 @Setter
@@ -18,4 +19,13 @@ public class ClassDetailDTO extends ClassSummaryDTO {
 
     /** 学生名单（含待加入占位），按姓名排序键升序 */
     private List<ClassMemberDTO> members = new ArrayList<>();
+
+    /** 本班目标作业数 */
+    private long assignmentCount;
+
+    /** 存在待完成作业的学生数 */
+    private long pendingCount;
+
+    /** 最近一次作业发布时间；无作业时为 null */
+    private LocalDateTime latestAssignmentAt;
 }

@@ -118,9 +118,8 @@ class StorageApplicationTest {
         expectNotFound(delete("/api/v1/files").header(HttpHeaders.AUTHORIZATION, auth));
         expectNotFound(post("/api/v1/speech/evaluations").header(HttpHeaders.AUTHORIZATION, auth));
         expectNotFound(post(homework + "/speech-evaluations").header(HttpHeaders.AUTHORIZATION, auth));
-        // 学生照片流 GET 已下线；同一路径仍保留删除照片的 DELETE 映射，因此返回 405 而不是 404。
-        mockMvc.perform(get(homework + "/writing/photos/1").header(HttpHeaders.AUTHORIZATION, auth))
-                .andExpect(status().isMethodNotAllowed());
+        // 旧作业详情与书写照片接口已整体下线，统一返回 404。
+        expectNotFound(get(homework + "/writing/photos/1").header(HttpHeaders.AUTHORIZATION, auth));
         expectNotFound(get("/api/v1/teacher/homeworks/1/members/1/writing/photos/1")
                 .header(HttpHeaders.AUTHORIZATION, auth));
     }

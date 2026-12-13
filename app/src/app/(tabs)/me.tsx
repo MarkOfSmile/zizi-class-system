@@ -1,11 +1,10 @@
 /**
- * 我的：账号资料、班级与待批改入口、朗读记录、外观模式与退出登录。
+ * 我的：账号资料、班级与朗读记录、教师班级管理、外观模式与退出登录。
  */
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client';
-import { teacherApi } from '../../api/teacher';
 import {
   Avatar,
   Card,
@@ -30,31 +29,6 @@ export default function MeScreen() {
   const { tokens, mode, setMode } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const profile = session?.profile;
-  const [pendingGrading, setPendingGrading] = useState(0);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (profile?.teacher !== true) {
-        setPendingGrading(0);
-        return undefined;
-      }
-      let active = true;
-      teacherApi.grading.pendingCount()
-        .then((result) => {
-          if (active) {
-            setPendingGrading(Number(result.count) || 0);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setPendingGrading(0);
-          }
-        });
-      return () => {
-        active = false;
-      };
-    }, [profile?.teacher]),
-  );
 
   const onRefresh = async () => {
     try {
@@ -90,53 +64,42 @@ export default function MeScreen() {
         </View>
       </Card>
 
-      <SectionHeader title="学习" />
-      <Card>
-        <Pressable
-          testID="me-classes-entry"
-          onPress={() => router.push('/classes')}
-          style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
-        >
-          <IconTile icon="users" tone="blue" size={36} iconSize={20} />
-          <View style={styles.entryMain}>
-            <Text style={styles.entryTitle}>我的班级</Text>
-            <Text style={styles.entrySubtitle}>查看班级作业与完成进度</Text>
-          </View>
-          <Text style={styles.chev}>›</Text>
-        </Pressable>
-        <Pressable
-          testID="me-records-entry"
-          onPress={() => router.push('/records')}
-          style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
-        >
-          <IconTile icon="wave" tone="accent" size={36} iconSize={20} />
-          <View style={styles.entryMain}>
-            <Text style={styles.entryTitle}>我的朗读记录</Text>
-            <Text style={styles.entrySubtitle}>看看每篇课文练得怎么样</Text>
-          </View>
-          <Text style={styles.chev}>›</Text>
-        </Pressable>
-      </Card>
+      {profile?.teacher !== true ? (
+        <>
+          <SectionHeader title="学习" />
+          <Card>
+            <Pressable
+              testID="me-classes-entry"
+              onPress={() => router.push('/classes')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="users" tone="blue" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>我的班级</Text>
+                <Text style={styles.entrySubtitle}>查看已加入的班级</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+            <Pressable
+              testID="me-records-entry"
+              onPress={() => router.push('/records')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="wave" tone="accent" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>我的朗读记录</Text>
+                <Text style={styles.entrySubtitle}>看看每篇课文练得怎么样</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          </Card>
+        </>
+      ) : null}
 
       {profile?.teacher === true ? (
         <>
           <SectionHeader title="教学" />
           <Card>
-            <Pressable
-              testID="me-grading-entry"
-              onPress={() => router.push('/teacher/grading')}
-              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
-            >
-              <IconTile icon="image" tone="blue" size={36} iconSize={20} />
-              <View style={styles.entryMain}>
-                <Text style={styles.entryTitle}>待批改作业</Text>
-                <Text style={styles.entrySubtitle}>查看学生书写照片并批改</Text>
-              </View>
-              <StatusTag tone={pendingGrading > 0 ? 'pending' : 'neutral'}>
-                {pendingGrading > 0 ? `${pendingGrading} 份` : '暂无'}
-              </StatusTag>
-              <Text style={styles.chev}>›</Text>
-            </Pressable>
             <Pressable
               testID="me-teacher-entry"
               onPress={() => router.push('/teacher/classes')}
@@ -145,7 +108,7 @@ export default function MeScreen() {
               <IconTile icon="layout" tone="accent" size={36} iconSize={20} />
               <View style={styles.entryMain}>
                 <Text style={styles.entryTitle}>班级管理</Text>
-                <Text style={styles.entrySubtitle}>建班、发布作业、查看周汇总</Text>
+                <Text style={styles.entrySubtitle}>建班、发布作业、查看作业完成情况</Text>
               </View>
               <StatusTag tone="accent">仅老师</StatusTag>
               <Text style={styles.chev}>›</Text>

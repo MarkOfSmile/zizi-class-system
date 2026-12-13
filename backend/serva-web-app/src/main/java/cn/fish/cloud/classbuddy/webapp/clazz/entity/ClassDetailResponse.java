@@ -3,11 +3,12 @@ package cn.fish.cloud.classbuddy.webapp.clazz.entity;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 班级详情响应：摘要字段 + 名单。
+ * 班级详情响应：摘要字段 + 作业概况 + 名单。
  */
 @Getter
 @Setter
@@ -18,4 +19,13 @@ public class ClassDetailResponse extends ClassResponse {
 
     /** 成员名单（含待加入占位） */
     private List<MemberResponse> members = new ArrayList<>();
+
+    /** 本班目标作业数 */
+    private long assignmentCount;
+
+    /** 存在待完成作业的学生数 */
+    private long pendingCount;
+
+    /** 最近一次作业发布时间；无作业时为 null */
+    private LocalDateTime latestAssignmentAt;
 }

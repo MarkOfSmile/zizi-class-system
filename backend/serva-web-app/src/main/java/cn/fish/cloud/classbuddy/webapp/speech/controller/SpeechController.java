@@ -3,6 +3,7 @@ package cn.fish.cloud.classbuddy.webapp.speech.controller;
 import cn.fish.cloud.classbuddy.core.speech.SpeechCoreService;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechEvaluationDTO;
 import cn.fish.cloud.classbuddy.core.speech.entity.SpeechPurpose;
+import cn.fish.cloud.classbuddy.core.speech.entity.SpeechReportDTO;
 import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
@@ -50,6 +51,9 @@ public class SpeechController extends BaseController {
         String rawResult = body.getResult() == null ? null : body.getResult().toString();
         SpeechEvaluationDTO evaluation = speechCoreService.parseResult(body.getReferenceText(), rawResult,
                 SpeechPurpose.SENTENCE);
-        return result(SpeechConverter.toReadingResultResponse(evaluation));
+        SpeechReportDTO report = speechCoreService.parseReport(body.getReferenceText(), rawResult);
+        ReadingResultResponse response = SpeechConverter.toReadingResultResponse(evaluation);
+        response.setReport(report);
+        return result(response);
     }
 }

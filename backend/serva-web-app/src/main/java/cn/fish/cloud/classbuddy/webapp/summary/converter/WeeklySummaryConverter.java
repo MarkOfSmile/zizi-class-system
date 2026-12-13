@@ -1,20 +1,14 @@
 package cn.fish.cloud.classbuddy.webapp.summary.converter;
 
+import cn.fish.cloud.classbuddy.core.summary.entity.SummaryAssignmentSnapshotDTO;
 import cn.fish.cloud.classbuddy.core.summary.entity.SummaryCorrectionDTO;
-import cn.fish.cloud.classbuddy.core.summary.entity.SummaryHomeworkSnapshotDTO;
-import cn.fish.cloud.classbuddy.core.summary.entity.SummaryLessonSnapshotDTO;
 import cn.fish.cloud.classbuddy.core.summary.entity.SummaryRowDTO;
 import cn.fish.cloud.classbuddy.core.summary.entity.SummaryStudentDetailDTO;
-import cn.fish.cloud.classbuddy.core.summary.entity.SummaryTaskSnapshotDTO;
 import cn.fish.cloud.classbuddy.core.summary.entity.WeeklySummaryDTO;
-import cn.fish.cloud.classbuddy.webapp.homework.converter.HomeworkConverter;
-import cn.fish.cloud.classbuddy.webapp.homework.entity.SentenceResultResponse;
+import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryAssignmentResponse;
 import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryCorrectionResponse;
-import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryHomeworkResponse;
-import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryLessonResponse;
 import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryRowResponse;
 import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryStudentDetailResponse;
-import cn.fish.cloud.classbuddy.webapp.summary.entity.SummaryTaskResponse;
 import cn.fish.cloud.classbuddy.webapp.summary.entity.WeeklySummaryResponse;
 
 /**
@@ -70,22 +64,8 @@ public final class WeeklySummaryConverter {
         response.setListenStatus(dto.getListenStatus());
         response.setReadStatus(dto.getReadStatus());
         response.setReciteStatus(dto.getReciteStatus());
-        for (SummaryHomeworkSnapshotDTO homework : dto.getHomeworks()) {
-            SummaryHomeworkResponse homeworkResponse = new SummaryHomeworkResponse();
-            homeworkResponse.setHomeworkId(homework.getHomeworkId());
-            homeworkResponse.setTitle(homework.getTitle());
-            homeworkResponse.setDueAt(homework.getDueAt());
-            homeworkResponse.setListen(HomeworkConverter.toListenTaskResponse(homework.getListen()));
-            homeworkResponse.setWriting(HomeworkConverter.toWritingResponse(homework.getWriting()));
-            for (SummaryLessonSnapshotDTO lesson : homework.getLessons()) {
-                SummaryLessonResponse lessonResponse = new SummaryLessonResponse();
-                lessonResponse.setLessonSnapshotId(lesson.getLessonSnapshotId());
-                lessonResponse.setTitle(lesson.getTitle());
-                lessonResponse.setRead(toTaskResponse(lesson.getRead()));
-                lessonResponse.setRecite(toTaskResponse(lesson.getRecite()));
-                homeworkResponse.getLessons().add(lessonResponse);
-            }
-            response.getHomeworks().add(homeworkResponse);
+        for (SummaryAssignmentSnapshotDTO assignment : dto.getAssignments()) {
+            response.getAssignments().add(toAssignmentResponse(assignment));
         }
         return response;
     }
@@ -109,16 +89,16 @@ public final class WeeklySummaryConverter {
         return response;
     }
 
-    private static SummaryTaskResponse toTaskResponse(SummaryTaskSnapshotDTO dto) {
-        if (dto == null) {
-            return null;
-        }
-        SummaryTaskResponse response = new SummaryTaskResponse();
-        response.setStatus(dto.getStatus());
-        for (var sentence : dto.getSentences()) {
-            SentenceResultResponse sentenceResponse = HomeworkConverter.toSentenceResult(sentence);
-            response.getSentences().add(sentenceResponse);
-        }
+    private static SummaryAssignmentResponse toAssignmentResponse(SummaryAssignmentSnapshotDTO dto) {
+        SummaryAssignmentResponse response = new SummaryAssignmentResponse();
+        response.setAssignmentId(dto.getAssignmentId());
+        response.setTitle(dto.getTitle());
+        response.setReadStatus(dto.getReadStatus());
+        response.setReciteStatus(dto.getReciteStatus());
+        response.setReadDone(dto.getReadDone());
+        response.setReadTotal(dto.getReadTotal());
+        response.setReciteDone(dto.getReciteDone());
+        response.setReciteTotal(dto.getReciteTotal());
         return response;
     }
 }

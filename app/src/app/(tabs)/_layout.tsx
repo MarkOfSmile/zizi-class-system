@@ -1,5 +1,5 @@
 /**
- * 主 Tab 布局：笔记与我的；未登录统一跳转登录页。
+ * 主 Tab 布局：首页、作业与我的；未登录统一跳转登录页。
  */
 import { Redirect, Tabs } from 'expo-router';
 import { LoadingScreen, Icon } from '../../components/base';
@@ -33,7 +33,14 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: '笔记',
+          title: '首页',
+          tabBarIcon: ({ color, size }) => <Icon name="layout" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="assignments"
+        options={{
+          title: '作业',
           tabBarIcon: ({ color, size }) => <Icon name="script" color={color} size={size} />,
         }}
       />

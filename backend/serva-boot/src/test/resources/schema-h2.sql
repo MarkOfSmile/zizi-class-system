@@ -1,13 +1,12 @@
-DROP TABLE IF EXISTS cs_weekly_summary_row;
-DROP TABLE IF EXISTS cs_weekly_summary;
-DROP TABLE IF EXISTS cs_homework_writing_photo;
-DROP TABLE IF EXISTS cs_homework_writing;
-DROP TABLE IF EXISTS cs_homework_sentence_result;
-DROP TABLE IF EXISTS cs_homework_listen_progress;
-DROP TABLE IF EXISTS cs_homework_task_status;
-DROP TABLE IF EXISTS cs_homework_lesson;
-DROP TABLE IF EXISTS cs_homework_class;
-DROP TABLE IF EXISTS cs_homework;
+DROP TABLE IF EXISTS cs_assignment_week_row;
+DROP TABLE IF EXISTS cs_assignment_week_summary;
+DROP TABLE IF EXISTS cs_assignment_tag;
+DROP TABLE IF EXISTS cs_assignment_other_file;
+DROP TABLE IF EXISTS cs_assignment_other;
+DROP TABLE IF EXISTS cs_assignment_recording;
+DROP TABLE IF EXISTS cs_assignment_section;
+DROP TABLE IF EXISTS cs_assignment_class;
+DROP TABLE IF EXISTS cs_assignment;
 DROP TABLE IF EXISTS cs_class_member;
 DROP TABLE IF EXISTS cs_class_teacher;
 DROP TABLE IF EXISTS cs_class;
@@ -171,136 +170,129 @@ CREATE TABLE cs_class_member
 CREATE INDEX idx_cs_class_member_class ON cs_class_member (class_id, joined);
 CREATE INDEX idx_cs_class_member_user ON cs_class_member (user_id);
 
-CREATE TABLE cs_homework
-(
-    id                  BIGINT PRIMARY KEY,
-    teacher_id          BIGINT       NOT NULL,
-    title               VARCHAR(50)  NOT NULL,
-    writing_requirement VARCHAR(200) NOT NULL,
-    due_at              TIMESTAMP    NOT NULL,
-    published_at        TIMESTAMP    NOT NULL,
-    lesson_version      INTEGER      NOT NULL DEFAULT 1,
-    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted             SMALLINT     NOT NULL DEFAULT 0
-);
+-- ---------------------------------------------------------------------------
+-- REQ-004 用户使用：H2 不支持部分唯一索引，使用普通索引
+-- 唯一性由 core 校验与 PG 部分唯一索引保证
+-- ---------------------------------------------------------------------------
 
-CREATE INDEX idx_cs_homework_teacher_time ON cs_homework (teacher_id, published_at);
-CREATE INDEX idx_cs_homework_published ON cs_homework (published_at);
-
-CREATE TABLE cs_homework_class
-(
-    id          BIGINT PRIMARY KEY,
-    homework_id BIGINT    NOT NULL,
-    class_id    BIGINT    NOT NULL,
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted     SMALLINT  NOT NULL DEFAULT 0
-);
-
-CREATE INDEX idx_cs_homework_class_homework ON cs_homework_class (homework_id, class_id);
-CREATE INDEX idx_cs_homework_class_class ON cs_homework_class (class_id, homework_id);
-
-CREATE TABLE cs_homework_lesson
-(
-    id                 BIGINT PRIMARY KEY,
-    homework_id        BIGINT       NOT NULL,
-    lesson_id          BIGINT,
-    textbook_name      VARCHAR(20)  NOT NULL,
-    unit_name          VARCHAR(50)  NOT NULL,
-    lesson_title       VARCHAR(50)  NOT NULL,
-    sort               INTEGER      NOT NULL,
-    audio_file_id      VARCHAR(128),
-    audio_version      VARCHAR(128),
-    audio_file_name    VARCHAR(255),
-    audio_content_type VARCHAR(64),
-    audio_size         BIGINT,
-    audio_duration_ms  INTEGER,
-    audio_ready        SMALLINT     NOT NULL DEFAULT 0,
-    sentence_snapshot  TEXT         NOT NULL,
-    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted            SMALLINT     NOT NULL DEFAULT 0
-);
-
-CREATE INDEX idx_cs_homework_lesson_homework ON cs_homework_lesson (homework_id, sort);
-
-CREATE TABLE cs_homework_task_status
+CREATE TABLE cs_assignment
 (
     id                BIGINT PRIMARY KEY,
-    homework_id       BIGINT    NOT NULL,
-    user_id           BIGINT    NOT NULL,
-    task_type         SMALLINT  NOT NULL,
-    status            SMALLINT  NOT NULL DEFAULT 0,
-    submitted_version INTEGER,
-    submitted_at      TIMESTAMP,
-    created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted           SMALLINT  NOT NULL DEFAULT 0
+    teacher_id        BIGINT       NOT NULL,
+    title             VARCHAR(50)  NOT NULL,
+    read_score_line   INTEGER      NOT NULL DEFAULT 60,
+    read_valid_count  INTEGER      NOT NULL DEFAULT 1,
+    recite_score_line INTEGER      NOT NULL DEFAULT 60,
+    other_description VARCHAR(500) NOT NULL DEFAULT '',
+    due_at            TIMESTAMP    NOT NULL,
+    published_at      TIMESTAMP    NOT NULL,
+    created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted           SMALLINT     NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_homework_task ON cs_homework_task_status (homework_id, user_id, task_type);
+CREATE INDEX idx_cs_assignment_teacher_time ON cs_assignment (teacher_id, published_at);
+CREATE INDEX idx_cs_assignment_published ON cs_assignment (published_at);
 
-CREATE TABLE cs_homework_listen_progress
+CREATE TABLE cs_assignment_class
 (
-    id                 BIGINT PRIMARY KEY,
-    homework_id        BIGINT    NOT NULL,
-    user_id            BIGINT    NOT NULL,
-    homework_lesson_id BIGINT    NOT NULL,
-    listened_ms        INTEGER   NOT NULL DEFAULT 0,
-    completed          SMALLINT  NOT NULL DEFAULT 0,
-    created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted            SMALLINT  NOT NULL DEFAULT 0
+    id            BIGINT PRIMARY KEY,
+    assignment_id BIGINT    NOT NULL,
+    class_id      BIGINT    NOT NULL,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted       SMALLINT  NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_homework_listen ON cs_homework_listen_progress (homework_id, user_id, homework_lesson_id);
+CREATE INDEX uk_cs_assignment_class ON cs_assignment_class (assignment_id, class_id);
+CREATE INDEX idx_cs_assignment_class_class ON cs_assignment_class (class_id, assignment_id);
 
-CREATE TABLE cs_homework_sentence_result
+CREATE TABLE cs_assignment_section
 (
-    id                 BIGINT PRIMARY KEY,
-    homework_id        BIGINT    NOT NULL,
-    user_id            BIGINT    NOT NULL,
-    task_type          SMALLINT  NOT NULL,
-    homework_lesson_id BIGINT    NOT NULL,
-    seq                INTEGER   NOT NULL,
-    text_snapshot      TEXT      NOT NULL,
-    attempts           INTEGER   NOT NULL DEFAULT 0,
-    best_words         TEXT,
-    best_problem_words TEXT,
-    best_problem_count INTEGER,
-    best_correct_count INTEGER,
-    best_attempt_at    TIMESTAMP,
-    last_words         TEXT,
-    last_attempt_at    TIMESTAMP,
-    created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted            SMALLINT  NOT NULL DEFAULT 0
+    id                      BIGINT PRIMARY KEY,
+    assignment_id           BIGINT           NOT NULL,
+    source_lesson_id        BIGINT,
+    source_page_id          BIGINT,
+    source_section_id       BIGINT,
+    sort                    INTEGER          NOT NULL,
+    textbook_name           VARCHAR(20)      NOT NULL,
+    unit_name               VARCHAR(50)      NOT NULL,
+    lesson_title            VARCHAR(50)      NOT NULL,
+    page_no                 INTEGER          NOT NULL,
+    section_code            VARCHAR(10)      NOT NULL,
+    section_title           VARCHAR(50)      NOT NULL,
+    box_x                   DOUBLE           NOT NULL,
+    box_y                   DOUBLE           NOT NULL,
+    box_w                   DOUBLE           NOT NULL,
+    box_h                   DOUBLE           NOT NULL,
+    page_image_file_id      VARCHAR(128),
+    page_image_content_type VARCHAR(64),
+    page_image_size         BIGINT,
+    page_image_width        INTEGER,
+    page_image_height       INTEGER,
+    audio_file_id           VARCHAR(128),
+    audio_file_name         VARCHAR(255),
+    audio_content_type      VARCHAR(64),
+    audio_size              BIGINT,
+    audio_duration_ms       INTEGER,
+    text_snapshot           TEXT             NOT NULL DEFAULT '',
+    sentence_snapshot       TEXT             NOT NULL DEFAULT '[]',
+    read_enabled            SMALLINT         NOT NULL DEFAULT 0,
+    recite_enabled          SMALLINT         NOT NULL DEFAULT 0,
+    created_at              TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at              TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted                 SMALLINT         NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_homework_sentence ON cs_homework_sentence_result
-    (homework_id, user_id, task_type, homework_lesson_id, seq);
+CREATE INDEX uk_cs_assignment_section_sort ON cs_assignment_section (assignment_id, sort);
+CREATE INDEX idx_cs_assignment_section_read ON cs_assignment_section (assignment_id, read_enabled);
+CREATE INDEX idx_cs_assignment_section_recite ON cs_assignment_section (assignment_id, recite_enabled);
 
-CREATE TABLE cs_homework_writing
+CREATE TABLE cs_assignment_recording
+(
+    id            BIGINT PRIMARY KEY,
+    assignment_id BIGINT    NOT NULL,
+    user_id       BIGINT    NOT NULL,
+    section_id    BIGINT    NOT NULL,
+    mode          SMALLINT  NOT NULL,
+    system_score  INTEGER,
+    teacher_score INTEGER,
+    accuracy      INTEGER,
+    fluency       INTEGER,
+    completion    INTEGER,
+    report_json   TEXT,
+    submitted_at  TIMESTAMP NOT NULL,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted       SMALLINT  NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_cs_assignment_recording_student ON cs_assignment_recording (assignment_id, user_id, mode);
+CREATE INDEX idx_cs_assignment_recording_section ON cs_assignment_recording (section_id, user_id, mode);
+
+CREATE TABLE cs_assignment_other
+(
+    id            BIGINT PRIMARY KEY,
+    assignment_id BIGINT       NOT NULL,
+    user_id       BIGINT       NOT NULL,
+    note          VARCHAR(500) NOT NULL DEFAULT '',
+    status        SMALLINT     NOT NULL DEFAULT 0,
+    manual_score  INTEGER,
+    submitted_at  TIMESTAMP,
+    graded_at     TIMESTAMP,
+    graded_by     BIGINT,
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted       SMALLINT     NOT NULL DEFAULT 0
+);
+
+CREATE INDEX uk_cs_assignment_other ON cs_assignment_other (assignment_id, user_id);
+CREATE INDEX idx_cs_assignment_other_status ON cs_assignment_other (assignment_id, status);
+
+CREATE TABLE cs_assignment_other_file
 (
     id           BIGINT PRIMARY KEY,
-    homework_id  BIGINT    NOT NULL,
-    user_id      BIGINT    NOT NULL,
-    status       SMALLINT  NOT NULL DEFAULT 0,
-    submitted_at TIMESTAMP,
-    graded_at    TIMESTAMP,
-    graded_by    BIGINT,
-    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted      SMALLINT  NOT NULL DEFAULT 0
-);
-
-CREATE INDEX idx_cs_homework_writing ON cs_homework_writing (homework_id, user_id);
-
-CREATE TABLE cs_homework_writing_photo
-(
-    id           BIGINT PRIMARY KEY,
-    writing_id   BIGINT       NOT NULL,
+    other_id     BIGINT       NOT NULL,
     file_id      VARCHAR(128) NOT NULL,
     file_name    VARCHAR(255) NOT NULL,
     content_type VARCHAR(64)  NOT NULL,
@@ -311,9 +303,22 @@ CREATE TABLE cs_homework_writing_photo
     deleted      SMALLINT     NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_homework_writing_photo ON cs_homework_writing_photo (writing_id, sort);
+CREATE INDEX idx_cs_assignment_other_file ON cs_assignment_other_file (other_id, sort);
 
-CREATE TABLE cs_weekly_summary
+CREATE TABLE cs_assignment_tag
+(
+    id            BIGINT PRIMARY KEY,
+    assignment_id BIGINT      NOT NULL,
+    name          VARCHAR(10) NOT NULL,
+    sort          INTEGER     NOT NULL,
+    created_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted       SMALLINT    NOT NULL DEFAULT 0
+);
+
+CREATE INDEX uk_cs_assignment_tag ON cs_assignment_tag (assignment_id, name);
+
+CREATE TABLE cs_assignment_week_summary
 (
     id           BIGINT PRIMARY KEY,
     class_id     BIGINT    NOT NULL,
@@ -328,16 +333,15 @@ CREATE TABLE cs_weekly_summary
     deleted      SMALLINT  NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_weekly_summary_class ON cs_weekly_summary (class_id, week_start);
+CREATE INDEX uk_cs_assignment_week_summary ON cs_assignment_week_summary (class_id, week_start);
 
-CREATE TABLE cs_weekly_summary_row
+CREATE TABLE cs_assignment_week_row
 (
     id              BIGINT PRIMARY KEY,
     summary_id      BIGINT      NOT NULL,
     member_id       BIGINT      NOT NULL,
     display_name    VARCHAR(20) NOT NULL,
     name_sort       VARCHAR(64) NOT NULL,
-    listen_status   SMALLINT    NOT NULL DEFAULT 2,
     read_status     SMALLINT    NOT NULL DEFAULT 2,
     recite_status   SMALLINT    NOT NULL DEFAULT 2,
     corrections     TEXT,
@@ -348,4 +352,5 @@ CREATE TABLE cs_weekly_summary_row
     deleted         SMALLINT    NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_cs_weekly_summary_row_summary ON cs_weekly_summary_row (summary_id, sort_order);
+CREATE INDEX uk_cs_assignment_week_row ON cs_assignment_week_row (summary_id, member_id);
+CREATE INDEX idx_cs_assignment_week_row ON cs_assignment_week_row (summary_id, sort_order);

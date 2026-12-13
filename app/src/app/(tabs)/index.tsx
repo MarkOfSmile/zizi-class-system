@@ -1,195 +1,286 @@
 /**
- * 笔记列表：登录后的首页；顶部提供「课本朗读」入口，下方保留分页笔记。
+ * 学生首页：问候、我的课本预览与跨班作业列表。
  */
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { assignmentsApi } from '../../api/assignments';
 import { errorMessage } from '../../api/client';
-import { classesApi } from '../../api/classes';
-import { notesApi } from '../../api/notes';
-import type { ClassSummary, Note } from '../../api/types';
+import type { AssignmentOverview } from '../../api/types';
 import {
+  AssignmentTaskRow,
+  assignmentTaskRoute,
+} from '../../components/assignment/AssignmentTaskRow';
+import {
+  Avatar,
   Card,
   EmptyState,
   ErrorState,
-  IconTile,
+  LoadingBlock,
   NavBar,
   Page,
+  PrimaryButton,
   SectionHeader,
+  Tag,
 } from '../../components/base';
+import { useSession } from '../../session/SessionProvider';
 import { useToast } from '../../ui/feedback';
 import { useTheme } from '../../ui/theme';
-import { formatDateTime } from '../../utils/format';
 
-const PAGE_SIZE = 20;
+/** 按当前时段生成问候语。 */
+function greetingText(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) {
+    return '上午好';
+  }
+  if (hour < 18) {
+    return '下午好';
+  }
+  return '晚上好';
+}
 
-export default function NotesScreen() {
+/** 页范围文案：单页显示「4」，多页显示「4~5」。 */
+function pageRangeText(pageNos: number[]): string {
+  if (pageNos.length === 0) {
+    return '';
+  }
+  const sorted = [...pageNos].sort((left, right) => left - right);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  return first === last ? String(first) : `${first}~${last}`;
+}
+
+export default function HomeScreen() {
   const router = useRouter();
   const toast = useToast();
+  const { session } = useSession();
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [classes, setClasses] = useState<ClassSummary[]>([]);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [totalPage, setTotalPage] = useState(1);
+  const profile = session?.profile;
+  const [overview, setOverview] = useState<AssignmentOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const loadedRef = useRef(false);
 
-  const load = useCallback(async (page: number, mode: 'reset' | 'append') => {
-    if (mode === 'reset') {
+  const load = useCallback(async (mode: 'initial' | 'refresh') => {
+    if (mode === 'refresh') {
+      setRefreshing(true);
+    }
+    if (!loadedRef.current) {
+      setLoading(true);
       setError('');
-    } else {
-      setLoadingMore(true);
     }
     try {
-      const result = await notesApi.list(page, PAGE_SIZE);
-      setNotes((current) => (mode === 'reset' ? result.records : [...current, ...result.records]));
-      setPageNumber(result.pageParam.pageNumber);
-      setTotalPage(result.pageParam.totalPage);
+      const data = await assignmentsApi.overview();
+      setOverview(data);
+      loadedRef.current = true;
+      setError('');
     } catch (err) {
-      if (mode === 'reset') {
-        setError(errorMessage(err));
-      } else {
+      if (loadedRef.current) {
         toast(errorMessage(err));
+      } else {
+        setError(errorMessage(err));
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
-      setLoadingMore(false);
     }
   }, [toast]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      void load(1, 'reset');
-      classesApi.list().then(setClasses).catch(() => undefined);
+      void load('initial');
     }, [load]),
   );
 
-  const refresh = () => {
-    setRefreshing(true);
-    void load(1, 'reset');
+  const nickname = profile?.nickname?.trim() || '同学';
+  const classes = overview?.classes ?? [];
+  const classNames = classes.map((item) => item.name);
+  const classLabel = classNames.length > 0 ? classNames.join('、') : '还没有加入班级';
+  const textbook = overview?.textbook ?? null;
+  const rows = (overview?.items ?? []).flatMap((item) =>
+    item.tasks.map((task) => ({
+      key: `${item.assignmentId}-${item.classId}-${task.type}-${task.sectionId ?? 'other'}`,
+      item,
+      task,
+    })),
+  );
+  const readReciteCount = rows.filter((row) => row.task.type !== 'OTHER').length;
+  const otherCount = rows.filter((row) => row.task.type === 'OTHER').length;
+  const summary =
+    rows.length === 0
+      ? '今天没有作业。'
+      : `今天有 ${readReciteCount} 个读/背任务、${otherCount} 个其它作业。`;
+
+  const openClassEntry = () => {
+    if (profile?.teacher === true) {
+      router.push('/teacher/classes');
+    } else {
+      router.push('/classes/join');
+    }
   };
 
-  const loadMore = () => {
-    if (loading || loadingMore || pageNumber >= totalPage) {
+  const openTextbook = () => {
+    if (!textbook) {
       return;
     }
-    void load(pageNumber + 1, 'append');
+    const sectionId = textbook.sectionId
+      ? `&sectionId=${encodeURIComponent(textbook.sectionId)}`
+      : '';
+    router.push(`/homeworks/${textbook.assignmentId}?mode=follow${sectionId}`);
   };
 
-  const createNote = () => router.push('/notes/new');
-  const openTextbooks = () => router.push('/textbooks');
-  const openClasses = () => router.push('/classes');
-  const pendingTotal = classes.reduce((sum, item) => sum + Number(item.pendingHomeworkCount || 0), 0);
+  const pageRange = textbook ? pageRangeText(textbook.pageNos) : '';
+  const textbookSub = textbook
+    ? `第 ${pageRange || '-'} 页 · ${textbook.sectionTitle}`
+    : '';
 
   return (
     <Page
-      scroll={false}
-      contentStyle={styles.page}
-      header={<NavBar title="笔记" rightText="新建" onRight={createNote} />}
+      header={
+        <NavBar
+          title="首页"
+          subtitle={classLabel}
+          rightNode={<Avatar name={profile?.nickname} size={32} me />}
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void load('refresh')}
+          tintColor={tokens.colors.accent}
+          colors={[tokens.colors.accent]}
+        />
+      }
     >
-      <FlatList
-        data={loading || error ? [] : notes}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        refreshing={refreshing}
-        onRefresh={refresh}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.3}
-        ListHeaderComponent={
-          <>
-            <Pressable testID="home-class-entry" onPress={openClasses}>
-              <Card padding={16} style={styles.entryCard}>
-                <IconTile icon="users" tone="blue" />
-                <View style={styles.entryMain}>
-                  <Text style={styles.entryTitle}>我的班级</Text>
-                  <Text style={styles.entrySubtitle}>
-                    {classes.length === 0
-                      ? '加入班级，完成老师布置的听读背写作业'
-                      : pendingTotal > 0
-                        ? `${classes.length} 个班级 · ${pendingTotal} 份作业待完成`
-                        : `${classes.length} 个班级 · 作业都完成了`}
-                  </Text>
-                </View>
-                {pendingTotal > 0 ? <View style={styles.pendingDot} /> : null}
-                <Text style={styles.chev}>›</Text>
-              </Card>
-            </Pressable>
-            <Pressable testID="home-textbook-entry" onPress={openTextbooks}>
-              <Card padding={16} style={styles.entryCard}>
-                <IconTile icon="layers" tone="accent" />
-                <View style={styles.entryMain}>
-                  <Text style={styles.entryTitle}>课本朗读</Text>
-                  <Text style={styles.entrySubtitle}>跟着课本练英语，读错立刻知道</Text>
-                </View>
-                <Text style={styles.chev}>›</Text>
-              </Card>
-            </Pressable>
-            <SectionHeader title="我的笔记" />
-          </>
-        }
-        ListEmptyComponent={
-          loading ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={tokens.colors.accent} />
-            </View>
-          ) : error ? (
-            <ErrorState message={error} onRetry={() => load(1, 'reset')} />
-          ) : (
-            <View style={styles.emptyWrap}>
+      {loading ? (
+        <LoadingBlock text="正在加载作业…" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void load('initial')} />
+      ) : (
+        <>
+          <View style={styles.hero}>
+            <Text style={styles.hello}>
+              {greetingText()}，{nickname}
+            </Text>
+            <Text style={styles.helloSub}>{summary}</Text>
+          </View>
+
+          {classes.length === 0 ? (
+            <View style={styles.empty}>
               <EmptyState
-                title="还没有笔记"
-                description="写下第一条笔记，验证登录、接口与数据库链路。"
-                actionLabel="写第一条笔记"
-                onAction={createNote}
-                icon="script"
+                title="还没有加入班级"
+                description={
+                  profile?.teacher === true
+                    ? '先在班级管理里创建或加入一个班级。'
+                    : '向老师要邀请码，加入后就能看到班级作业。'
+                }
+                actionLabel={profile?.teacher === true ? '去班级管理' : '加入班级'}
+                onAction={openClassEntry}
+                icon="users"
               />
             </View>
-          )
-        }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/notes/${item.id}`)}>
-            <Card padding={16} style={styles.noteCard}>
-              <Text style={styles.noteTitle} numberOfLines={1}>
-                {item.title}
-              </Text>
-              {item.content ? (
-                <Text style={styles.noteContent} numberOfLines={2}>
-                  {item.content}
-                </Text>
+          ) : (
+            <>
+              {textbook ? (
+                <>
+                  <SectionHeader title="我的课本" />
+                  <Card padding={14} style={styles.bookCard}>
+                    <View style={styles.previewPages}>
+                      {textbook.pageNos.slice(0, 2).map((pageNo) => (
+                        <View key={pageNo} style={styles.previewPage}>
+                          <Text style={styles.previewPageNo}>{pageNo}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    <View style={styles.bookMain}>
+                      <Text style={styles.bookKicker} numberOfLines={1}>
+                        {textbook.textbookName} · {textbook.unitName} · {textbook.lessonTitle}
+                      </Text>
+                      <View style={styles.bookTitleRow}>
+                        <Text style={styles.bookTitle}>课本预览</Text>
+                        <Tag>{textbook.pageCount} 页</Tag>
+                      </View>
+                      <Text style={styles.bookSub} numberOfLines={2}>
+                        {textbookSub}
+                      </Text>
+                      <PrimaryButton
+                        title="进入跟读"
+                        compact
+                        onPress={openTextbook}
+                        style={styles.bookButton}
+                      />
+                    </View>
+                  </Card>
+                </>
               ) : null}
-              <Text style={styles.noteMeta}>{formatDateTime(item.updatedAt)}</Text>
-            </Card>
-          </Pressable>
-        )}
-        ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={tokens.colors.accent} style={styles.footer} /> : undefined
-        }
-      />
+
+              <SectionHeader
+                title="作业"
+                rightNode={<Text style={styles.count}>{rows.length} 个</Text>}
+              />
+              {rows.length === 0 ? (
+                <View style={styles.empty}>
+                  <EmptyState
+                    title="暂无作业"
+                    description="老师发布作业后会出现在这里。"
+                    icon="script"
+                  />
+                </View>
+              ) : (
+                <Card>
+                  {rows.map((row, index) => (
+                    <View key={row.key}>
+                      {index > 0 ? <View style={styles.divider} /> : null}
+                      <AssignmentTaskRow
+                        item={row.item}
+                        task={row.task}
+                        onPress={() => router.push(assignmentTaskRoute(row.item, row.task))}
+                      />
+                    </View>
+                  ))}
+                </Card>
+              )}
+            </>
+          )}
+        </>
+      )}
     </Page>
   );
 }
 
 function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
   return StyleSheet.create({
-    page: { flex: 1, paddingHorizontal: 0, paddingBottom: 0 },
-    listContent: { flexGrow: 1, paddingHorizontal: tokens.spacing.page, paddingBottom: 24, gap: 12 },
-    entryCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    entryMain: { flex: 1, gap: 3 },
-    entryTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
-    entrySubtitle: { fontSize: 12, lineHeight: 18, color: tokens.colors.fg3 },
-    pendingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.colors.accent },
-    chev: { fontSize: 20, color: tokens.colors.fg3, marginTop: -1 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 56 },
-    emptyWrap: { flex: 1, justifyContent: 'center', paddingVertical: 24 },
-    noteCard: { gap: 8 },
-    noteTitle: { fontSize: 15, fontWeight: '600', color: tokens.colors.fg },
-    noteContent: { fontSize: 13, lineHeight: 21, color: tokens.colors.fg2 },
-    noteMeta: { fontSize: 11, color: tokens.colors.fg3 },
-    footer: { paddingVertical: 16 },
+    hero: { paddingHorizontal: 2, paddingTop: 2, gap: 4 },
+    hello: { fontSize: 24, fontWeight: '700', color: tokens.colors.fg, letterSpacing: 0.2 },
+    helloSub: { fontSize: 12, lineHeight: 18, color: tokens.colors.fg3 },
+    empty: { paddingVertical: 12 },
+    bookCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    previewPages: { flexDirection: 'row', gap: 4 },
+    previewPage: {
+      width: 44,
+      height: 60,
+      borderRadius: 6,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.colors.lineStrong,
+      backgroundColor: tokens.colors.surface2,
+      alignItems: 'flex-end',
+      justifyContent: 'flex-end',
+      padding: 4,
+    },
+    previewPageNo: { fontSize: 10, color: tokens.colors.fg3 },
+    bookMain: { flex: 1, minWidth: 0, gap: 3 },
+    bookKicker: { fontSize: 10, color: tokens.colors.fg3 },
+    bookTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    bookTitle: { fontSize: 16, fontWeight: '600', color: tokens.colors.fg },
+    bookSub: { fontSize: 11, lineHeight: 16, color: tokens.colors.fg3 },
+    bookButton: { alignSelf: 'flex-start', marginTop: 6 },
+    count: { fontSize: 11, color: tokens.colors.fg3 },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: tokens.colors.line,
+      marginLeft: 54,
+    },
   });
 }

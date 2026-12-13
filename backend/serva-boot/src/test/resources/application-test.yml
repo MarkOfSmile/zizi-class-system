@@ -32,3 +32,6 @@ serva:
     provider: mock
   weekly-summary:
     test-trigger-enabled: true
+  lesson-content:
+    # 自动化测试固定夹具内容读取器，不依赖外部教学内容服务
+    provider: fixture

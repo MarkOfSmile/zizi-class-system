@@ -1,172 +1,685 @@
 /**
- * 学生作业详情：听/读/背/写四项任务入口与进度。
+ * 跟读页：整页课本、点块操作栏、跟读/朗读/背诵、自动提交与完整报告入口。
  */
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { assignmentsApi } from '../../../api/assignments';
 import { errorMessage } from '../../../api/client';
-import { studentHomeworksApi } from '../../../api/studentHomeworks';
-import type { HomeworkDetail } from '../../../api/types';
+import { recordsApi } from '../../../api/records';
 import {
-  Card,
+  parseReadingResult,
+  speechAttemptErrorMessage,
+  SPEECH_NO_SPEECH_MESSAGE,
+  SPEECH_UNSUPPORTED_MESSAGE,
+} from '../../../api/speech';
+import type {
+  AssignmentDetail,
+  AssignmentSection,
+  AssignmentSentence,
+  SpeechReport,
+  WordIssue,
+} from '../../../api/types';
+import {
   ErrorState,
   LoadingScreen,
   NavBar,
   Page,
-  SectionHeader,
-  StatusTag,
 } from '../../../components/base';
-import { TaskRow } from '../../../components/homework/TaskRow';
+import {
+  PracticePanel,
+  type FollowSentenceResult,
+  type PracticeMode,
+} from '../../../components/homework/PracticePanel';
+import { PageViewer } from '../../../components/textbook/PageViewer';
+import {
+  isRecordingTooShort,
+  waitForSpeechStart,
+} from '../../../hooks/usePracticeSession';
+import { useDemoAudio } from '../../../media';
+import {
+  buildMockResult,
+  getSpeechCredential,
+  isSpeechSupported,
+  useSpeechSession,
+} from '../../../media/speech';
+import type { SpeechRawResult } from '../../../media/speech';
+import { setPracticeReport } from '../../../media/speech/practiceReports';
+import { useToast } from '../../../ui/feedback';
 import { useTheme } from '../../../ui/theme';
-import { formatDateTime } from '../../../utils/format';
-import { taskStatusText, writingStatusText } from '../../../utils/week';
+import {
+  aggregatePracticeReport,
+  autoSubmitDelayMs,
+  buildSectionReferenceText,
+  buildSentenceReferenceText,
+  countdownText,
+  sentenceAutoSubmitDelayMs,
+} from '../../../utils/assignmentSpeech';
 
-export default function HomeworkDetailScreen() {
+interface FollowEntry extends FollowSentenceResult {
+  report?: SpeechReport | null;
+}
+
+interface RecordingTarget {
+  kind: 'section' | 'sentence';
+  text: string;
+  seq: number;
+  sectionId: string;
+  mode: PracticeMode;
+}
+
+function normalizeMode(value: unknown): PracticeMode {
+  return value === 'read' || value === 'recite' || value === 'follow' ? value : 'follow';
+}
+
+export default function AssignmentPracticeScreen() {
   const router = useRouter();
+  const toast = useToast();
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
-  const params = useLocalSearchParams<{ id: string }>();
-  const homeworkId = typeof params.id === 'string' ? params.id : '';
-  const [detail, setDetail] = useState<HomeworkDetail | null>(null);
+  const params = useLocalSearchParams<{ id: string; mode?: string; sectionId?: string }>();
+  const assignmentId = typeof params.id === 'string' ? params.id : '';
+  const initialSectionId = typeof params.sectionId === 'string' ? params.sectionId : '';
+
+  const [detail, setDetail] = useState<AssignmentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [currentPageNo, setCurrentPageNo] = useState(0);
+  const [selectedId, setSelectedId] = useState(initialSectionId);
+  const [sheetVisible, setSheetVisible] = useState(Boolean(initialSectionId));
+  const [mode, setMode] = useState<PracticeMode>(normalizeMode(params.mode));
+  const [autoSubmit, setAutoSubmit] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [lastScore, setLastScore] = useState<number | null>(null);
+  const [lastStatus, setLastStatus] = useState<string | null>(null);
+  const [lastRecordingId, setLastRecordingId] = useState<string | null>(null);
+  const [followResults, setFollowResults] = useState<Record<number, FollowEntry>>({});
+  const [currentSeq, setCurrentSeq] = useState(1);
+  const [revealText, setRevealText] = useState(false);
+
+  const { start: startSpeech, stop: stopSpeech, cancel: cancelSpeech } = useSpeechSession();
+  const mountedRef = useRef(true);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startedAtRef = useRef(0);
+  const targetRef = useRef<RecordingTarget | null>(null);
+  const stoppingRef = useRef(false);
+  const localMockRef = useRef(false);
+  const autoSubmitRef = useRef(false);
+  const modeRef = useRef<PracticeMode>(mode);
+  const stopRef = useRef<() => Promise<void>>(async () => undefined);
+
+  const pages = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const fromLessons = detail.lessons.flatMap((lesson) => lesson.pages);
+    if (fromLessons.length > 0) {
+      return [...fromLessons].sort((left, right) => left.pageNo - right.pageNo);
+    }
+    const grouped = new Map<number, AssignmentSection[]>();
+    detail.sections.forEach((section) => {
+      const list = grouped.get(section.pageNo) ?? [];
+      list.push(section);
+      grouped.set(section.pageNo, list);
+    });
+    return [...grouped.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([pageNo, sections]) => ({
+        pageNo,
+        pageImageUrl: sections[0]?.pageImageUrl ?? null,
+        pageImageWidth: sections[0]?.pageImageWidth ?? null,
+        pageImageHeight: sections[0]?.pageImageHeight ?? null,
+        sections,
+      }));
+  }, [detail]);
+
+  const sections = useMemo(
+    () => pages.flatMap((page) => page.sections).sort((left, right) => left.sort - right.sort),
+    [pages],
+  );
+  const selected = sections.find(
+    (section) => section.id === selectedId || String(section.sourceSectionId) === selectedId,
+  ) ?? null;
+  const currentSentence: AssignmentSentence | null =
+    selected?.sentences.find((sentence) => sentence.seq === currentSeq)
+    ?? selected?.sentences[0]
+    ?? null;
+  const followSupported = Boolean(selected && selected.sentences.length > 0 && selected.hasAudio);
+
+  const audioSource = selected?.audioUrl
+    ? {
+      audioVersion: selected.id,
+      loadLink: async () => ({ url: selected.audioUrl as string }),
+    }
+    : null;
+  const demo = useDemoAudio(audioSource);
+
+  const autoDelay = useMemo(() => {
+    if (!selected) {
+      return null;
+    }
+    return mode === 'follow'
+      ? sentenceAutoSubmitDelayMs(currentSentence?.startMs, currentSentence?.endMs)
+      : autoSubmitDelayMs(selected.audioDurationMs);
+  }, [currentSentence?.endMs, currentSentence?.startMs, mode, selected]);
+
+  useEffect(() => {
+    autoSubmitRef.current = autoSubmit;
+  }, [autoSubmit]);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const clearTimers = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (autoStopRef.current !== null) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+  }, []);
+
+  const discardRecording = useCallback(() => {
+    clearTimers();
+    targetRef.current = null;
+    localMockRef.current = false;
+    stoppingRef.current = false;
+    if (mountedRef.current) {
+      setRecording(false);
+      setPreparing(false);
+      setEvaluating(false);
+      setElapsedMs(0);
+    }
+    void cancelSpeech();
+  }, [cancelSpeech, clearTimers]);
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+    clearTimers();
+    void cancelSpeech();
+  }, [cancelSpeech, clearTimers]);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError('');
     try {
-      setDetail(await studentHomeworksApi.detail(homeworkId));
+      const result = await assignmentsApi.detail(assignmentId);
+      if (!mountedRef.current) {
+        return;
+      }
+      setDetail(result);
+      const allSections = result.lessons.flatMap((lesson) => lesson.pages.flatMap((page) => page.sections));
+      const initial = allSections.find(
+        (section) => section.id === initialSectionId || String(section.sourceSectionId) === initialSectionId,
+      );
+      if (initial) {
+        setSelectedId(initial.id ?? String(initial.sourceSectionId));
+        setCurrentPageNo(initial.pageNo);
+      } else if (allSections.length > 0) {
+        setCurrentPageNo(allSections[0].pageNo);
+      }
+      if (initial) {
+        setSheetVisible(true);
+      }
     } catch (err) {
-      setError(errorMessage(err));
+      if (mountedRef.current) {
+        setError(errorMessage(err));
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
-  }, [homeworkId]);
+  }, [assignmentId, initialSectionId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!selected) {
+      return;
+    }
+    setCurrentSeq(selected.sentences[0]?.seq ?? 1);
+    setRevealText(false);
+    setLastScore(null);
+    setLastStatus(null);
+    setLastRecordingId(null);
+  }, [selected?.id]);
+
+  const playDemo = useCallback(() => {
+    if (!selected || !selected.hasAudio) {
+      return;
+    }
+    if (mode === 'follow' && currentSentence?.startMs != null && currentSentence.endMs != null) {
+      demo.playRange(currentSentence.startMs, currentSentence.endMs);
+      return;
+    }
+    demo.playRange(0, selected.audioDurationMs ?? 0);
+  }, [currentSentence, demo, mode, selected]);
+
+  const startRecording = useCallback(async () => {
+    if (!selected || recording || preparing || evaluating) {
+      return;
+    }
+    if (!isSpeechSupported()) {
+      toast(SPEECH_UNSUPPORTED_MESSAGE);
+      return;
+    }
+    if (mode === 'follow' && !followSupported) {
+      toast('本段暂不支持逐句跟读');
+      return;
+    }
+    const target: RecordingTarget = mode === 'follow'
+      ? {
+        kind: 'sentence',
+        text: currentSentence ? buildSentenceReferenceText(currentSentence) : '',
+        seq: currentSentence?.seq ?? 1,
+        sectionId: selected.id ?? String(selected.sourceSectionId),
+        mode,
+      }
+      : {
+        kind: 'section',
+        text: buildSectionReferenceText(selected),
+        seq: 0,
+        sectionId: selected.id ?? String(selected.sourceSectionId),
+        mode,
+      };
+    if (!target.text) {
+      toast(mode === 'follow' ? '本句暂无可跟读的文字' : '本段暂无可朗读的文字');
+      return;
+    }
+    targetRef.current = target;
+    setPreparing(true);
+    setLastScore(null);
+    setLastStatus(null);
+    try {
+      const credential = await getSpeechCredential();
+      localMockRef.current = credential.mode === 'mock';
+      if (!localMockRef.current) {
+        const started = await waitForSpeechStart(startSpeech({
+          referenceText: target.text,
+          credential,
+          purpose: 'homework',
+        }));
+        if (!started) {
+          throw new Error('评测启动超时，请重试');
+        }
+      }
+      if (!mountedRef.current || targetRef.current !== target) {
+        discardRecording();
+        return;
+      }
+      stoppingRef.current = false;
+      startedAtRef.current = Date.now();
+      setPreparing(false);
+      setRecording(true);
+      setElapsedMs(0);
+      timerRef.current = setInterval(() => {
+        if (mountedRef.current) {
+          setElapsedMs(Date.now() - startedAtRef.current);
+        }
+      }, 200);
+      const delay = target.kind === 'sentence'
+        ? sentenceAutoSubmitDelayMs(currentSentence?.startMs, currentSentence?.endMs)
+        : autoSubmitDelayMs(selected.audioDurationMs);
+      if (autoSubmitRef.current && delay) {
+        autoStopRef.current = setTimeout(() => {
+          void stopRef.current();
+        }, delay);
+      }
+    } catch (err) {
+      setPreparing(false);
+      toast(speechAttemptErrorMessage(err) ?? '录音启动失败，请重试');
+      void cancelSpeech();
+      targetRef.current = null;
+    }
+  }, [
+    cancelSpeech,
+    currentSentence,
+    discardRecording,
+    evaluating,
+    followSupported,
+    mode,
+    preparing,
+    recording,
+    selected,
+    startSpeech,
+    toast,
+  ]);
+
+  const stopAndSubmit = useCallback(async () => {
+    if (stoppingRef.current) {
+      return;
+    }
+    const target = targetRef.current;
+    if (!target || !selected) {
+      return;
+    }
+    stoppingRef.current = true;
+    const duration = Date.now() - startedAtRef.current;
+    clearTimers();
+    setRecording(false);
+    setPreparing(false);
+    if (isRecordingTooShort(duration)) {
+      setEvaluating(false);
+      setElapsedMs(0);
+      targetRef.current = null;
+      stoppingRef.current = false;
+      toast(SPEECH_NO_SPEECH_MESSAGE);
+      void cancelSpeech();
+      return;
+    }
+    setEvaluating(true);
+    try {
+      let raw: SpeechRawResult;
+      if (localMockRef.current) {
+        raw = buildMockResult(target.text, duration, 'homework');
+      } else {
+        raw = await stopSpeech();
+      }
+      if (target.kind === 'sentence') {
+        const parsed = await parseReadingResult(target.text, raw);
+        if (!mountedRef.current) {
+          return;
+        }
+        setFollowResults((current) => ({
+          ...current,
+          [target.seq]: { score: parsed.score, errorWords: parsed.errorWords, report: parsed.report ?? null },
+        }));
+        setLastScore(parsed.score);
+        setLastStatus(parsed.score >= 60 ? 'passed' : 'pending');
+        setLastRecordingId(null);
+        const next = selected.sentences.find((sentence) => sentence.seq > target.seq);
+        if (next) {
+          setCurrentSeq(next.seq);
+        }
+      } else {
+        const result = await assignmentsApi.submitRecording(assignmentId, target.sectionId, {
+          mode: target.mode === 'recite' ? 2 : 1,
+          result: raw,
+        });
+        if (!mountedRef.current) {
+          return;
+        }
+        setLastScore(result.recording.currentScore);
+        setLastStatus(result.recording.passed ? 'passed' : 'pending');
+        setLastRecordingId(result.recording.id);
+        if (target.mode === 'recite' && result.recording.passed) {
+          setRevealText(true);
+        }
+        setDetail((current) => current ? {
+          ...current,
+          sections: current.sections.map((section) => (
+            section.id === target.sectionId
+              ? {
+                ...section,
+                myReadValidCount: result.readValidCount,
+                myReadCompleted: result.readCompleted,
+                myRecitePassed: result.recitePassed,
+              }
+              : section
+          )),
+          lessons: current.lessons.map((lesson) => ({
+            ...lesson,
+            pages: lesson.pages.map((page) => ({
+              ...page,
+              sections: page.sections.map((section) => (
+                section.id === target.sectionId
+                  ? {
+                    ...section,
+                    myReadValidCount: result.readValidCount,
+                    myReadCompleted: result.readCompleted,
+                    myRecitePassed: result.recitePassed,
+                  }
+                  : section
+              )),
+            })),
+          })),
+        } : current);
+      }
+    } catch (err) {
+      toast(speechAttemptErrorMessage(err) ?? errorMessage(err));
+    } finally {
+      if (mountedRef.current) {
+        setEvaluating(false);
+        setElapsedMs(0);
+      }
+      targetRef.current = null;
+      stoppingRef.current = false;
+      localMockRef.current = false;
+    }
+  }, [assignmentId, cancelSpeech, clearTimers, selected, stopSpeech, toast]);
+
+  stopRef.current = stopAndSubmit;
+
+  const viewReport = useCallback(() => {
+    if (!selected) {
+      return;
+    }
+    const sectionId = selected.id ?? String(selected.sourceSectionId);
+    if (mode === 'follow') {
+      const report = aggregatePracticeReport(
+        Object.values(followResults)
+          .map((entry) => entry.report)
+          .filter((item): item is SpeechReport => item != null),
+      );
+      if (!report) {
+        toast('先完成一句跟读再查看报告');
+        return;
+      }
+      setPracticeReport(assignmentId, sectionId, report);
+      router.push({
+        pathname: '/homeworks/[id]/report',
+        params: { id: assignmentId, sectionId, practice: '1' },
+      });
+      return;
+    }
+    if (!lastRecordingId) {
+      toast('还没有可查看的报告');
+      return;
+    }
+    router.push({
+      pathname: '/homeworks/[id]/report',
+      params: { id: assignmentId, sectionId, recordingId: lastRecordingId },
+    });
+  }, [assignmentId, followResults, lastRecordingId, mode, router, selected, toast]);
+
+  const endPractice = useCallback(async () => {
+    if (!selected) {
+      return;
+    }
+    const scored = selected.sentences
+      .map((sentence) => ({ sentence, result: followResults[sentence.seq] }))
+      .filter((item) => item.result != null);
+    if (scored.length === 0) {
+      toast('先完成一句跟读再结束练习');
+      return;
+    }
+    try {
+      await recordsApi.create({
+        lessonId: selected.sourceLessonId,
+        textbookName: selected.textbookName,
+        unitName: selected.unitName,
+        lessonTitle: selected.lessonTitle,
+        totalCount: selected.sentences.length,
+        sentences: scored.map((item) => ({
+          seq: item.sentence.seq,
+          text: item.sentence.text,
+          score: item.result?.score ?? 0,
+          errorWords: item.result?.errorWords ?? [],
+        })),
+      });
+      toast('练习记录已保存');
+      router.back();
+    } catch (err) {
+      toast(errorMessage(err));
+    }
+  }, [followResults, router, selected, toast]);
 
   if (loading) {
-    return <LoadingScreen text="正在加载作业…" />;
+    return <LoadingScreen text="正在打开作业…" />;
   }
-
   if (error || !detail) {
     return (
-      <Page header={<NavBar title="作业详情" onBack={() => router.back()} />}>
+      <Page header={<NavBar title="跟读页" onBack={() => router.back()} />}>
         <ErrorState message={error || '作业加载失败'} onRetry={() => void load()} />
       </Page>
     );
   }
 
-  const listenTotal = detail.listen.lessons.length;
-  const listenDone = detail.listen.lessons.filter((lesson) => lesson.completed).length;
-  const readTotal = detail.read.totalSentences;
-  const reciteTotal = detail.recite.totalSentences;
-  const audioLessons = detail.lessons.filter((lesson) => lesson.audioReady);
+  const reciteMasked = mode === 'recite'
+    && !revealText
+    && !(selected?.reciteEnabled ? selected.myRecitePassed === true : lastStatus === 'passed');
 
   return (
     <Page
+      scroll={false}
       header={
         <NavBar
-          title={detail.title}
-          subtitle={detail.classNames.join(' · ')}
+          title={selected ? `${selected.sectionCode} ${selected.sectionTitle}` : '跟读页'}
+          subtitle={selected
+            ? `第 ${selected.pageNo} 页 · 跟读页`
+            : `${detail.lessons[0]?.unitName ?? ''} ${detail.lessons[0]?.lessonTitle ?? ''}`.trim()}
           onBack={() => router.back()}
+          rightText={mode === 'follow' || lastRecordingId ? '分数报告' : undefined}
+          onRight={mode === 'follow' || lastRecordingId ? () => viewReport() : undefined}
         />
       }
     >
-      <Card padding={16} style={styles.infoCard}>
-        <Text style={styles.due}>截止 {formatDateTime(detail.dueAt)}</Text>
-        <Text style={styles.label}>书写要求</Text>
-        <Text style={styles.requirement}>{detail.writingRequirement}</Text>
-        <View style={styles.tags}>
-          <StatusTag>{detail.lessons.length} 篇课文</StatusTag>
-          <StatusTag>{audioLessons.length} 篇有音频</StatusTag>
-        </View>
-      </Card>
-
-      <SectionHeader title="作业任务" />
-      <Card padding={2}>
-        {listenTotal > 0 ? (
-          <TaskRow
-            title="听"
-            subtitle={`已听完 ${listenDone}/${listenTotal} 篇`}
-            statusText={detail.listen.status === 2 ? '已完成' : detail.listen.status === 1 ? '进行中' : '未开始'}
-            tone={detail.listen.status === 2 ? 'success' : 'neutral'}
-            onPress={() => router.push(`/homeworks/${homeworkId}/listen`)}
-          />
-        ) : null}
-        <TaskRow
-          title="读"
-          subtitle={`${detail.read.attemptedSentences}/${readTotal} 句有结果`}
-          statusText={taskStatusText(detail.read.status)}
-          tone={detail.read.status === 2 ? 'success' : 'neutral'}
-          onPress={() => router.push(`/homeworks/${homeworkId}/practice?taskType=READ`)}
-        />
-        <TaskRow
-          title="背"
-          subtitle={`${detail.recite.attemptedSentences}/${reciteTotal} 句有结果`}
-          statusText={taskStatusText(detail.recite.status)}
-          tone={detail.recite.status === 2 ? 'success' : 'neutral'}
-          onPress={() => router.push(`/homeworks/${homeworkId}/practice?taskType=RECITE`)}
-        />
-        <TaskRow
-          title="写"
-          subtitle={`${detail.writing.photos.length} 张照片`}
-          statusText={writingStatusText(detail.writing.status)}
-          tone={
-            detail.writing.status === 2
-              ? 'success'
-              : detail.writing.status === 3
-                ? 'danger'
-                : 'neutral'
+      <PageViewer
+        pages={pages}
+        currentPageNo={currentPageNo}
+        onPageChange={setCurrentPageNo}
+        selectedSectionId={selectedId}
+        onSelectSection={(section) => {
+          if (recording || preparing || evaluating) {
+            toast('先停止当前录音');
+            return;
           }
-          onPress={() => router.push(`/homeworks/${homeworkId}/writing`)}
-        />
-      </Card>
-
-      <SectionHeader title="课文" />
-      <Card padding={4}>
-        {detail.lessons.map((lesson) => (
-          <View key={lesson.id} style={styles.lessonRow}>
-            <View style={styles.lessonMain}>
-              <Text style={styles.lessonTitle} numberOfLines={1}>
-                {lesson.title}
-              </Text>
-              <Text style={styles.lessonMeta}>
-                {lesson.unitName} · {lesson.sentences.length} 句
+          setSelectedId(section.id ?? String(section.sourceSectionId));
+          setMode(normalizeMode(params.mode));
+          setSheetVisible(true);
+        }}
+        mode={mode}
+        reciteMaskSectionId={reciteMasked && selected ? selected.id : null}
+        bottomOverlay={
+          <Pressable onPress={() => selected?.id && setSheetVisible(true)}>
+            <View style={styles.hintBar}>
+              <Text style={styles.hintText}>
+                {selected ? `${selected.sectionCode} 块 · 点此处打开操作栏` : '点课本上的 A/B/C/D 块开始'}
               </Text>
             </View>
-            <StatusTag tone={lesson.audioReady ? 'accent' : 'neutral'}>
-              {lesson.audioReady ? '有音频' : '无音频'}
-            </StatusTag>
-          </View>
-        ))}
-      </Card>
+          </Pressable>
+        }
+      />
+      <PracticePanel
+        visible={sheetVisible && selected != null}
+        onClose={() => {
+          if (!recording && !preparing && !evaluating) {
+            setSheetVisible(false);
+          }
+        }}
+        section={selected}
+        mode={mode}
+        onModeChange={(next) => {
+          if (next === 'follow' && !followSupported) {
+            toast('本段暂不支持逐句跟读');
+            return;
+          }
+          if (next !== 'follow' && !selected?.text) {
+            toast('本段暂无可朗读的文字');
+            return;
+          }
+          setMode(next);
+          setRevealText(false);
+          setLastScore(null);
+          setLastStatus(null);
+          setLastRecordingId(null);
+        }}
+        followSupported={followSupported}
+        readScoreLine={detail.readScoreLine}
+        reciteScoreLine={detail.reciteScoreLine}
+        readValidCount={detail.readValidCount}
+        readValid={selected?.myReadValidCount ?? 0}
+        readCompleted={selected?.myReadCompleted === true}
+        recitePassed={selected?.myRecitePassed === true}
+        readEnabled={selected?.readEnabled === true}
+        reciteEnabled={selected?.reciteEnabled === true}
+        autoSubmit={autoSubmit}
+        onAutoSubmitChange={setAutoSubmit}
+        autoDelayMs={autoDelay}
+        recording={recording}
+        preparing={preparing}
+        evaluating={evaluating}
+        elapsedMs={elapsedMs}
+        hasAudio={selected?.hasAudio === true}
+        audioReady={demo.ready}
+        audioError={demo.error}
+        playing={demo.playing}
+        onPlayDemo={playDemo}
+        onStart={() => void startRecording()}
+        onStop={() => void stopAndSubmit()}
+        lastScore={lastScore}
+        lastStatus={lastStatus}
+        onViewReport={viewReport}
+        followSentences={selected?.sentences ?? []}
+        currentSeq={currentSeq}
+        followResults={followResults}
+        onSelectSeq={setCurrentSeq}
+        onEndPractice={() => void endPractice()}
+        supported={isSpeechSupported()}
+        revealText={revealText}
+        onToggleReveal={() => setRevealText((current) => !current)}
+      />
+      {recording ? (
+        <View style={styles.recordingBanner}>
+          <Text style={styles.recordingText}>
+            {autoSubmit && autoDelay ? `录音中 · ${countdownText((autoDelay - elapsedMs) / 1000)}` : '录音中'}
+          </Text>
+          <Pressable onPress={() => void stopAndSubmit()} hitSlop={8}>
+            <Text style={styles.recordingAction}>停止并提交</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </Page>
   );
 }
 
 function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
   return StyleSheet.create({
-    infoCard: { gap: 8 },
-    due: { fontSize: 12, color: tokens.colors.fg2 },
-    label: { marginTop: 4, fontSize: 11, color: tokens.colors.fg3 },
-    requirement: { fontSize: 14, lineHeight: 22, color: tokens.colors.fg },
-    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    lessonRow: {
-      minHeight: 54,
+    hintBar: {
+      marginHorizontal: tokens.spacing.page,
+      marginBottom: 4,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: tokens.radius.pill,
+      backgroundColor: tokens.colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.colors.line,
+      alignItems: 'center',
+    },
+    hintText: { fontSize: 12, color: tokens.colors.fg3 },
+    recordingBanner: {
+      position: 'absolute',
+      left: tokens.spacing.page,
+      right: tokens.spacing.page,
+      bottom: 18,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      paddingHorizontal: 12,
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
       paddingVertical: 10,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: tokens.colors.line,
+      borderRadius: tokens.radius.item,
+      backgroundColor: tokens.colors.fg,
     },
-    lessonMain: { flex: 1, gap: 3 },
-    lessonTitle: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
-    lessonMeta: { fontSize: 11, color: tokens.colors.fg3 },
+    recordingText: { fontSize: 12.5, fontWeight: '600', color: tokens.colors.bg },
+    recordingAction: { fontSize: 12.5, fontWeight: '700', color: tokens.colors.accent },
   });
 }

@@ -7,7 +7,7 @@
 import { isSpeechCanceled, SpeechError, speechErrorMessage } from '../media/speech/errors';
 import type { SpeechCredential } from '../media/speech/types';
 import { ApiError, request } from './client';
-import type { WordIssue } from './types';
+import type { SpeechReport, WordIssue } from './types';
 
 export type { SpeechCredential } from '../media/speech/types';
 
@@ -23,6 +23,8 @@ export interface ReadingParseResult {
   score: number;
   extraCount: number;
   errorWords: WordIssue[];
+  /** 完整报告；后端未返回时为空。 */
+  report?: SpeechReport | null;
 }
 
 /** 申请评测凭证；本地开发与联调返回真实 STS 临时凭证，mock 仅自动化测试 profile 返回。 */

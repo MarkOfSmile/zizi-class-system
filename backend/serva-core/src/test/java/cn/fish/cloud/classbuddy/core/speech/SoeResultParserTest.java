@@ -44,6 +44,22 @@ class SoeResultParserTest {
     }
 
     @Test
+    void shouldKeepPerfectSuggestedScore() {
+        String raw = "{\"SuggestedScore\":100,\"PronAccuracy\":1.0,\"PronFluency\":1.0,"
+                + "\"PronCompletion\":1.0,\"Words\":[" + word("hello", "hello_1", 1.0, 0) + "]}";
+
+        assertEquals(100, parser.parse("hello", raw, SpeechPurpose.SENTENCE).getScore());
+    }
+
+    @Test
+    void shouldWeightTencentDimensionsWhenSuggestedScoreMissing() {
+        String raw = "{\"PronAccuracy\":0.8,\"PronFluency\":0.9,\"PronCompletion\":0.9,"
+                + "\"Words\":[" + word("hello", "hello_1", 0.9, 0) + "]}";
+
+        assertEquals(84, parser.parse("hello", raw, SpeechPurpose.SENTENCE).getScore());
+    }
+
+    @Test
     void shouldConvertRatioScoreToHundredScale() {
         String raw = "{\"SuggestedScore\":0.855,\"Words\":[" + word("hello", "hello_1", 0.9, 0) + "]}";
 

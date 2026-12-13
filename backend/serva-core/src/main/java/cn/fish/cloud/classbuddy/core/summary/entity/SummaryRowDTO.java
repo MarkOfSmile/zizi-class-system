@@ -19,7 +19,7 @@ public class SummaryRowDTO {
     /** 显示姓名 */
     private String displayName;
 
-    /** 听：1 ✓，0 ×，2 — */
+    /** 听：固定 2 —（周汇总不再统计听） */
     private Integer listenStatus;
 
     /** 读状态 */

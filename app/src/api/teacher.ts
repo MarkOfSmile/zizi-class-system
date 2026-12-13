@@ -4,18 +4,22 @@
 import { request, requestPage } from './client';
 import type {
   AddMemberByPhoneResult,
+  AssignmentEdit,
+  AssignmentLesson,
+  AssignmentOther,
+  AssignmentRecording,
+  AssignmentStudentList,
+  ClassAssignmentSummary,
   ClassDetail,
   ClassMember,
-  ClassStudentDetail,
   ClassSummary,
-  HomeworkEditDetail,
-  HomeworkWritingState,
-  PendingWriting,
-  PendingWritingCount,
-  PublishHomeworkRequest,
+  AssignmentLessonSummary,
+  MemberAssignmentStatus,
+  OtherReport,
+  PublishAssignmentRequest,
   SummaryStudentDetail,
-  TeacherWritingDetail,
-  UpdateHomeworkRequest,
+  TeacherAssignmentStudent,
+  UpdateAssignmentRequest,
   WeeklySummary,
 } from './types';
 
@@ -27,11 +31,6 @@ export const teacherApi = {
       request<ClassSummary>('/api/v1/teacher/classes', { method: 'POST', body: { name } }),
 
     detail: (classId: string) => request<ClassDetail>(`/api/v1/teacher/classes/${classId}`),
-
-    memberSubmissions: (classId: string, memberId: string) =>
-      request<ClassStudentDetail>(
-        `/api/v1/teacher/classes/${classId}/members/${memberId}/submissions`,
-      ),
 
     rename: (classId: string, name: string) =>
       request<ClassSummary>(`/api/v1/teacher/classes/${classId}`, { method: 'PUT', body: { name } }),
@@ -71,36 +70,69 @@ export const teacherApi = {
       request<void>(`/api/v1/teacher/classes/${classId}/teachers/${userId}`, { method: 'DELETE' }),
   },
 
-  homeworks: {
-    listByClass: (classId: string, pageNum = 1, pageSize = 20) =>
-      requestPage<HomeworkEditDetail>(`/api/v1/teacher/classes/${classId}/homeworks`, {
-        query: { pageNum, pageSize },
-      }),
+  /** 班级作业（REQ-004）：发布/修改、按班级查看进度、报告改分与其它批改。 */
+  assignments: {
+    /** 可布置作业的课文列表。 */
+    lessons: () => request<AssignmentLessonSummary[]>('/api/v1/teacher/homeworks/lessons'),
 
-    publish: (body: PublishHomeworkRequest) =>
-      request<HomeworkEditDetail>('/api/v1/teacher/homeworks', { method: 'POST', body }),
+    /** 课文页/块内容，供发布页选读/选背。 */
+    lessonContent: (lessonId: string) =>
+      request<AssignmentLesson>(`/api/v1/teacher/homeworks/lessons/${lessonId}`),
 
-    update: (homeworkId: string, body: UpdateHomeworkRequest) =>
-      request<HomeworkEditDetail>(`/api/v1/teacher/homeworks/${homeworkId}`, {
+    publish: (body: PublishAssignmentRequest) =>
+      request<AssignmentEdit>('/api/v1/teacher/homeworks', { method: 'POST', body }),
+
+    update: (assignmentId: string, body: UpdateAssignmentRequest) =>
+      request<AssignmentEdit>(`/api/v1/teacher/homeworks/${assignmentId}`, {
         method: 'PUT',
         body,
       }),
 
-    detail: (homeworkId: string) =>
-      request<HomeworkEditDetail>(`/api/v1/teacher/homeworks/${homeworkId}`),
-  },
+    editDetail: (assignmentId: string) =>
+      request<AssignmentEdit>(`/api/v1/teacher/homeworks/${assignmentId}`),
 
-  grading: {
-    pending: (pageNum = 1, pageSize = 20) =>
-      requestPage<PendingWriting>('/api/v1/teacher/grading/pending', {
-        query: { pageNum, pageSize },
-      }),
+    listByClass: (classId: string) =>
+      request<ClassAssignmentSummary[]>(
+        `/api/v1/teacher/classes/${classId}/assignments`,
+      ),
 
-    pendingCount: () => request<PendingWritingCount>('/api/v1/teacher/grading/pending/count'),
+    students: (classId: string, assignmentId: string) =>
+      request<AssignmentStudentList>(
+        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/students`,
+      ),
 
-    writing: (homeworkId: string, memberId: string) =>
-      request<TeacherWritingDetail>(
-        `/api/v1/teacher/grading/${homeworkId}/members/${memberId}`,
+    studentDetail: (classId: string, assignmentId: string, userId: string) =>
+      request<TeacherAssignmentStudent>(
+        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/students/${userId}`,
+      ),
+
+    updateScore: (classId: string, assignmentId: string, recordingId: string, score: number) =>
+      request<AssignmentRecording>(
+        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/recordings/${recordingId}/score`,
+        { method: 'PUT', body: { score } },
+      ),
+
+    gradeOther: (
+      classId: string,
+      assignmentId: string,
+      userId: string,
+      passed: boolean,
+      score: number,
+    ) =>
+      request<AssignmentOther>(
+        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/students/${userId}/other/grade`,
+        { method: 'PUT', body: { passed, score } },
+      ),
+
+    otherReport: (classId: string, assignmentId: string, tags?: string[]) =>
+      request<OtherReport>(
+        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/other-report`,
+        { query: { tags: tags?.join(',') } },
+      ),
+
+    memberAssignments: (classId: string, memberId: string) =>
+      request<MemberAssignmentStatus[]>(
+        `/api/v1/teacher/classes/${classId}/members/${memberId}/assignments`,
       ),
   },
 
@@ -118,10 +150,4 @@ export const teacherApi = {
         `/api/v1/teacher/weekly-summaries/${summaryId}/members/${memberId}`,
       ),
   },
-
-  gradeWriting: (homeworkId: string, memberId: string, passed: boolean) =>
-    request<HomeworkWritingState>(
-      `/api/v1/teacher/homeworks/${homeworkId}/members/${memberId}/writing/grade`,
-      { method: 'PUT', body: { passed } },
-    ),
 };

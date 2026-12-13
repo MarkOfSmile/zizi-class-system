@@ -34,9 +34,13 @@ export interface SpeechRawWord {
 export interface SpeechRawResult {
   SuggestedScore: number;
   PronAccuracy: number;
-  PronFluency: number;
-  PronCompletion: number;
+  PronFluency?: number;
+  PronCompletion?: number;
   Words: SpeechRawWord[];
+  /** 开启句子信息后腾讯返回的逐句结构；APP 只透传，不解析。 */
+  SentenceInfo?: unknown[];
+  /** 部分 SDK 版本使用 Sentences 字段。 */
+  Sentences?: unknown[];
 }
 
 /** expo-audio 采集到的一块 PCM；16kHz/16bit/单声道，小端。 */

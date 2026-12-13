@@ -66,7 +66,7 @@ export default function StudentClassesScreen() {
           <ClassCard
             clazz={item}
             mode="student"
-            onPress={() => router.push(`/classes/${item.id}`)}
+            onPress={() => router.push({ pathname: '/assignments', params: { classId: item.id } })}
           />
         )}
         ListEmptyComponent={

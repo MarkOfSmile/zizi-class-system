@@ -52,6 +52,7 @@ public final class ClassConverter {
         }
         ClassDetailResponse response = new ClassDetailResponse();
         copy(dto, response);
+        copyAssignmentStats(dto, response);
         response.setTeachers(dto.getTeachers() == null ? java.util.List.of()
                 : dto.getTeachers().stream().map(ClassConverter::toTeacherResponse).toList());
         response.setMembers(dto.getMembers() == null ? java.util.List.of()
@@ -175,5 +176,17 @@ public final class ClassConverter {
         response.setLatestSummaryStatus(dto.getLatestSummaryStatus());
         response.setOwner(dto.isOwner());
         response.setCreatedAt(dto.getCreatedAt());
+    }
+
+    /**
+     * 班级详情专有作业概况字段复制。
+     *
+     * @param dto      班级详情
+     * @param response 班级详情响应
+     */
+    private static void copyAssignmentStats(ClassDetailDTO dto, ClassDetailResponse response) {
+        response.setAssignmentCount(dto.getAssignmentCount());
+        response.setPendingCount(dto.getPendingCount());
+        response.setLatestAssignmentAt(dto.getLatestAssignmentAt());
     }
 }
