@@ -1,5 +1,5 @@
 /**
- * 老师班级详情：邀请码、教师与学生名单、本班作业进度、成员操作与班级设置。
+ * 老师班级详情：优先展示本班作业与学生名单，邀请码通过按钮弹层查看，附班级教师与设置。
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -57,6 +57,7 @@ export default function TeacherClassDetailScreen() {
   const [edit, setEdit] = useState<EditState | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [memberAction, setMemberAction] = useState<ClassMember | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -263,13 +264,16 @@ export default function TeacherClassDetailScreen() {
           />
         ) : null}
         <SecondaryButton
+          title="邀请码"
+          onPress={() => setInviteOpen(true)}
+          style={styles.actionButton}
+        />
+        <SecondaryButton
           title="周汇总"
           onPress={() => router.push(`/teacher/classes/${classId}/summary`)}
           style={styles.actionButton}
         />
       </View>
-
-      <InviteCodeCard className={detail.name} inviteCode={detail.inviteCode} />
 
       <SectionHeader title="本班作业" />
       {assignments.length === 0 ? (
@@ -312,7 +316,7 @@ export default function TeacherClassDetailScreen() {
       )}
 
       <SectionHeader
-        title="班级教师"
+        title={`学生名单（${detail.joinedCount}/${detail.memberCount}）`}
         rightNode={
           detail.owner ? (
             <Pressable onPress={() => setAddMode((current) => (current ? null : 'phone'))} hitSlop={8}>
@@ -366,6 +370,22 @@ export default function TeacherClassDetailScreen() {
         </Card>
       ) : null}
       <Card padding={2}>
+        {detail.members.length === 0 ? (
+          <Text style={[styles.hint, styles.emptyMember]}>还没有学生，点上方「邀请码」发给学生吧。</Text>
+        ) : (
+          detail.members.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              onPress={() => router.push(`/teacher/classes/${classId}/members/${member.id}`)}
+              onMore={detail.owner ? () => setMemberAction(member) : undefined}
+            />
+          ))
+        )}
+      </Card>
+
+      <SectionHeader title="班级教师" />
+      <Card padding={2}>
         {detail.teachers.map((teacher) => (
           <View key={teacher.userId} style={styles.teacherRow}>
             <View style={styles.teacherMain}>
@@ -384,22 +404,6 @@ export default function TeacherClassDetailScreen() {
             ) : null}
           </View>
         ))}
-      </Card>
-
-      <SectionHeader title={`学生名单（${detail.joinedCount}/${detail.memberCount}）`} />
-      <Card padding={2}>
-        {detail.members.length === 0 ? (
-          <Text style={[styles.hint, styles.emptyMember]}>还没有学生，先把邀请码发给学生吧。</Text>
-        ) : (
-          detail.members.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              onPress={() => router.push(`/teacher/classes/${classId}/members/${member.id}`)}
-              onMore={detail.owner ? () => setMemberAction(member) : undefined}
-            />
-          ))
-        )}
       </Card>
 
       {detail.owner ? (
@@ -429,6 +433,10 @@ export default function TeacherClassDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <BottomSheet visible={inviteOpen} title="班级邀请码" onClose={() => setInviteOpen(false)}>
+        <InviteCodeCard className={detail.name} inviteCode={detail.inviteCode} />
+      </BottomSheet>
 
       <BottomSheet
         visible={memberAction != null}
