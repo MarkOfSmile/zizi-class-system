@@ -58,6 +58,8 @@ export interface PracticePanelProps {
   supported: boolean;
   revealText: boolean;
   onToggleReveal: () => void;
+  /** 操作栏内提示：录音/评分失败原因等，必须显示在弹层内部才可见。 */
+  notice?: string | null;
 }
 
 function modeSubtitle(
@@ -152,6 +154,10 @@ export function PracticePanel(props: PracticePanelProps) {
                 : `范读 ${Math.round((autoDelayMs - 2000) / 1000)}s · 倒计时 ${Math.round(autoDelayMs / 1000)}s`}
             </Text>
           </View>
+
+          {props.notice ? (
+            <Text style={styles.notice} accessibilityLiveRegion="polite">{props.notice}</Text>
+          ) : null}
 
           {recording ? (
             <View style={styles.recording}>
@@ -288,6 +294,7 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     autoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     autoLabel: { fontSize: 13, fontWeight: '600', color: tokens.colors.fg },
     autoHint: { flex: 1, fontSize: 11, color: tokens.colors.fg3, textAlign: 'right' },
+    notice: { fontSize: 12, lineHeight: 17, color: tokens.colors.danger },
     recording: { gap: 10 },
     recordingHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.colors.danger },

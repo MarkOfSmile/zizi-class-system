@@ -68,6 +68,36 @@ function mapNativeError(payload: { code: number; message: string }): SpeechError
   return new SpeechError('service', payload.message || '评分服务暂时不可用，请重试', payload.code);
 }
 
+/**
+ * 取出评测结果本体。
+ *
+ * <p>腾讯实时接口的回调消息形如 {@code {code, message, final, result}}，其中
+ * {@code result} 是评测结果；SDK 原样回传整条消息，且 {@code result} 在部分版本里
+ * 是 JSON 字符串。这里逐层取出，兼容结果被再次编码以及直接返回结果本体的旧格式。</p>
+ */
+function unwrapSpeechResult(value: unknown, depth = 0): unknown {
+  if (depth >= 3) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return value;
+    }
+    return unwrapSpeechResult(parsed, depth + 1);
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return value;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.result !== undefined && record.result !== null) {
+    return unwrapSpeechResult(record.result, depth + 1);
+  }
+  return record;
+}
+
 function parseRawResult(raw: string): SpeechRawResult {
   let parsed: unknown;
   try {
@@ -75,10 +105,22 @@ function parseRawResult(raw: string): SpeechRawResult {
   } catch {
     throw new SpeechError('service', '评测结果格式异常');
   }
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    const envelope = parsed as { code?: unknown; message?: unknown; result?: unknown };
+    const code = typeof envelope.code === 'string' ? Number(envelope.code) : envelope.code;
+    if (typeof code === 'number' && Number.isFinite(code) && code !== 0
+      && (envelope.result === undefined || envelope.result === null)) {
+      const message = typeof envelope.message === 'string' && envelope.message
+        ? envelope.message
+        : '评测失败，请重试';
+      throw new SpeechError('service', message, code);
+    }
+  }
+  const result = unwrapSpeechResult(parsed);
+  if (typeof result !== 'object' || result === null || Array.isArray(result)) {
     throw new SpeechError('service', '评测结果格式异常');
   }
-  return parsed as SpeechRawResult;
+  return result as SpeechRawResult;
 }
 
 /** 由一段 Int16 PCM 估算音量，映射到腾讯 onVolume 的 0~120。 */
@@ -314,7 +356,7 @@ export function createSpeechSessionEngine(deps: SpeechSessionDeps): SpeechSessio
         throw canceledError();
       }
       if (!granted) {
-        throw new SpeechError('permission', '请允许使用麦克风后再试');
+        throw new SpeechError('permission', '请在系统设置中允许使用麦克风后重试');
       }
 
       await deps.setAudioMode({ allowsRecording: true, playsInSilentMode: true });

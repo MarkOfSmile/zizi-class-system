@@ -61,7 +61,7 @@ export function speechErrorMessage(error: unknown): string {
       case 'unsupported':
         return '当前设备暂不支持朗读评测';
       case 'permission':
-        return '请允许使用麦克风后再试';
+        return '请在系统设置中允许使用麦克风后重试';
       case 'no-speech':
         return '没听清，再试一次';
       default:

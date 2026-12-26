@@ -178,6 +178,58 @@ describe('SpeechSessionEngine', () => {
     });
   });
 
+  it('腾讯模式：从实时消息的 result 字段取出评测结果', async () => {
+    const { engine, native, advance } = setup();
+    native.nextResultText = JSON.stringify({
+      code: 0,
+      message: 'success',
+      final: 1,
+      result: JSON.stringify(RAW_RESULT),
+    });
+
+    await engine.start({
+      referenceText: 'I like apples',
+      credential: TENCENT_CREDENTIAL,
+    });
+    advance(1000);
+
+    await expect(engine.stop()).resolves.toEqual(RAW_RESULT);
+  });
+
+  it('腾讯模式：result 已是对象时同样取出评测结果', async () => {
+    const { engine, native, advance } = setup();
+    native.nextResultText = JSON.stringify({
+      code: 0,
+      final: 1,
+      result: RAW_RESULT,
+    });
+
+    await engine.start({
+      referenceText: 'I like apples',
+      credential: TENCENT_CREDENTIAL,
+    });
+    advance(1000);
+
+    await expect(engine.stop()).resolves.toEqual(RAW_RESULT);
+  });
+
+  it('腾讯模式：消息业务码非 0 时抛出服务错误', async () => {
+    const { engine, native, advance } = setup();
+    native.nextResultText = JSON.stringify({ code: 4003, message: '鉴权失败', final: 1 });
+
+    await engine.start({
+      referenceText: 'I like apples',
+      credential: TENCENT_CREDENTIAL,
+    });
+    advance(1000);
+
+    await expect(engine.stop()).rejects.toMatchObject({
+      kind: 'service',
+      code: 4003,
+      message: '鉴权失败',
+    });
+  });
+
   it('模拟模式：按录音时长生成结果，不调用原生模块', async () => {
     const { engine, native, advance } = setup({ native: null });
 

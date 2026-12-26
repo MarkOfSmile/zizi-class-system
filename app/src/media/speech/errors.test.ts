@@ -21,7 +21,7 @@ describe('speechErrorMessage', () => {
     expect(speechErrorMessage(new SpeechError('unsupported', 'x')))
       .toBe('当前设备暂不支持朗读评测');
     expect(speechErrorMessage(new SpeechError('permission', 'x')))
-      .toBe('请允许使用麦克风后再试');
+      .toBe('请在系统设置中允许使用麦克风后重试');
   });
 
   it('没听清与取消都提示重试', () => {

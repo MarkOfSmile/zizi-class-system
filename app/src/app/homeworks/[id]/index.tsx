@@ -99,6 +99,8 @@ export default function AssignmentPracticeScreen() {
   const [followResults, setFollowResults] = useState<Record<number, FollowEntry>>({});
   const [currentSeq, setCurrentSeq] = useState(1);
   const [revealText, setRevealText] = useState(false);
+  /** 操作栏内提示：错误提示必须显示在弹层内部，全局 Toast 会被 Modal 盖住。 */
+  const [panelNotice, setPanelNotice] = useState<string | null>(null);
 
   const { start: startSpeech, stop: stopSpeech, cancel: cancelSpeech } = useSpeechSession();
   const mountedRef = useRef(true);
@@ -185,6 +187,11 @@ export default function AssignmentPracticeScreen() {
     }
   }, []);
 
+  const notify = useCallback((message: string) => {
+    setPanelNotice(message);
+    toast(message);
+  }, [toast]);
+
   const discardRecording = useCallback(() => {
     clearTimers();
     targetRef.current = null;
@@ -251,6 +258,7 @@ export default function AssignmentPracticeScreen() {
     setLastScore(null);
     setLastStatus(null);
     setLastRecordingId(null);
+    setPanelNotice(null);
   }, [selected?.id]);
 
   const playDemo = useCallback(() => {
@@ -269,11 +277,11 @@ export default function AssignmentPracticeScreen() {
       return;
     }
     if (!isSpeechSupported()) {
-      toast(SPEECH_UNSUPPORTED_MESSAGE);
+      notify(SPEECH_UNSUPPORTED_MESSAGE);
       return;
     }
     if (mode === 'follow' && !followSupported) {
-      toast('本段暂不支持逐句跟读');
+      notify('本段暂不支持逐句跟读');
       return;
     }
     const target: RecordingTarget = mode === 'follow'
@@ -292,10 +300,11 @@ export default function AssignmentPracticeScreen() {
         mode,
       };
     if (!target.text) {
-      toast(mode === 'follow' ? '本句暂无可跟读的文字' : '本段暂无可朗读的文字');
+      notify(mode === 'follow' ? '本句暂无可跟读的文字' : '本段暂无可朗读的文字');
       return;
     }
     targetRef.current = target;
+    setPanelNotice(null);
     setPreparing(true);
     setLastScore(null);
     setLastStatus(null);
@@ -336,7 +345,10 @@ export default function AssignmentPracticeScreen() {
       }
     } catch (err) {
       setPreparing(false);
-      toast(speechAttemptErrorMessage(err) ?? '录音启动失败，请重试');
+      const message = speechAttemptErrorMessage(err);
+      if (message) {
+        notify(message);
+      }
       void cancelSpeech();
       targetRef.current = null;
     }
@@ -347,11 +359,11 @@ export default function AssignmentPracticeScreen() {
     evaluating,
     followSupported,
     mode,
+    notify,
     preparing,
     recording,
     selected,
     startSpeech,
-    toast,
   ]);
 
   const stopAndSubmit = useCallback(async () => {
@@ -367,12 +379,13 @@ export default function AssignmentPracticeScreen() {
     clearTimers();
     setRecording(false);
     setPreparing(false);
+    setPanelNotice(null);
     if (isRecordingTooShort(duration)) {
       setEvaluating(false);
       setElapsedMs(0);
       targetRef.current = null;
       stoppingRef.current = false;
-      toast(SPEECH_NO_SPEECH_MESSAGE);
+      notify(SPEECH_NO_SPEECH_MESSAGE);
       void cancelSpeech();
       return;
     }
@@ -445,7 +458,8 @@ export default function AssignmentPracticeScreen() {
         } : current);
       }
     } catch (err) {
-      toast(speechAttemptErrorMessage(err) ?? errorMessage(err));
+      const message = speechAttemptErrorMessage(err);
+      notify(message ?? errorMessage(err));
     } finally {
       if (mountedRef.current) {
         setEvaluating(false);
@@ -455,7 +469,7 @@ export default function AssignmentPracticeScreen() {
       stoppingRef.current = false;
       localMockRef.current = false;
     }
-  }, [assignmentId, cancelSpeech, clearTimers, selected, stopSpeech, toast]);
+  }, [assignmentId, cancelSpeech, clearTimers, notify, selected, stopSpeech]);
 
   stopRef.current = stopAndSubmit;
 
@@ -471,7 +485,7 @@ export default function AssignmentPracticeScreen() {
           .filter((item): item is SpeechReport => item != null),
       );
       if (!report) {
-        toast('先完成一句跟读再查看报告');
+        notify('先完成一句跟读再查看报告');
         return;
       }
       setPracticeReport(assignmentId, sectionId, report);
@@ -482,14 +496,14 @@ export default function AssignmentPracticeScreen() {
       return;
     }
     if (!lastRecordingId) {
-      toast('还没有可查看的报告');
+      notify('还没有可查看的报告');
       return;
     }
     router.push({
       pathname: '/homeworks/[id]/report',
       params: { id: assignmentId, sectionId, recordingId: lastRecordingId },
     });
-  }, [assignmentId, followResults, lastRecordingId, mode, router, selected, toast]);
+  }, [assignmentId, followResults, lastRecordingId, mode, notify, router, selected]);
 
   const endPractice = useCallback(async () => {
     if (!selected) {
@@ -499,7 +513,7 @@ export default function AssignmentPracticeScreen() {
       .map((sentence) => ({ sentence, result: followResults[sentence.seq] }))
       .filter((item) => item.result != null);
     if (scored.length === 0) {
-      toast('先完成一句跟读再结束练习');
+      notify('先完成一句跟读再结束练习');
       return;
     }
     try {
@@ -519,9 +533,9 @@ export default function AssignmentPracticeScreen() {
       toast('练习记录已保存');
       router.back();
     } catch (err) {
-      toast(errorMessage(err));
+      notify(errorMessage(err));
     }
-  }, [followResults, router, selected, toast]);
+  }, [followResults, notify, router, selected, toast]);
 
   if (loading) {
     return <LoadingScreen text="正在打开作业…" />;
@@ -560,17 +574,24 @@ export default function AssignmentPracticeScreen() {
         selectedSectionId={selectedId}
         onSelectSection={(section) => {
           if (recording || preparing || evaluating) {
-            toast('先停止当前录音');
+            notify('先停止当前录音');
             return;
           }
           setSelectedId(section.id ?? String(section.sourceSectionId));
           setMode(normalizeMode(params.mode));
+          setPanelNotice(null);
           setSheetVisible(true);
         }}
         mode={mode}
         reciteMaskSectionId={reciteMasked && selected ? selected.id : null}
         bottomOverlay={
-          <Pressable onPress={() => selected?.id && setSheetVisible(true)}>
+          <Pressable onPress={() => {
+            if (!selected?.id) {
+              return;
+            }
+            setPanelNotice(null);
+            setSheetVisible(true);
+          }}>
             <View style={styles.hintBar}>
               <Text style={styles.hintText}>
                 {selected ? `${selected.sectionCode} 块 · 点此处打开操作栏` : '点课本上的 A/B/C/D 块开始'}
@@ -590,11 +611,11 @@ export default function AssignmentPracticeScreen() {
         mode={mode}
         onModeChange={(next) => {
           if (next === 'follow' && !followSupported) {
-            toast('本段暂不支持逐句跟读');
+            notify('本段暂不支持逐句跟读');
             return;
           }
           if (next !== 'follow' && !selected?.text) {
-            toast('本段暂无可朗读的文字');
+            notify('本段暂无可朗读的文字');
             return;
           }
           setMode(next);
@@ -602,6 +623,7 @@ export default function AssignmentPracticeScreen() {
           setLastScore(null);
           setLastStatus(null);
           setLastRecordingId(null);
+          setPanelNotice(null);
         }}
         followSupported={followSupported}
         readScoreLine={detail.readScoreLine}
@@ -637,6 +659,7 @@ export default function AssignmentPracticeScreen() {
         supported={isSpeechSupported()}
         revealText={revealText}
         onToggleReveal={() => setRevealText((current) => !current)}
+        notice={panelNotice}
       />
       {recording ? (
         <View style={styles.recordingBanner}>
