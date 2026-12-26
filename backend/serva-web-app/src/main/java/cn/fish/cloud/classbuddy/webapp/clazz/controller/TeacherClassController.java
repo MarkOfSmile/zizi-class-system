@@ -9,6 +9,7 @@ import cn.fish.cloud.classbuddy.webapp.clazz.entity.AddMemberByPhoneResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassNameRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinRequestResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.MemberNameRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.MemberResponse;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
@@ -114,6 +115,36 @@ public class TeacherClassController extends BaseController {
     public ResponseResult<ClassResponse> regenerateInviteCode(@PathVariable Long id) {
         teacherGuard.requireTeacher();
         return result(ClassConverter.toResponse(clazzCoreService.regenerateInviteCode(CurrentUser.id(), id)));
+    }
+
+    /**
+     * 同意入班申请，将申请人加入班级。
+     *
+     * @param id        班级 id
+     * @param requestId 申请 id
+     * @return 已同意的申请
+     */
+    @PostMapping("/{id}/join-requests/{requestId}/approve")
+    public ResponseResult<JoinRequestResponse> approveJoinRequest(@PathVariable Long id,
+                                                                  @PathVariable Long requestId) {
+        teacherGuard.requireTeacher();
+        return result(ClassConverter.toJoinRequestResponse(
+                clazzCoreService.approveJoinRequest(CurrentUser.id(), id, requestId)));
+    }
+
+    /**
+     * 拒绝入班申请。
+     *
+     * @param id        班级 id
+     * @param requestId 申请 id
+     * @return 已拒绝的申请
+     */
+    @PostMapping("/{id}/join-requests/{requestId}/reject")
+    public ResponseResult<JoinRequestResponse> rejectJoinRequest(@PathVariable Long id,
+                                                                 @PathVariable Long requestId) {
+        teacherGuard.requireTeacher();
+        return result(ClassConverter.toJoinRequestResponse(
+                clazzCoreService.rejectJoinRequest(CurrentUser.id(), id, requestId)));
     }
 
     /**

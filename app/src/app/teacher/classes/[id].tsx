@@ -1,5 +1,5 @@
 /**
- * 老师班级详情：优先展示本班作业与学生名单，邀请码通过按钮弹层查看，附班级教师与设置。
+ * 老师班级详情：优先展示入班申请与作业、学生名单，邀请码通过按钮弹层查看，附班级教师与设置。
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import type {
   ClassDetail,
   ClassMember,
   ClassTeacher,
+  JoinRequest,
 } from '../../../api/types';
 import {
   BottomSheet,
@@ -58,6 +59,10 @@ export default function TeacherClassDetailScreen() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [memberAction, setMemberAction] = useState<ClassMember | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [reviewing, setReviewing] = useState<{
+    id: string;
+    action: 'approve' | 'reject';
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,6 +125,41 @@ export default function TeacherClassDetailScreen() {
       toast(errorMessage(err));
     } finally {
       setSavingMember(false);
+    }
+  };
+
+  const approveJoinRequest = async (request: JoinRequest) => {
+    setReviewing({ id: request.id, action: 'approve' });
+    try {
+      await teacherApi.classes.approveJoinRequest(classId, request.id);
+      await load();
+      toast('已同意入班申请');
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setReviewing(null);
+    }
+  };
+
+  const rejectJoinRequest = async (request: JoinRequest) => {
+    const confirmed = await confirm({
+      title: '拒绝入班申请',
+      message: `确定拒绝「${request.displayName}」的入班申请吗？`,
+      confirmText: '拒绝',
+      danger: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    setReviewing({ id: request.id, action: 'reject' });
+    try {
+      await teacherApi.classes.rejectJoinRequest(classId, request.id);
+      await load();
+      toast('已拒绝入班申请');
+    } catch (err) {
+      toast(errorMessage(err));
+    } finally {
+      setReviewing(null);
     }
   };
 
@@ -243,6 +283,8 @@ export default function TeacherClassDetailScreen() {
     );
   }
 
+  const joinRequests = detail.joinRequests ?? [];
+
   return (
     <Page
       header={
@@ -274,6 +316,63 @@ export default function TeacherClassDetailScreen() {
           style={styles.actionButton}
         />
       </View>
+
+      {joinRequests.length > 0 ? (
+        <>
+          <SectionHeader title={`入班申请（${joinRequests.length}）`} />
+          <Card padding={2}>
+            {joinRequests.map((request) => {
+              const busy = reviewing?.id === request.id;
+              const actionsDisabled = reviewing !== null;
+              const contact = [
+                request.nickname ? `昵称：${request.nickname}` : '',
+                request.phone ? `手机：${request.phone}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <View key={request.id} style={styles.requestRow}>
+                  <View style={styles.requestMain}>
+                    <Text style={styles.requestName} numberOfLines={1}>
+                      {request.displayName}
+                    </Text>
+                    {contact ? (
+                      <Text style={styles.requestMeta} numberOfLines={1}>
+                        {contact}
+                      </Text>
+                    ) : null}
+                    {request.createdAt ? (
+                      <Text style={styles.hint}>
+                        申请时间 {formatDateTime(request.createdAt)}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {detail.owner ? (
+                    <View style={styles.requestActions}>
+                      <SecondaryButton
+                        title="拒绝"
+                        compact
+                        onPress={() => void rejectJoinRequest(request)}
+                        disabled={actionsDisabled}
+                        loading={busy && reviewing?.action === 'reject'}
+                      />
+                      <PrimaryButton
+                        title="同意"
+                        compact
+                        onPress={() => void approveJoinRequest(request)}
+                        disabled={actionsDisabled}
+                        loading={busy && reviewing?.action === 'approve'}
+                      />
+                    </View>
+                  ) : (
+                    <StatusTag tone="pending">待处理</StatusTag>
+                  )}
+                </View>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title="本班作业" />
       {assignments.length === 0 ? (
@@ -467,6 +566,19 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 160 },
     actionRow: { flexDirection: 'row', gap: 10, paddingBottom: 10 },
     actionButton: { flex: 1 },
+    requestRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.colors.line,
+    },
+    requestMain: { flex: 1, gap: 3 },
+    requestName: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
+    requestMeta: { fontSize: 11, color: tokens.colors.fg2 },
+    requestActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     assignmentRow: {
       flexDirection: 'row',
       alignItems: 'center',

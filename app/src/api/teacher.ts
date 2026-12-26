@@ -14,6 +14,7 @@ import type {
   ClassMember,
   ClassSummary,
   AssignmentLessonSummary,
+  JoinRequest,
   MemberAssignmentStatus,
   OtherReport,
   PublishAssignmentRequest,
@@ -40,6 +41,18 @@ export const teacherApi = {
 
     regenerateInviteCode: (classId: string) =>
       request<ClassSummary>(`/api/v1/teacher/classes/${classId}/invite-code`, { method: 'POST' }),
+
+    approveJoinRequest: (classId: string, requestId: string) =>
+      request<JoinRequest>(
+        `/api/v1/teacher/classes/${classId}/join-requests/${requestId}/approve`,
+        { method: 'POST' },
+      ),
+
+    rejectJoinRequest: (classId: string, requestId: string) =>
+      request<JoinRequest>(
+        `/api/v1/teacher/classes/${classId}/join-requests/${requestId}/reject`,
+        { method: 'POST' },
+      ),
   },
 
   members: {

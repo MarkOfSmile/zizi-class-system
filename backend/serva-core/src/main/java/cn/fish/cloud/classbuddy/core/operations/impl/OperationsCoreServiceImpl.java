@@ -14,6 +14,7 @@ import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.support.OperationsConverter;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassJoinRequestDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
@@ -50,6 +51,8 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
     private final ClassMemberDb classMemberDb;
 
     private final ClassTeacherDb classTeacherDb;
+
+    private final ClassJoinRequestDb classJoinRequestDb;
 
     private final ClazzCoreService clazzCoreService;
 
@@ -90,6 +93,7 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
         transactionTemplate.executeWithoutResult(status -> {
             classMemberDb.removeByUserId(userId);
             classTeacherDb.removeByUser(userId);
+            classJoinRequestDb.removeByUserId(userId);
             if (userDb.remove(userId) == 0) {
                 throw ExampleErrorCode.USER_NOT_FOUND.toException();
             }

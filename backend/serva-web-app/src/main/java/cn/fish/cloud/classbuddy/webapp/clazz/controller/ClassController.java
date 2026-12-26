@@ -5,9 +5,12 @@ import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webapp.clazz.converter.ClassConverter;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassSearchResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinApplyRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinPreviewResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinRequestResponse;
 import cn.fish.cloud.classbuddy.webapp.common.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +42,44 @@ public class ClassController extends BaseController {
         return result(clazzCoreService.listForStudent(CurrentUser.id()).stream()
                 .map(ClassConverter::toResponse)
                 .toList());
+    }
+
+    /**
+     * 按班级名称搜索可申请加入的班级。
+     *
+     * @param keyword 班级名称关键字
+     * @return 搜索结果
+     */
+    @GetMapping("/search")
+    public ResponseResult<List<ClassSearchResponse>> search(
+            @RequestParam(required = false) String keyword) {
+        return result(clazzCoreService.searchForStudent(CurrentUser.id(), keyword).stream()
+                .map(ClassConverter::toSearchResponse)
+                .toList());
+    }
+
+    /**
+     * 当前学生待老师审批的入班申请。
+     *
+     * @return 待处理申请列表
+     */
+    @GetMapping("/join/requests")
+    public ResponseResult<List<JoinRequestResponse>> pendingJoinRequests() {
+        return result(clazzCoreService.listPendingJoinRequestsForStudent(CurrentUser.id()).stream()
+                .map(ClassConverter::toJoinRequestResponse)
+                .toList());
+    }
+
+    /**
+     * 提交入班申请，等待老师审批。
+     *
+     * @param request 申请请求
+     * @return 新建的待处理申请
+     */
+    @PostMapping("/join/apply")
+    public ResponseResult<JoinRequestResponse> apply(@RequestBody(required = false) JoinApplyRequest request) {
+        return result(ClassConverter.toJoinRequestResponse(clazzCoreService.applyJoin(CurrentUser.id(),
+                ClassConverter.toApplyCommand(request))));
     }
 
     /**

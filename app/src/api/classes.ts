@@ -1,8 +1,16 @@
 /**
- * 学生侧班级 API：班级列表、加入预览与加入。
+ * 学生侧班级 API：班级列表、加入预览与加入、搜索班级与入班申请。
  */
 import { request } from './client';
-import type { ClassSummary, JoinClassRequest, JoinClassResult, JoinPreview } from './types';
+import type {
+  ClassSearchItem,
+  ClassSummary,
+  JoinApplyRequest,
+  JoinClassRequest,
+  JoinClassResult,
+  JoinPreview,
+  JoinRequest,
+} from './types';
 
 export const classesApi = {
   /** 我已加入的班级。 */
@@ -15,4 +23,15 @@ export const classesApi = {
   /** 凭邀请码加入班级或认领占位姓名。 */
   join: (body: JoinClassRequest) =>
     request<JoinClassResult>('/api/v1/classes/join', { method: 'POST', body }),
+
+  /** 按班级名称关键字搜索班级。 */
+  search: (keyword: string) =>
+    request<ClassSearchItem[]>('/api/v1/classes/search', { query: { keyword } }),
+
+  /** 当前学生待审批的入班申请。 */
+  myJoinRequests: () => request<JoinRequest[]>('/api/v1/classes/join/requests'),
+
+  /** 提交入班申请，等待老师同意。 */
+  apply: (body: JoinApplyRequest) =>
+    request<JoinRequest>('/api/v1/classes/join/apply', { method: 'POST', body }),
 };

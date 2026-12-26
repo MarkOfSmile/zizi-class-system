@@ -10,6 +10,7 @@ import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.impl.OperationsCoreServiceImpl;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassJoinRequestDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
@@ -65,6 +66,9 @@ class OperationsCoreServiceImplTest {
     private ClassTeacherDb classTeacherDb;
 
     @Mock
+    private ClassJoinRequestDb classJoinRequestDb;
+
+    @Mock
     private ClazzCoreService clazzCoreService;
 
     @Mock
@@ -75,7 +79,7 @@ class OperationsCoreServiceImplTest {
     @BeforeEach
     void setUp() {
         operationsCoreService = new OperationsCoreServiceImpl(userDb, classDb, classMemberDb,
-                classTeacherDb, clazzCoreService, transactionTemplate);
+                classTeacherDb, classJoinRequestDb, clazzCoreService, transactionTemplate);
     }
 
     @Test
@@ -189,6 +193,7 @@ class OperationsCoreServiceImplTest {
 
         verify(classMemberDb).removeByUserId(USER_ID);
         verify(classTeacherDb).removeByUser(USER_ID);
+        verify(classJoinRequestDb).removeByUserId(USER_ID);
         verify(userDb).remove(USER_ID);
     }
 

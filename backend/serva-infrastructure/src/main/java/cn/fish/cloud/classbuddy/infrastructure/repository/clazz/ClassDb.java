@@ -68,6 +68,15 @@ public interface ClassDb {
     ClassEntity queryByTeacherAndName(Long teacherId, String name);
 
     /**
+     * 按班级名称模糊搜索未删除班级，按创建时间倒序。
+     *
+     * @param keyword 班级名称关键字
+     * @param limit   最大返回条数
+     * @return 班级列表
+     */
+    List<ClassEntity> searchByName(String keyword, int limit);
+
+    /**
      * 按邀请码查询未删除班级。
      *
      * @param inviteCode 邀请码

@@ -216,9 +216,45 @@ export interface ClassTeacher {
   owner: boolean;
 }
 
+export type ClassJoinStatus = 'NONE' | 'PENDING' | 'JOINED' | 'TEACHER';
+
+/** 学生按名称搜索到的班级条目。 */
+export interface ClassSearchItem {
+  id: string;
+  name: string;
+  teacherName: string;
+  /** 成员总数（含占位），后端 Long 序列化为字符串 */
+  memberCount: string;
+  /** 已加入人数，后端 Long 序列化为字符串 */
+  joinedCount: string;
+  joinStatus: ClassJoinStatus;
+  createdAt?: string;
+}
+
+/** 入班申请：status 0 待处理、1 已同意、2 已拒绝。 */
+export interface JoinRequest {
+  id: string;
+  classId: string;
+  className?: string | null;
+  userId?: string | null;
+  displayName: string;
+  phone?: string | null;
+  nickname?: string | null;
+  status: number;
+  createdAt?: string;
+  reviewedAt?: string | null;
+}
+
+export interface JoinApplyRequest {
+  classId: string;
+  displayName: string;
+}
+
 export interface ClassDetail extends ClassSummary {
   teachers: ClassTeacher[];
   members: ClassMember[];
+  /** 待处理的入班申请（仅老师详情返回） */
+  joinRequests?: JoinRequest[];
   /** 后端 Long 序列化为字符串 */
   assignmentCount: string;
   pendingCount: string;

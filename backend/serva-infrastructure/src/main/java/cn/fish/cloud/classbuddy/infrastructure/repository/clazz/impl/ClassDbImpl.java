@@ -67,6 +67,18 @@ public class ClassDbImpl implements ClassDb {
     }
 
     @Override
+    public List<ClassEntity> searchByName(String keyword, int limit) {
+        if (keyword == null || keyword.isBlank() || limit <= 0) {
+            return List.of();
+        }
+        return classMapper.selectList(Wrappers.<ClassEntity>lambdaQuery()
+                .like(ClassEntity::getName, keyword.trim())
+                .orderByDesc(ClassEntity::getCreatedAt)
+                .orderByDesc(ClassEntity::getId)
+                .last("LIMIT " + limit));
+    }
+
+    @Override
     public ClassEntity queryByInviteCode(String inviteCode) {
         return classMapper.selectOne(Wrappers.<ClassEntity>lambdaQuery()
                 .eq(ClassEntity::getInviteCode, inviteCode)

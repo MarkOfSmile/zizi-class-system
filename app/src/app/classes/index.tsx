@@ -80,7 +80,7 @@ export default function StudentClassesScreen() {
             <View style={styles.empty}>
               <EmptyState
                 title="还没有加入班级"
-                description="向老师索取邀请码，输入后就能看到班级作业。"
+                description="向老师索取邀请码，或搜索班级申请加入，加入后就能看到班级作业。"
                 actionLabel="加入班级"
                 onAction={() => router.push('/classes/join')}
                 icon="users"

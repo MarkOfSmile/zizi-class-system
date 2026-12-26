@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS cs_assignment_recording;
 DROP TABLE IF EXISTS cs_assignment_section;
 DROP TABLE IF EXISTS cs_assignment_class;
 DROP TABLE IF EXISTS cs_assignment;
+DROP TABLE IF EXISTS cs_class_join_request;
 DROP TABLE IF EXISTS cs_class_member;
 DROP TABLE IF EXISTS cs_class_teacher;
 DROP TABLE IF EXISTS cs_class;
@@ -169,6 +170,24 @@ CREATE TABLE cs_class_member
 
 CREATE INDEX idx_cs_class_member_class ON cs_class_member (class_id, joined);
 CREATE INDEX idx_cs_class_member_user ON cs_class_member (user_id);
+
+CREATE TABLE cs_class_join_request
+(
+    id           BIGINT PRIMARY KEY,
+    class_id     BIGINT      NOT NULL,
+    user_id      BIGINT      NOT NULL,
+    display_name VARCHAR(20) NOT NULL,
+    status       SMALLINT    NOT NULL DEFAULT 0,
+    reviewed_by  BIGINT,
+    reviewed_at  TIMESTAMP,
+    created_at   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted      SMALLINT    NOT NULL DEFAULT 0
+);
+
+CREATE INDEX uk_cs_class_join_request_pending ON cs_class_join_request (class_id, user_id, status);
+CREATE INDEX idx_cs_class_join_request_class ON cs_class_join_request (class_id, status, created_at);
+CREATE INDEX idx_cs_class_join_request_user ON cs_class_join_request (user_id, status, created_at);
 
 -- ---------------------------------------------------------------------------
 -- REQ-004 用户使用：H2 不支持部分唯一索引，使用普通索引

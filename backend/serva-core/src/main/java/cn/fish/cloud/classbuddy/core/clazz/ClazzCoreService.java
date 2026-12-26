@@ -3,9 +3,12 @@ package cn.fish.cloud.classbuddy.core.clazz;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSearchItemDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
+import cn.fish.cloud.classbuddy.core.clazz.entity.JoinApplyCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.JoinRequestDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinPreviewDTO;
 
 import java.util.List;
@@ -142,4 +145,50 @@ public interface ClazzCoreService {
      * @return 加入结果
      */
     JoinClassResultDTO join(Long userId, JoinClassCommand command);
+
+    /**
+     * 学生按班级名称搜索可申请加入的班级。
+     *
+     * @param userId  学生用户 id
+     * @param keyword 班级名称关键字
+     * @return 搜索结果列表（最多 20 条）
+     */
+    List<ClassSearchItemDTO> searchForStudent(Long userId, String keyword);
+
+    /**
+     * 查询学生待老师审批的入班申请。
+     *
+     * @param userId 学生用户 id
+     * @return 待处理申请列表
+     */
+    List<JoinRequestDTO> listPendingJoinRequestsForStudent(Long userId);
+
+    /**
+     * 学生提交入班申请，等待老师审批。
+     *
+     * @param userId  学生用户 id
+     * @param command 申请命令
+     * @return 新建的待处理申请
+     */
+    JoinRequestDTO applyJoin(Long userId, JoinApplyCommand command);
+
+    /**
+     * 老师同意入班申请，将申请人加入班级。
+     *
+     * @param teacherId 操作老师用户 id（须为班级创建者）
+     * @param classId   班级 id
+     * @param requestId 申请 id
+     * @return 已同意的申请
+     */
+    JoinRequestDTO approveJoinRequest(Long teacherId, Long classId, Long requestId);
+
+    /**
+     * 老师拒绝入班申请。
+     *
+     * @param teacherId 操作老师用户 id（须为班级创建者）
+     * @param classId   班级 id
+     * @param requestId 申请 id
+     * @return 已拒绝的申请
+     */
+    JoinRequestDTO rejectJoinRequest(Long teacherId, Long classId, Long requestId);
 }

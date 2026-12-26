@@ -6,11 +6,14 @@ import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSearchItemDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTeacherDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.JoinApplyCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinPreviewDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.JoinRequestDTO;
 import cn.fish.cloud.classbuddy.core.clazz.support.ClassConverter;
 import cn.fish.cloud.classbuddy.core.clazz.support.NameSortSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
@@ -21,9 +24,11 @@ import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentW
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentWeekSummaryDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.AssignmentWeekSummaryEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassJoinRequestDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassJoinRequestEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTeacherEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
@@ -38,10 +43,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -77,7 +85,21 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
 
     private static final int INVITE_CODE_MAX_ATTEMPTS = 20;
 
+    /** 入班申请状态：待处理 */
+    private static final int JOIN_REQUEST_PENDING = 0;
+
+    /** 入班申请状态：已同意 */
+    private static final int JOIN_REQUEST_APPROVED = 1;
+
+    /** 入班申请状态：已拒绝 */
+    private static final int JOIN_REQUEST_REJECTED = 2;
+
+    /** 学生搜索班级最大返回条数 */
+    private static final int SEARCH_LIMIT = 20;
+
     private final ClassDb classDb;
+
+    private final ClassJoinRequestDb classJoinRequestDb;
 
     private final ClassMemberDb classMemberDb;
 
@@ -135,6 +157,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 .map(member -> toMemberWithPending(member, classId))
                 .toList();
         detail.setMembers(new ArrayList<>(members));
+        detail.setJoinRequests(pendingJoinRequestsForClass(classId, entity.getName()));
         return detail;
     }
 
@@ -192,6 +215,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             ClassEntity entity = requireOwnedClass(teacherId, classId);
             classMemberDb.removeByClass(classId);
             classTeacherDb.removeByClass(classId);
+            classJoinRequestDb.removeByClass(classId);
             assignmentClassDb.removeByClass(classId);
             for (AssignmentWeekSummaryEntity summary : assignmentWeekSummaryDb.queryByClass(classId)) {
                 assignmentWeekRowDb.removeBySummary(summary.getId());
@@ -384,11 +408,124 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 throw ClassErrorCode.ALREADY_IN_CLASS.toException();
             }
         }
+        classJoinRequestDb.removePendingByClassAndUser(entity.getId(), userId);
         JoinClassResultDTO result = new JoinClassResultDTO();
         result.setClassId(entity.getId());
         result.setClassName(entity.getName());
         result.setMember(ClassConverter.toMember(member));
         return result;
+    }
+
+    @Override
+    public List<ClassSearchItemDTO> searchForStudent(Long userId, String keyword) {
+        String normalized = keyword == null ? "" : keyword.trim();
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+        List<ClassEntity> classes = classDb.searchByName(normalized, SEARCH_LIMIT);
+        if (classes.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, UserEntity> teachers = queryUsers(classes.stream()
+                .map(ClassEntity::getTeacherId)
+                .toList());
+        Set<Long> joinedClassIds = new HashSet<>();
+        for (ClassMemberEntity member : classMemberDb.queryJoinedByUser(userId)) {
+            joinedClassIds.add(member.getClassId());
+        }
+        Set<Long> pendingClassIds = new HashSet<>();
+        for (ClassJoinRequestEntity request : classJoinRequestDb.queryPendingByUser(userId)) {
+            pendingClassIds.add(request.getClassId());
+        }
+        Set<Long> coTeacherClassIds = new HashSet<>();
+        for (ClassTeacherEntity relation : classTeacherDb.queryByUser(userId)) {
+            coTeacherClassIds.add(relation.getClassId());
+        }
+        List<ClassSearchItemDTO> result = new ArrayList<>(classes.size());
+        for (ClassEntity entity : classes) {
+            ClassSearchItemDTO item = new ClassSearchItemDTO();
+            item.setId(entity.getId());
+            item.setName(entity.getName());
+            item.setTeacherName(teacherDisplayName(teachers.get(entity.getTeacherId())));
+            fillSearchCounts(item, entity.getId());
+            item.setJoinStatus(resolveJoinStatus(userId, entity, joinedClassIds, pendingClassIds,
+                    coTeacherClassIds));
+            item.setCreatedAt(entity.getCreatedAt());
+            result.add(item);
+        }
+        return result;
+    }
+
+    @Override
+    public List<JoinRequestDTO> listPendingJoinRequestsForStudent(Long userId) {
+        List<ClassJoinRequestEntity> requests = classJoinRequestDb.queryPendingByUser(userId);
+        if (requests.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, ClassEntity> classes = new HashMap<>();
+        for (ClassEntity entity : classDb.queryByIds(requests.stream()
+                .map(ClassJoinRequestEntity::getClassId)
+                .distinct()
+                .toList())) {
+            classes.put(entity.getId(), entity);
+        }
+        List<JoinRequestDTO> result = new ArrayList<>();
+        for (ClassJoinRequestEntity request : requests) {
+            ClassEntity entity = classes.get(request.getClassId());
+            if (entity != null) {
+                result.add(toJoinRequestDTO(request, null, entity.getName()));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public JoinRequestDTO applyJoin(Long userId, JoinApplyCommand command) {
+        JoinApplyCommand body = command == null ? new JoinApplyCommand() : command;
+        ClassEntity entity = body.getClassId() == null ? null : classDb.queryById(body.getClassId());
+        if (entity == null) {
+            throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+        }
+        if (userId != null && (userId.equals(entity.getTeacherId())
+                || classTeacherDb.queryByClassAndUser(entity.getId(), userId) != null
+                || classMemberDb.queryByClassAndUser(entity.getId(), userId) != null)) {
+            throw ClassErrorCode.ALREADY_IN_CLASS.toException();
+        }
+        String name = normalizeMemberName(body.getDisplayName());
+        if (classJoinRequestDb.queryPendingByClassAndUser(entity.getId(), userId) != null) {
+            throw ClassErrorCode.JOIN_REQUEST_EXISTS.toException();
+        }
+        if (classMemberDb.countByClass(entity.getId()) >= MEMBER_LIMIT) {
+            throw ClassErrorCode.MEMBER_LIMIT_REACHED.toException();
+        }
+        ClassJoinRequestEntity request = new ClassJoinRequestEntity();
+        request.setClassId(entity.getId());
+        request.setUserId(userId);
+        request.setDisplayName(name);
+        request.setStatus(JOIN_REQUEST_PENDING);
+        try {
+            classJoinRequestDb.add(request);
+        }
+        catch (DuplicateKeyException e) {
+            throw ClassErrorCode.JOIN_REQUEST_EXISTS.toException();
+        }
+        return toJoinRequestDTO(request, null, entity.getName());
+    }
+
+    @Override
+    public JoinRequestDTO approveJoinRequest(Long teacherId, Long classId, Long requestId) {
+        return transactionTemplate.execute(status -> doApproveJoinRequest(teacherId, classId, requestId));
+    }
+
+    @Override
+    public JoinRequestDTO rejectJoinRequest(Long teacherId, Long classId, Long requestId) {
+        ClassEntity entity = requireOwnedClass(teacherId, classId);
+        ClassJoinRequestEntity request = requirePendingJoinRequest(classId, requestId);
+        request.setStatus(JOIN_REQUEST_REJECTED);
+        request.setReviewedBy(teacherId);
+        request.setReviewedAt(LocalDateTime.now());
+        classJoinRequestDb.update(request);
+        return toJoinRequestDTO(request, null, entity.getName());
     }
 
     private ClassEntity requireOwnedClass(Long teacherId, Long classId) {
@@ -485,10 +622,142 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         catch (DuplicateKeyException e) {
             throw ClassErrorCode.USER_ALREADY_IN_CLASS.toException();
         }
+        classJoinRequestDb.removePendingByClassAndUser(entity.getId(), target.getId());
         ClassMemberAddResultDTO result = new ClassMemberAddResultDTO();
         result.setType("student");
         result.setMember(ClassConverter.toMember(member));
         return result;
+    }
+
+    private JoinRequestDTO doApproveJoinRequest(Long teacherId, Long classId, Long requestId) {
+        ClassEntity entity = requireOwnedClass(teacherId, classId);
+        ClassJoinRequestEntity request = requirePendingJoinRequest(classId, requestId);
+        Long userId = request.getUserId();
+        UserEntity applicant = userId == null ? null : userDb.queryById(userId);
+        if (applicant == null) {
+            throw ExampleErrorCode.USER_NOT_FOUND.toException();
+        }
+        if (userId.equals(entity.getTeacherId())
+                || classTeacherDb.queryByClassAndUser(classId, userId) != null
+                || classMemberDb.queryByClassAndUser(classId, userId) != null) {
+            throw ClassErrorCode.ALREADY_IN_CLASS.toException();
+        }
+        if (classMemberDb.countByClass(classId) >= MEMBER_LIMIT) {
+            throw ClassErrorCode.MEMBER_LIMIT_REACHED.toException();
+        }
+        LocalDateTime now = LocalDateTime.now();
+        ClassMemberEntity member = new ClassMemberEntity();
+        member.setClassId(classId);
+        member.setUserId(userId);
+        member.setDisplayName(request.getDisplayName());
+        member.setNameSort(NameSortSupport.sortKey(request.getDisplayName()));
+        member.setJoined(1);
+        member.setJoinedAt(now);
+        try {
+            classMemberDb.add(member);
+        }
+        catch (DuplicateKeyException e) {
+            throw ClassErrorCode.ALREADY_IN_CLASS.toException();
+        }
+        request.setStatus(JOIN_REQUEST_APPROVED);
+        request.setReviewedBy(teacherId);
+        request.setReviewedAt(now);
+        classJoinRequestDb.update(request);
+        return toJoinRequestDTO(request, applicant, entity.getName());
+    }
+
+    private ClassJoinRequestEntity requirePendingJoinRequest(Long classId, Long requestId) {
+        ClassJoinRequestEntity request = requestId == null ? null : classJoinRequestDb.queryById(requestId);
+        if (request == null || !classId.equals(request.getClassId())
+                || request.getStatus() == null || request.getStatus() != JOIN_REQUEST_PENDING) {
+            throw ClassErrorCode.JOIN_REQUEST_NOT_FOUND.toException();
+        }
+        return request;
+    }
+
+    private List<JoinRequestDTO> pendingJoinRequestsForClass(Long classId, String className) {
+        List<ClassJoinRequestEntity> requests = classJoinRequestDb.queryPendingByClass(classId);
+        if (requests.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, UserEntity> users = queryUsers(requests.stream()
+                .map(ClassJoinRequestEntity::getUserId)
+                .toList());
+        List<JoinRequestDTO> result = new ArrayList<>(requests.size());
+        for (ClassJoinRequestEntity request : requests) {
+            result.add(toJoinRequestDTO(request, users.get(request.getUserId()), className));
+        }
+        return result;
+    }
+
+    private Map<Long, UserEntity> queryUsers(List<Long> userIds) {
+        Map<Long, UserEntity> result = new HashMap<>();
+        if (userIds == null || userIds.isEmpty()) {
+            return result;
+        }
+        List<Long> distinctIds = userIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return result;
+        }
+        for (UserEntity user : userDb.queryByIds(distinctIds)) {
+            result.put(user.getId(), user);
+        }
+        return result;
+    }
+
+    private void fillSearchCounts(ClassSearchItemDTO item, Long classId) {
+        List<ClassMemberEntity> members = classMemberDb.queryByClass(classId);
+        item.setMemberCount(members.size());
+        item.setJoinedCount(members.stream()
+                .filter(member -> member.getJoined() != null && member.getJoined() == 1)
+                .count());
+    }
+
+    private static String resolveJoinStatus(Long userId, ClassEntity entity, Set<Long> joinedClassIds,
+                                            Set<Long> pendingClassIds, Set<Long> coTeacherClassIds) {
+        if ((userId != null && userId.equals(entity.getTeacherId()))
+                || coTeacherClassIds.contains(entity.getId())) {
+            return "TEACHER";
+        }
+        if (joinedClassIds.contains(entity.getId())) {
+            return "JOINED";
+        }
+        if (pendingClassIds.contains(entity.getId())) {
+            return "PENDING";
+        }
+        return "NONE";
+    }
+
+    private static String teacherDisplayName(UserEntity user) {
+        if (user == null) {
+            return "老师";
+        }
+        String nickname = user.getNickname() == null ? "" : user.getNickname().trim();
+        if (!nickname.isEmpty()) {
+            return nickname;
+        }
+        return user.getPhone() == null ? "老师" : user.getPhone();
+    }
+
+    private static JoinRequestDTO toJoinRequestDTO(ClassJoinRequestEntity entity, UserEntity user,
+                                                   String className) {
+        JoinRequestDTO dto = new JoinRequestDTO();
+        dto.setId(entity.getId());
+        dto.setClassId(entity.getClassId());
+        dto.setClassName(className);
+        dto.setUserId(entity.getUserId());
+        dto.setDisplayName(entity.getDisplayName());
+        if (user != null) {
+            dto.setPhone(user.getPhone());
+            dto.setNickname(user.getNickname());
+        }
+        dto.setStatus(entity.getStatus() == null ? JOIN_REQUEST_PENDING : entity.getStatus());
+        dto.setCreatedAt(entity.getCreatedAt());
+        dto.setReviewedAt(entity.getReviewedAt());
+        return dto;
     }
 
     private List<ClassTeacherDTO> teachersOf(ClassEntity entity) {

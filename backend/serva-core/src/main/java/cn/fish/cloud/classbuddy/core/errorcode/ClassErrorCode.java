@@ -24,7 +24,9 @@ public enum ClassErrorCode implements ErrorCode {
     TEACHER_ALREADY_IN_CLASS("14012", "该教师已在班级中"),
     TEACHER_LIMIT_REACHED("14013", "班级教师数量已达上限"),
     USER_ALREADY_IN_CLASS("14014", "该用户已在班级中"),
-    TEACHER_NOT_FOUND("14015", "班级教师不存在");
+    TEACHER_NOT_FOUND("14015", "班级教师不存在"),
+    JOIN_REQUEST_EXISTS("14016", "已提交申请，请等待老师同意"),
+    JOIN_REQUEST_NOT_FOUND("14017", "入班申请不存在或已处理");
 
     private final String code;
 

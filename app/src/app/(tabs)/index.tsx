@@ -174,7 +174,7 @@ export default function HomeScreen() {
                 description={
                   profile?.teacher === true
                     ? '先在班级管理里创建或加入一个班级。'
-                    : '向老师要邀请码，加入后就能看到班级作业。'
+                    : '向老师要邀请码，或搜索班级申请加入，加入后就能看到班级作业。'
                 }
                 actionLabel={profile?.teacher === true ? '去班级管理' : '加入班级'}
                 onAction={openClassEntry}

@@ -20,6 +20,9 @@ public class ClassDetailDTO extends ClassSummaryDTO {
     /** 学生名单（含待加入占位），按姓名排序键升序 */
     private List<ClassMemberDTO> members = new ArrayList<>();
 
+    /** 待处理入班申请，按申请时间升序 */
+    private List<JoinRequestDTO> joinRequests = new ArrayList<>();
+
     /** 本班目标作业数 */
     private long assignmentCount;
 
