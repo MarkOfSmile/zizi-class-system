@@ -7,6 +7,7 @@ import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.impl.OperationsCoreServiceImpl;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
@@ -88,6 +89,7 @@ class OperationsCoreServiceImplTest {
     @Test
     void shouldListUsersWithTrimmedKeyword() {
         UserAdminRow row = userRow(true, false, 0L, 2L);
+        row.setMemberNames("张同学");
         when(userDb.queryAdminPage("张", 1, 20)).thenReturn(PageData.of(List.of(row), 1, 20, 1));
 
         PageData<ManagedUserDTO> page = operationsCoreService.listUsers(" 张 ", 1, 20);
@@ -96,7 +98,32 @@ class OperationsCoreServiceImplTest {
         assertEquals("13800138000", page.getRecords().get(0).getPhone());
         assertTrue(page.getRecords().get(0).isAdmin());
         assertFalse(page.getRecords().get(0).isTeacher());
+        assertEquals("张同学", page.getRecords().get(0).getMemberNames());
         assertEquals(2L, page.getRecords().get(0).getStudentClassCount());
+    }
+
+    @Test
+    void shouldReturnUserDetailWithClassNames() {
+        when(userDb.queryAdminById(USER_ID)).thenReturn(userRow(false, true, 1L, 2L));
+        when(classDb.queryStudentClassNames(USER_ID)).thenReturn(List.of("三年级一班", "四年级二班"));
+        when(classDb.queryTeacherClassNames(USER_ID)).thenReturn(List.of("五年级一班"));
+
+        ManagedUserDetailDTO detail = operationsCoreService.userDetail(USER_ID);
+
+        assertEquals("13800138000", detail.getPhone());
+        assertTrue(detail.isTeacher());
+        assertEquals(List.of("三年级一班", "四年级二班"), detail.getStudentClassNames());
+        assertEquals(List.of("五年级一班"), detail.getTeacherClassNames());
+    }
+
+    @Test
+    void shouldRejectMissingUserDetail() {
+        when(userDb.queryAdminById(USER_ID)).thenReturn(null);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> operationsCoreService.userDetail(USER_ID));
+
+        assertEquals("11002", exception.getCode());
     }
 
     @Test

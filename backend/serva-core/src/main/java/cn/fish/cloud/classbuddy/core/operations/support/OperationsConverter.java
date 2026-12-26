@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassAdminRow;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserAdminRow;
@@ -34,11 +35,41 @@ public final class OperationsConverter {
         dto.setId(row.getId());
         dto.setPhone(row.getPhone());
         dto.setNickname(row.getNickname());
+        dto.setMemberNames(row.getMemberNames());
         dto.setAdmin(isSet(row.getIsAdmin()));
         dto.setTeacher(isSet(row.getIsTeacher()));
         dto.setTeacherClassCount(row.getTeacherClassCount() == null ? 0 : row.getTeacherClassCount());
         dto.setStudentClassCount(row.getStudentClassCount() == null ? 0 : row.getStudentClassCount());
         dto.setCreatedAt(row.getCreatedAt());
+        return dto;
+    }
+
+    /**
+     * 用户业务对象与班级名称列表转详情业务对象。
+     *
+     * @param base              用户业务对象
+     * @param studentClassNames 所在班级名称
+     * @param teacherClassNames 任教班级名称
+     * @return 管理端用户详情；入参为空时返回 null
+     */
+    public static ManagedUserDetailDTO toManagedUserDetail(ManagedUserDTO base,
+                                                           List<String> studentClassNames,
+                                                           List<String> teacherClassNames) {
+        if (base == null) {
+            return null;
+        }
+        ManagedUserDetailDTO dto = new ManagedUserDetailDTO();
+        dto.setId(base.getId());
+        dto.setPhone(base.getPhone());
+        dto.setNickname(base.getNickname());
+        dto.setMemberNames(base.getMemberNames());
+        dto.setAdmin(base.isAdmin());
+        dto.setTeacher(base.isTeacher());
+        dto.setTeacherClassCount(base.getTeacherClassCount());
+        dto.setStudentClassCount(base.getStudentClassCount());
+        dto.setCreatedAt(base.getCreatedAt());
+        dto.setStudentClassNames(studentClassNames == null ? List.of() : List.copyOf(studentClassNames));
+        dto.setTeacherClassNames(teacherClassNames == null ? List.of() : List.copyOf(teacherClassNames));
         return dto;
     }
 

@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webadmin.common.WebAdminGuard;
 import cn.fish.cloud.classbuddy.webadmin.user.converter.WebAdminUserConverter;
 import cn.fish.cloud.classbuddy.webadmin.user.entity.WebAdminTeacherRequest;
+import cn.fish.cloud.classbuddy.webadmin.user.entity.WebAdminUserDetailResponse;
 import cn.fish.cloud.classbuddy.webadmin.user.entity.WebAdminUserResponse;
 import cn.fish.cloud.classbuddy.core.operations.OperationsCoreService;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,18 @@ public class WebAdminUserController extends BaseController {
         webAdminGuard.requireAdmin();
         return resultPage(operationsCoreService.listUsers(keyword, pageNum, pageSize)
                 .map(WebAdminUserConverter::toResponse));
+    }
+
+    /**
+     * 用户详情：基础信息、所在班级名称与任教班级名称。
+     *
+     * @param id 用户 id
+     * @return 用户详情
+     */
+    @GetMapping("/{id}")
+    public ResponseResult<WebAdminUserDetailResponse> detail(@PathVariable Long id) {
+        webAdminGuard.requireAdmin();
+        return result(WebAdminUserConverter.toDetailResponse(operationsCoreService.userDetail(id)));
     }
 
     /**

@@ -19,7 +19,7 @@ affected_modules: [backend, admin-web]
 
 - 固定单一账号登录，独立 `web-admin` 令牌；
 - 课本资源：课本列表/新建/编辑/删除；课文与句子编辑；示范音频直传上传/替换、签名直链预览、整篇与逐句试听、毫秒级时间轴；
-- 用户管理：分页搜索、查看角色与班级数、设置/取消教师标记、删除用户；手机号首次登录注册为学生，升级教师只能由管理端操作；
+- 用户管理：分页搜索、查看角色、成员姓名与班级数、查看用户详情（所在班级名称与任教班级名称）、设置/取消教师标记、删除用户；手机号首次登录注册为学生，升级教师只能由管理端操作；
 - 班级管理：全部老师班级的分页搜索、详情、改名、重新生成邀请码、删除；
 - 后端 `serva-web-admin` 模块与前端 `admin-web/` 工程；
 - 交付流程正式纳入 `admin-web` 端（`dev-web` 技能、G2W 门禁、浏览器联调）。
@@ -97,7 +97,9 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 
 | 对象 | 位置 | 关键字段 |
 |---|---|---|
-| `UserAdminRow` | infrastructure | `id`、`phone`、`nickname`、`isAdmin`、`isTeacher`、`teacherClassCount`、`studentClassCount`、`createdAt` |
+| `UserAdminRow` | infrastructure | `id`、`phone`、`nickname`、`memberNames`、`isAdmin`、`isTeacher`、`teacherClassCount`、`studentClassCount`、`createdAt` |
+| `ManagedUserDetailDTO` | core/operations | 同 `ManagedUserDTO` + `studentClassNames`、`teacherClassNames` |
+| `WebAdminUserDetailResponse` | serva-web-admin | 同 `WebAdminUserResponse` + `studentClassNames`、`teacherClassNames` |
 | `ClassAdminRow` | infrastructure | `id`、`name`、`teacherId`、`teacherPhone`、`teacherNickname`、`inviteCode`、`memberCount`、`joinedCount`、`createdAt` |
 | `ManagedUserDTO` | core/operations | 同 `UserAdminRow`，布尔化 `admin`/`teacher` |
 | `ManagedClassDTO` | core/operations | 同 `ClassAdminRow` |
@@ -110,6 +112,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 统计口径：
 
 - `teacherClassCount`：用户创建或协作的未删除班级数（`cs_class.teacher_id=用户` 或 `cs_class_teacher` 中存在有效关系）；
+- `memberNames`：`cs_class_member` 中 `user_id=用户`、`joined=1` 且 `deleted=0` 的 `display_name` 去重后以顿号分隔，无记录为 null；
 - `studentClassCount`：`cs_class_member` 中 `user_id=用户`、`joined=1` 且 `deleted=0` 的数量；
 - `memberCount`：班级未删除成员数（含占位）；
 - `joinedCount`：班级 `joined=1` 且未删除成员数。
@@ -123,11 +126,12 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 规则 | 说明 |
 |---|---|
 | 分页 | `pageNum≥1`、`1≤pageSize≤100`，非法返回 11008 |
-| 搜索 | 手机号/昵称模糊匹配；关键字为空不过滤 |
+| 搜索 | 手机号/昵称/班级成员姓名（`display_name`）模糊匹配；关键字为空不过滤 |
 | 列表范围 | 排除 `deleted=1`；管理员标记只读；教师标记可写 |
 | 设置教师 | 任意未删除用户可设为老师 |
 | 取消教师 | 创建或协作的未删除班级数 > 0 时返回 11007，标记不变 |
 | 删除用户 | 创建或协作的未删除班级数 > 0 时返回 11007；否则逻辑删除用户、班级成员关系与协作教师关系 |
+| 用户详情 | 按用户 id 返回基础信息、所在班级名称（已加入且未删除）与任教班级名称（创建或协作且未删除）；用户不存在或已删除返回 11002 |
 | 历史数据 | 删除用户不级联物理删除朗读记录、作业结果、历史周汇总快照 |
 | 停用登录 | 已删除手机号再次手机号登录返回 11006「账号已停用」，不自动注册；不提供恢复入口 |
 
@@ -208,6 +212,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | GET | `/api/v1/web-admin/users?keyword=&pageNum=&pageSize=` | 用户分页列表 |
+| GET | `/api/v1/web-admin/users/{id}` | 用户详情 + 所在班级名称 + 任教班级名称 |
 | PUT | `/api/v1/web-admin/users/{id}/teacher` | 设置/取消教师标记，入参 `{teacher:boolean}`；取消且有班级返回 11007 |
 | DELETE | `/api/v1/web-admin/users/{id}` | 删除用户；有班级返回 11007 |
 
@@ -295,7 +300,8 @@ flowchart TD
 ## 9. 数据模型与查询
 
 - 无表/列/索引新增；使用 `cs_user`、`cs_class`、`cs_class_member`、`cs_textbook`、`cs_lesson`、`cs_lesson_sentence`。
-- 用户管理分页：一次查询带出用户字段与两个子查询统计；关键字为空时用 `CAST(? AS VARCHAR) IS NULL` 提供类型上下文，兼容 PostgreSQL。
+- 用户管理分页：一次查询带出用户字段、`memberNames` 聚合（`STRING_AGG(DISTINCT display_name, '、')`）与两个子查询统计；关键字为空时用 `CAST(? AS VARCHAR) IS NULL` 提供类型上下文，兼容 PostgreSQL。
+- 用户详情：基础字段复用 `selectAdminById`；所在班级名称按 `cs_class_member`（`joined=1`、未删除）关联未删除 `cs_class` 查询，任教班级名称按 `cs_class.teacher_id` 或有效 `cs_class_teacher` 查询未删除班级，均按班级创建时间倒序。
 - 班级管理分页：`cs_class` join `cs_user`（老师未删除），带出老师手机号/昵称与成员统计。
 - 用户删除：`UserDb.remove` 逻辑删除用户；`ClassMemberDb.removeByUserId` 逻辑删除成员关系；均在 `TransactionTemplate` 中执行。
 - 班级管理写操作：先按 `classId` 查班级取实际 `teacherId`，再调用既有 `ClazzCoreService`，不新增绕过归属校验的 core 方法。
@@ -329,7 +335,7 @@ flowchart TD
 | `/textbooks/:textbookId/lessons/new` | 新建课文 | 正文自动切句、句子编辑、保存 |
 | `/lessons/:id` | 编辑课文 | 句子改字、合并下一句、拆分、重新切句、保存/删除 |
 | `/lessons/:id/audio` | 示范音频 | 三步直传/替换、签名直链整篇与逐句试听、毫秒微调、保存时间轴 |
-| `/users` | 用户管理 | 搜索、分页、角色标签、教师开关、删除 |
+| `/users` | 用户管理 | 搜索、分页、角色标签、成员姓名、教师开关、删除、详情抽屉（所在班级名称与任教班级名称） |
 | `/classes` | 班级管理 | 搜索、分页、邀请码复制、查看/改名/删除 |
 | `/classes/:id` | 班级详情 | 老师/邀请码/成员、改名、重生成邀请码、删除 |
 
@@ -349,6 +355,7 @@ admin-web/
 - 状态：会话 Context + 页面局部状态，无全局状态库；
 - 表格加载/空态/错误态使用 AntD `Table.loading` / `Empty` / `Alert` 重试；
 - 删除、替换音频、重生成邀请码均 `Modal.confirm` 二次确认，文案写明影响；
+- 用户详情使用 `Drawer` 展示基础信息与所在/任教班级标签，打开时按用户 id 拉取详情，加载失败提供重试；
 - 课本/课文表单使用 Modal + Form；Modal 使用 `forceRender` 保证 `setFieldsValue` 在打开前生效；
 - 正文切句、合并、拆分、时间轴校验、音频格式/大小校验移植自 APP 纯函数，规则一致；
 - 音频预览先请求 `GET /lessons/{id}/audio` 取签名直链，把 `url` 交给 `<audio>` 播放；直链过期或媒体加载失败时重新申请一次；逐句试听用 `currentTime` + `timeupdate` 在 `endMs` 停止；

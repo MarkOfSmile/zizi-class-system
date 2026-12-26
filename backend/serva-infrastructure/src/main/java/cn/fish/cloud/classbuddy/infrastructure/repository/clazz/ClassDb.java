@@ -43,6 +43,22 @@ public interface ClassDb {
     long countByTeacher(Long teacherId);
 
     /**
+     * 查询用户已加入（joined=1）的未删除班级名称。
+     *
+     * @param userId 用户 id
+     * @return 班级名称列表（创建时间倒序）
+     */
+    List<String> queryStudentClassNames(Long userId);
+
+    /**
+     * 查询用户任教（创建或协作）的未删除班级名称。
+     *
+     * @param userId 用户 id
+     * @return 班级名称列表（创建时间倒序）
+     */
+    List<String> queryTeacherClassNames(Long userId);
+
+    /**
      * 按老师与名称查询未删除班级。
      *
      * @param teacherId 老师用户 id

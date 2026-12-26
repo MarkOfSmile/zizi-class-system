@@ -49,6 +49,16 @@ public class ClassDbImpl implements ClassDb {
     }
 
     @Override
+    public List<String> queryStudentClassNames(Long userId) {
+        return userId == null ? List.of() : classMapper.selectStudentClassNames(userId);
+    }
+
+    @Override
+    public List<String> queryTeacherClassNames(Long userId) {
+        return userId == null ? List.of() : classMapper.selectTeacherClassNames(userId);
+    }
+
+    @Override
     public ClassEntity queryByTeacherAndName(Long teacherId, String name) {
         return classMapper.selectOne(Wrappers.<ClassEntity>lambdaQuery()
                 .eq(ClassEntity::getTeacherId, teacherId)

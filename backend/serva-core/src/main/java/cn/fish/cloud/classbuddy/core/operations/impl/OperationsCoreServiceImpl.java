@@ -11,6 +11,7 @@ import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.support.OperationsConverter;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
@@ -59,6 +60,14 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
         validatePage(pageNum, pageSize);
         return userDb.queryAdminPage(normalizeKeyword(keyword), pageNum, pageSize)
                 .map(OperationsConverter::toManagedUser);
+    }
+
+    @Override
+    public ManagedUserDetailDTO userDetail(Long userId) {
+        ManagedUserDTO user = requireManagedUser(userId);
+        return OperationsConverter.toManagedUserDetail(user,
+                classDb.queryStudentClassNames(userId),
+                classDb.queryTeacherClassNames(userId));
     }
 
     @Override

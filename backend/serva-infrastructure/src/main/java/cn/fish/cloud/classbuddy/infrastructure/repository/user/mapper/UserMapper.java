@@ -24,6 +24,9 @@ public interface UserMapper extends BaseMapper<UserEntity> {
      */
     @Select("""
             SELECT u.id, u.phone, u.nickname, u.is_admin, u.is_teacher, u.created_at,
+                   (SELECT STRING_AGG(DISTINCT m.display_name, '、')
+                      FROM cs_class_member m
+                     WHERE m.user_id = u.id AND m.joined = 1 AND m.deleted = 0) AS member_names,
                    (SELECT COUNT(*) FROM cs_class c
                      WHERE c.deleted = 0
                        AND (c.teacher_id = u.id
@@ -36,7 +39,10 @@ public interface UserMapper extends BaseMapper<UserEntity> {
             WHERE u.deleted = 0
               AND (CAST(#{keyword} AS VARCHAR) IS NULL
                    OR u.phone LIKE ('%' || #{keyword} || '%')
-                   OR u.nickname LIKE ('%' || #{keyword} || '%'))
+                   OR u.nickname LIKE ('%' || #{keyword} || '%')
+                   OR EXISTS (SELECT 1 FROM cs_class_member m
+                               WHERE m.user_id = u.id AND m.joined = 1 AND m.deleted = 0
+                                 AND m.display_name LIKE ('%' || #{keyword} || '%')))
             ORDER BY u.created_at DESC, u.id DESC
             """)
     IPage<UserAdminRow> selectAdminPage(Page<UserAdminRow> page, @Param("keyword") String keyword);
@@ -49,6 +55,9 @@ public interface UserMapper extends BaseMapper<UserEntity> {
      */
     @Select("""
             SELECT u.id, u.phone, u.nickname, u.is_admin, u.is_teacher, u.created_at,
+                   (SELECT STRING_AGG(DISTINCT m.display_name, '、')
+                      FROM cs_class_member m
+                     WHERE m.user_id = u.id AND m.joined = 1 AND m.deleted = 0) AS member_names,
                    (SELECT COUNT(*) FROM cs_class c
                      WHERE c.deleted = 0
                        AND (c.teacher_id = u.id

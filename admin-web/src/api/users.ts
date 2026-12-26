@@ -1,10 +1,14 @@
 import { queryString, request, requestPage } from './client';
-import type { AdminUser } from './types';
+import type { AdminUser, AdminUserDetail } from './types';
 
 export function listUsers(keyword: string, pageNum: number, pageSize: number) {
   return requestPage<AdminUser>(
     `/api/v1/web-admin/users${queryString({ keyword, pageNum, pageSize })}`,
   );
+}
+
+export function getUser(id: string): Promise<AdminUserDetail> {
+  return request<AdminUserDetail>(`/api/v1/web-admin/users/${id}`);
 }
 
 export function setUserTeacher(id: string, teacher: boolean): Promise<AdminUser> {

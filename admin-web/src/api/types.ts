@@ -34,11 +34,17 @@ export interface AdminUser {
   id: string;
   phone: string;
   nickname: string;
+  memberNames: string | null;
   admin: boolean;
   teacher: boolean;
   teacherClassCount: number;
   studentClassCount: number;
   createdAt: string;
+}
+
+export interface AdminUserDetail extends AdminUser {
+  studentClassNames: string[];
+  teacherClassNames: string[];
 }
 
 export interface AdminClass {

@@ -9,6 +9,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
+
 /**
  * 班级 Mapper。
  */
@@ -58,4 +60,37 @@ public interface ClassMapper extends BaseMapper<ClassEntity> {
             WHERE c.id = #{id} AND c.deleted = 0
             """)
     ClassAdminRow selectAdminById(@Param("id") Long id);
+
+    /**
+     * 查询用户已加入（joined=1）的未删除班级名称。
+     *
+     * @param userId 用户 id
+     * @return 班级名称列表（创建时间倒序）
+     */
+    @Select("""
+            SELECT c.name
+            FROM cs_class_member m
+            JOIN cs_class c ON c.id = m.class_id AND c.deleted = 0
+            WHERE m.user_id = #{userId} AND m.joined = 1 AND m.deleted = 0
+            ORDER BY c.created_at DESC, c.id DESC
+            """)
+    List<String> selectStudentClassNames(@Param("userId") Long userId);
+
+    /**
+     * 查询用户任教（创建或协作）的未删除班级名称。
+     *
+     * @param userId 用户 id
+     * @return 班级名称列表（创建时间倒序）
+     */
+    @Select("""
+            SELECT c.name
+            FROM cs_class c
+            WHERE c.deleted = 0
+              AND (c.teacher_id = #{userId}
+                   OR EXISTS (SELECT 1 FROM cs_class_teacher ct
+                               WHERE ct.class_id = c.id AND ct.user_id = #{userId}
+                                 AND ct.deleted = 0))
+            ORDER BY c.created_at DESC, c.id DESC
+            """)
+    List<String> selectTeacherClassNames(@Param("userId") Long userId);
 }

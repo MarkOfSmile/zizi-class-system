@@ -6,7 +6,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 用户管理分页投影：用户字段 + 任教/已加入班级数。
+ * 用户管理分页投影：用户字段 + 班级成员姓名 + 任教/已加入班级数。
  */
 @Getter
 @Setter
@@ -20,6 +20,9 @@ public class UserAdminRow {
 
     /** 昵称 */
     private String nickname;
+
+    /** 班级成员姓名（已加入班级，去重后顿号分隔） */
+    private String memberNames;
 
     /** 是否管理员：0 否，1 是 */
     private Integer isAdmin;

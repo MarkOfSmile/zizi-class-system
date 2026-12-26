@@ -115,6 +115,23 @@ class WebAdminApplicationTest {
                 + "&pageNum=1&pageSize=20", adminToken);
         long studentId = studentUsers.path("data").get(0).path("id").asLong();
         assertEquals(1, studentUsers.path("data").get(0).path("studentClassCount").asLong());
+        assertEquals("学生乙", studentUsers.path("data").get(0).path("memberNames").asText());
+        JsonNode usersByMemberName = getJson("/api/v1/web-admin/users?keyword=学生乙&pageNum=1&pageSize=20",
+                adminToken);
+        assertEquals(1, usersByMemberName.path("data").size());
+        assertEquals(studentPhone, usersByMemberName.path("data").get(0).path("phone").asText());
+
+        JsonNode teacherDetail = getJson("/api/v1/web-admin/users/" + teacherId, adminToken);
+        assertEquals("管理测试班", teacherDetail.path("data").path("teacherClassNames").get(0).asText());
+        assertEquals(1, teacherDetail.path("data").path("teacherClassNames").size());
+        assertEquals(0, teacherDetail.path("data").path("studentClassNames").size());
+        JsonNode coTeacherDetail = getJson("/api/v1/web-admin/users/" + coTeacherId, adminToken);
+        assertEquals("管理测试班", coTeacherDetail.path("data").path("teacherClassNames").get(0).asText());
+        JsonNode studentDetail = getJson("/api/v1/web-admin/users/" + studentId, adminToken);
+        assertEquals("管理测试班", studentDetail.path("data").path("studentClassNames").get(0).asText());
+        assertEquals(1, studentDetail.path("data").path("studentClassNames").size());
+        assertEquals(0, studentDetail.path("data").path("teacherClassNames").size());
+        expectCode(getJson("/api/v1/web-admin/users/999999", adminToken), "11002");
 
         expectCode(putJson("/api/v1/web-admin/users/" + teacherId + "/teacher", adminToken,
                 Map.of("teacher", false)), "11007");

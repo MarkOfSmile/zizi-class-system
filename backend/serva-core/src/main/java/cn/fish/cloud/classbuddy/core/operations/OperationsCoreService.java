@@ -4,6 +4,7 @@ import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
+import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
 
 /**
  * 管理端编排服务：跨用户/班级子域的分页查询与不可逆操作。
@@ -22,6 +23,14 @@ public interface OperationsCoreService {
      * @return 用户分页
      */
     PageData<ManagedUserDTO> listUsers(String keyword, long pageNum, long pageSize);
+
+    /**
+     * 用户详情：基础信息、所在班级名称与任教班级名称。
+     *
+     * @param userId 用户 id
+     * @return 用户详情
+     */
+    ManagedUserDetailDTO userDetail(Long userId);
 
     /**
      * 设置或取消教师标记。

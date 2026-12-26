@@ -21,6 +21,9 @@ public class ManagedUserDTO {
     /** 昵称 */
     private String nickname;
 
+    /** 班级成员姓名（已加入班级，去重后顿号分隔） */
+    private String memberNames;
+
     /** 是否管理员（只读） */
     private boolean admin;
 
