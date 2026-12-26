@@ -100,6 +100,39 @@ describe('getOrDownloadAudio', () => {
     expect(memoryFileSystem.hasFile(`${AUDIO_DIR}/v3.mp3`)).toBe(false);
   });
 
+  it('直链没有文件名时按签名 URL 的 response-content-type 选择扩展名', async () => {
+    succeedWith(10);
+    const link = jest.fn(async () => ({
+      url: 'https://cos.example.com/resource/abc?response-content-type=audio%2Fwav&sign=xyz',
+      size: 10,
+    }));
+
+    const result = await getOrDownloadAudio('signed', link);
+
+    expect(result.uri).toBe(`${AUDIO_DIR}/signed.wav`);
+    expect(memoryFileSystem.hasFile(`${AUDIO_DIR}/signed.wav`)).toBe(true);
+  });
+
+  it('旧版无扩展名缓存会被忽略并重新下载为可播放文件', async () => {
+    const brokenUri = `${AUDIO_DIR}/broken.audio`;
+    memoryFileSystem.setFile(brokenUri, 10);
+    const indexContent = JSON.stringify([{
+      audioVersion: 'broken',
+      fileUri: brokenUri,
+      size: 10,
+      lastUsedAt: 1,
+    }]);
+    memoryFileSystem.setFile(INDEX_URI, indexContent.length, indexContent);
+    succeedWith(10);
+    const link = linkFactory(10, 'broken.wav');
+
+    const result = await getOrDownloadAudio('broken', link);
+
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(memoryFileSystem.hasFile(brokenUri)).toBe(false);
+    expect(result.uri).toBe(`${AUDIO_DIR}/broken.wav`);
+  });
+
   it('同一版本并发请求合并为一次下载', async () => {
     let finish!: () => void;
     downloadMock.mockImplementationOnce((_url: string, dest: string) => (

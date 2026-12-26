@@ -58,27 +58,64 @@ function sanitizeVersion(version: string): string {
   return version.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'audio';
 }
 
-function audioExtension(link: AudioCacheLink): string {
-  const supported = ['mp3', 'm4a', 'wav', 'aac', 'mp4'];
-  const fromName = link.fileName?.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1];
-  if (fromName && supported.includes(fromName)) {
-    return fromName;
+const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'wav', 'aac', 'mp4'];
+
+function normalizeExtension(value: string | null | undefined): string | null {
+  const extension = value?.toLowerCase();
+  return extension && AUDIO_EXTENSIONS.includes(extension) ? extension : null;
+}
+
+function contentTypeFromUrl(url: string): string | null {
+  const match = /[?&]response-content-type=([^&]+)/i.exec(url);
+  if (!match) {
+    return null;
   }
-  const fromUrl = link.url.split('?')[0].match(/\.([a-zA-Z0-9]{2,5})$/)?.[1]?.toLowerCase();
-  if (fromUrl && supported.includes(fromUrl)) {
-    return fromUrl;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
   }
-  const type = link.contentType?.toLowerCase();
-  if (type === 'audio/mpeg') {
+}
+
+function extensionFromContentType(contentType: string | null | undefined): string | null {
+  if (!contentType) {
+    return null;
+  }
+  const type = contentType.toLowerCase().split(';')[0].trim();
+  if (type === 'audio/mpeg' || type === 'audio/mp3') {
     return 'mp3';
   }
-  if (type === 'audio/mp4' || type === 'audio/x-m4a') {
+  if (type === 'audio/mp4' || type === 'audio/x-m4a' || type === 'audio/m4a') {
     return 'm4a';
   }
-  if (type === 'audio/wav' || type === 'audio/x-wav') {
+  if (type === 'audio/wav' || type === 'audio/x-wav' || type === 'audio/wave') {
     return 'wav';
   }
-  return 'audio';
+  if (type === 'audio/aac') {
+    return 'aac';
+  }
+  return null;
+}
+
+function audioExtension(link: AudioCacheLink): string {
+  const fromName = normalizeExtension(link.fileName?.match(/\.([a-z0-9]{2,5})$/i)?.[1]);
+  if (fromName) {
+    return fromName;
+  }
+  const fromUrl = normalizeExtension(link.url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1]);
+  if (fromUrl) {
+    return fromUrl;
+  }
+  return extensionFromContentType(link.contentType)
+    ?? extensionFromContentType(contentTypeFromUrl(link.url))
+    ?? 'mp3';
+}
+
+function hasPlayableExtension(uri: string): boolean {
+  const clean = uri.split('?')[0];
+  const dot = clean.lastIndexOf('.');
+  const slash = clean.lastIndexOf('/');
+  return dot > slash && normalizeExtension(clean.slice(dot + 1)) !== null;
 }
 
 function isEntry(value: unknown): value is AudioCacheEntry {
@@ -109,7 +146,7 @@ function entryStillValid(entry: AudioCacheEntry): boolean {
     if (!file.exists) {
       return false;
     }
-    if (file.size !== entry.size) {
+    if (!hasPlayableExtension(entry.fileUri) || file.size !== entry.size) {
       deleteQuietly(entry.fileUri);
       return false;
     }

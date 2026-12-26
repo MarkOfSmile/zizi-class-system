@@ -184,6 +184,8 @@ export function useHomeworkAudio(source: HomeworkAudioSource | null): HomeworkAu
     }
   }, [player]);
 
+  const playbackError = status.error ? '播放失败，请重试' : null;
+
   return {
     playing: status.playing,
     positionMs: Math.round((status.currentTime ?? 0) * 1000),
@@ -192,7 +194,7 @@ export function useHomeworkAudio(source: HomeworkAudioSource | null): HomeworkAu
     playFrom,
     pause,
     stop,
-    error,
+    error: error ?? playbackError,
     ready: localUri !== null,
     downloading,
     downloadPercent,

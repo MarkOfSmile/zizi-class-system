@@ -172,12 +172,14 @@ export function useDemoAudio(source: DemoAudioSource | null): DemoAudioControlle
     player.pause();
   }, [clearEndTimer, player]);
 
+  const playbackError = status.error ? '示范播放失败，请重试' : null;
+
   return {
     playing: status.playing,
     positionMs: Math.round(status.currentTime * 1000),
     playRange,
     stop,
-    error,
+    error: error ?? playbackError,
     ready: localUri !== null,
     downloading,
     downloadPercent,
