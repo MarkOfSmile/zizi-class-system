@@ -37,18 +37,6 @@ public class AssignmentOtherDbImpl implements AssignmentOtherDb {
     }
 
     @Override
-    public int clearGrade(Long id) {
-        if (id == null) {
-            return 0;
-        }
-        return assignmentOtherMapper.update(null, Wrappers.<AssignmentOtherEntity>lambdaUpdate()
-                .set(AssignmentOtherEntity::getManualScore, null)
-                .set(AssignmentOtherEntity::getGradedAt, null)
-                .set(AssignmentOtherEntity::getGradedBy, null)
-                .eq(AssignmentOtherEntity::getId, id));
-    }
-
-    @Override
     public AssignmentOtherEntity queryByAssignmentAndUser(Long assignmentId, Long userId) {
         return assignmentOtherMapper.selectOne(Wrappers.<AssignmentOtherEntity>lambdaQuery()
                 .eq(AssignmentOtherEntity::getAssignmentId, assignmentId)

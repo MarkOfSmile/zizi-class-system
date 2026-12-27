@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSearchItemDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTeacherDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinApplyCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
@@ -16,6 +17,7 @@ import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassDetailResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassSearchResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassTeacherResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassTextbookResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinApplyRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassResponse;
@@ -65,6 +67,29 @@ public final class ClassConverter {
                 : dto.getMembers().stream().map(ClassConverter::toMemberResponse).toList());
         response.setJoinRequests(dto.getJoinRequests() == null ? java.util.List.of()
                 : dto.getJoinRequests().stream().map(ClassConverter::toJoinRequestResponse).toList());
+        response.setTextbooks(dto.getTextbooks() == null ? java.util.List.of()
+                : dto.getTextbooks().stream().map(ClassConverter::toClassTextbookResponse).toList());
+        return response;
+    }
+
+    /**
+     * 班级已导入课本业务对象转响应。
+     *
+     * @param dto 班级课本文对象
+     * @return 班级课本响应；入参为空时返回 null
+     */
+    public static ClassTextbookResponse toClassTextbookResponse(ClassTextbookDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        ClassTextbookResponse response = new ClassTextbookResponse();
+        response.setId(dto.getId());
+        response.setName(dto.getName());
+        response.setGrade(dto.getGrade());
+        response.setSemester(dto.getSemester());
+        response.setUnitCount(dto.getUnitCount());
+        response.setLessonCount(dto.getLessonCount());
+        response.setImportedAt(dto.getImportedAt());
         return response;
     }
 

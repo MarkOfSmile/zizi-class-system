@@ -1,5 +1,5 @@
 /**
- * 单次作业查看：本班学生状态、其它作业报表与进入学生报告/批改。
+ * 单次作业查看：本班学生状态、其它作业报表与进入学生报告/其它作业。
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -24,29 +24,11 @@ import { useTheme } from '../../../../../ui/theme';
 import { formatDateTime } from '../../../../../utils/format';
 
 function otherTone(status: number): StatusTone {
-  if (status === 2) {
-    return 'success';
-  }
-  if (status === 3) {
-    return 'danger';
-  }
-  if (status === 1) {
-    return 'pending';
-  }
-  return 'neutral';
+  return status === 1 ? 'success' : 'neutral';
 }
 
 function otherLabel(status: number): string {
-  if (status === 2) {
-    return '已通过';
-  }
-  if (status === 3) {
-    return '未通过';
-  }
-  if (status === 1) {
-    return '待批改';
-  }
-  return '未提交';
+  return status === 1 ? '已提交' : '未提交';
 }
 
 export default function TeacherAssignmentStudentsScreen() {
@@ -132,7 +114,7 @@ export default function TeacherAssignmentStudentsScreen() {
             <Text style={styles.summaryLabel}>背全部达标</Text>
           </View>
         </View>
-        <Text style={styles.hint}>点学生查看读/背报告、改总分和其它作业批改。</Text>
+        <Text style={styles.hint}>点学生查看读/背报告、改总分和其它作业。</Text>
       </Card>
 
       <SectionHeader title="其它作业报表" />
@@ -150,20 +132,8 @@ export default function TeacherAssignmentStudentsScreen() {
               <Text style={styles.statLabel}>已提交</Text>
             </View>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{report.passedCount}</Text>
-              <Text style={styles.statLabel}>通过</Text>
-            </View>
-            <View style={styles.stat}>
-              <Text style={styles.statValue}>{report.failedCount}</Text>
-              <Text style={styles.statLabel}>不通过</Text>
-            </View>
-            <View style={styles.stat}>
-              <Text style={styles.statValue}>{report.ungradedCount}</Text>
-              <Text style={styles.statLabel}>未批改</Text>
-            </View>
-            <View style={styles.stat}>
-              <Text style={styles.statValue}>{report.averageScore ?? '—'}</Text>
-              <Text style={styles.statLabel}>平均分</Text>
+              <Text style={styles.statValue}>{report.studentCount - report.submittedCount}</Text>
+              <Text style={styles.statLabel}>未提交</Text>
             </View>
           </View>
         ) : null}
@@ -188,7 +158,6 @@ export default function TeacherAssignmentStudentsScreen() {
                 </View>
                 <Text style={styles.meta}>
                   读 {student.readSectionDone}/{student.readSectionTotal} · 背 {student.reciteSectionDone}/{student.reciteSectionTotal}
-                  {student.manualScore != null ? ` · 人工分 ${student.manualScore}` : ''}
                 </Text>
               </View>
               <Text style={styles.chev}>›</Text>

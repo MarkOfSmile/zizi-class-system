@@ -166,7 +166,7 @@ export default function TeacherClassDetailScreen() {
   const removeTeacher = async (teacher: ClassTeacher) => {
     const confirmed = await confirm({
       title: '移出教师',
-      message: '移出后该教师将无法查看本班作业和报告，也不能再批改本班作业。',
+      message: '移出后该教师将无法查看本班作业和报告。',
       confirmText: '移出',
       danger: true,
     });
@@ -284,6 +284,7 @@ export default function TeacherClassDetailScreen() {
   }
 
   const joinRequests = detail.joinRequests ?? [];
+  const textbooks = detail.textbooks ?? [];
 
   return (
     <Page
@@ -373,6 +374,33 @@ export default function TeacherClassDetailScreen() {
           </Card>
         </>
       ) : null}
+
+      <SectionHeader title="班级课本" />
+      {textbooks.length === 0 ? (
+        <Card padding={16}>
+          <Text style={styles.hint}>管理员还没有给本班导入课本。</Text>
+        </Card>
+      ) : (
+        <Card padding={2}>
+          {textbooks.map((book) => (
+            <Pressable
+              key={book.id}
+              onPress={() => router.push(`/textbooks/${book.id}`)}
+              style={({ pressed }) => [styles.bookRow, pressed && styles.pressed]}
+            >
+              <View style={styles.bookMain}>
+                <Text style={styles.bookName} numberOfLines={1}>
+                  {book.name}
+                </Text>
+                <Text style={styles.hint}>
+                  {book.unitCount} 个单元 · {book.lessonCount} 篇课文
+                </Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          ))}
+        </Card>
+      )}
 
       <SectionHeader title="本班作业" />
       {assignments.length === 0 ? (
@@ -579,6 +607,17 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     requestName: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
     requestMeta: { fontSize: 11, color: tokens.colors.fg2 },
     requestActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    bookRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: tokens.colors.line,
+    },
+    bookMain: { flex: 1, gap: 3 },
+    bookName: { fontSize: 14, fontWeight: '600', color: tokens.colors.fg },
     assignmentRow: {
       flexDirection: 'row',
       alignItems: 'center',

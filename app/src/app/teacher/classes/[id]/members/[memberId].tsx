@@ -1,5 +1,5 @@
 /**
- * 教师查看单个学生的本班作业状态，并可进入某次作业的报告与批改。
+ * 教师查看单个学生的本班作业状态，并可进入某次作业的报告与其它作业。
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -20,16 +20,9 @@ import { useTheme } from '../../../../../ui/theme';
 import { formatDateTime } from '../../../../../utils/format';
 
 function otherLabel(status: number): { label: string; tone: StatusTone } {
-  if (status === 2) {
-    return { label: '其它已通过', tone: 'success' };
-  }
-  if (status === 3) {
-    return { label: '其它未通过', tone: 'danger' };
-  }
-  if (status === 1) {
-    return { label: '其它待批改', tone: 'pending' };
-  }
-  return { label: '其它未提交', tone: 'neutral' };
+  return status === 1
+    ? { label: '其它已提交', tone: 'success' }
+    : { label: '其它未提交', tone: 'neutral' };
 }
 
 export default function TeacherMemberAssignmentsScreen() {

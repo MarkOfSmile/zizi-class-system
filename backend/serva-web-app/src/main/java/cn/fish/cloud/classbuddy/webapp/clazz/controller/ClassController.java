@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.web.controller.BaseController;
 import cn.fish.cloud.classbuddy.web.response.ResponseResult;
 import cn.fish.cloud.classbuddy.webapp.clazz.converter.ClassConverter;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassResponse;
+import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassTextbookResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.ClassSearchResponse;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinApplyRequest;
 import cn.fish.cloud.classbuddy.webapp.clazz.entity.JoinClassRequest;
@@ -41,6 +42,20 @@ public class ClassController extends BaseController {
     public ResponseResult<List<ClassResponse>> list() {
         return result(clazzCoreService.listForStudent(CurrentUser.id()).stream()
                 .map(ClassConverter::toResponse)
+                .toList());
+    }
+
+    /**
+     * 当前学生已加入班级导入的课本列表。
+     *
+     * @param grade 年级筛选，可为空；非空时必须为 1~6
+     * @return 课本文列表
+     */
+    @GetMapping("/textbooks")
+    public ResponseResult<List<ClassTextbookResponse>> textbooks(
+            @RequestParam(required = false) Integer grade) {
+        return result(clazzCoreService.listClassTextbooksForStudent(CurrentUser.id(), grade).stream()
+                .map(ClassConverter::toClassTextbookResponse)
                 .toList());
     }
 

@@ -42,11 +42,13 @@ public interface TeacherAssignmentCoreService {
     AssignmentEditDTO detailForEdit(Long teacherId, Long assignmentId);
 
     /**
-     * 可选课文列表，供老师按页/块选择作业内容。
+     * 可选课文列表，供老师按课本/单元/页面/板块选择作业内容。
      *
-     * @return 课文摘要列表；内容未接入时为空列表
+     * @param teacherId 老师用户 id
+     * @param classIds  目标班级 id 列表；非空时只返回这些班级已导入课本下的课文
+     * @return 课文摘要列表；内容未接入或班级未导入课本时为空列表
      */
-    List<LessonSummaryDTO> listLessons();
+    List<LessonSummaryDTO> listLessons(Long teacherId, List<Long> classIds);
 
     /**
      * 浏览单篇课文内容（页图与板块音频签名直链），读背开关均为关闭。

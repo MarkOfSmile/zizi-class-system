@@ -50,12 +50,6 @@ public class ClassAssignmentSummaryDTO {
     /** 其它作业已提交人数 */
     private int otherSubmittedCount;
 
-    /** 其它作业已批改人数（通过或不通过） */
-    private int otherGradedCount;
-
-    /** 其它作业已通过人数 */
-    private int otherPassedCount;
-
     /** 统计标签 */
     private List<String> tags = new ArrayList<>();
 }

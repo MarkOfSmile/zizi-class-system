@@ -501,7 +501,12 @@ export default function AssignmentPracticeScreen() {
     }
     router.push({
       pathname: '/homeworks/[id]/report',
-      params: { id: assignmentId, sectionId, recordingId: lastRecordingId },
+      params: {
+        id: assignmentId,
+        sectionId,
+        recordingId: lastRecordingId,
+        mode: mode === 'recite' ? 'recite' : 'read',
+      },
     });
   }, [assignmentId, followResults, lastRecordingId, mode, notify, router, selected]);
 

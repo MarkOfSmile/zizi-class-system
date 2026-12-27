@@ -92,6 +92,18 @@ export default function MeScreen() {
               </View>
               <Text style={styles.chev}>›</Text>
             </Pressable>
+            <Pressable
+              testID="me-textbooks-entry"
+              onPress={() => router.push('/textbooks')}
+              style={({ pressed }) => [styles.entryRow, pressed && styles.entryRowPressed]}
+            >
+              <IconTile icon="layers" tone="blue" size={36} iconSize={20} />
+              <View style={styles.entryMain}>
+                <Text style={styles.entryTitle}>课本朗读</Text>
+                <Text style={styles.entrySubtitle}>查看班级已导入的课本</Text>
+              </View>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
           </Card>
         </>
       ) : null}

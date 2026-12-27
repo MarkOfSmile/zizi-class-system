@@ -35,12 +35,13 @@ jest.mock('expo-image-manipulator', () => {
     width: 1600,
     height: 1200,
   }));
-  const renderAsync = jest.fn(async () => ({ saveAsync }));
-  const manipulate = jest.fn(() => ({ renderAsync }));
+  const release = jest.fn();
+  const renderAsync = jest.fn(async () => ({ saveAsync, release }));
+  const manipulate = jest.fn(() => ({ renderAsync, release }));
   return {
     SaveFormat: { JPEG: 'jpeg' },
     ImageManipulator: { manipulate },
-    __mock: { manipulate, renderAsync, saveAsync },
+    __mock: { manipulate, renderAsync, saveAsync, release },
   };
 });
 

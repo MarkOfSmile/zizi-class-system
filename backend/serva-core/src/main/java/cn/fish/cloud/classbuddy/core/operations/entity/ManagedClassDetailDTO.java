@@ -1,5 +1,6 @@
 package cn.fish.cloud.classbuddy.core.operations.entity;
 
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -18,4 +19,7 @@ public class ManagedClassDetailDTO extends ManagedClassDTO {
 
     /** 成员列表（含待加入占位），按姓名排序键升序 */
     private List<ManagedClassMemberDTO> members = new ArrayList<>();
+
+    /** 班级已导入课本 */
+    private List<ClassTextbookDTO> textbooks = new ArrayList<>();
 }

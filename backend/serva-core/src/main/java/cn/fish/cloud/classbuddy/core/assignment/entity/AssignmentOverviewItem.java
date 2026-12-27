@@ -59,7 +59,7 @@ public class AssignmentOverviewItem {
     /** 已达标的选背板块数 */
     private int reciteSectionDone;
 
-    /** 其它作业状态：0 未提交，1 待批改，2 通过，3 不通过 */
+    /** 其它作业状态：0 未提交，1 已提交 */
     private int otherStatus;
 
     /** 任务列表：每个选读/选背板块各一条，再加一条其它作业 */

@@ -12,43 +12,60 @@ export interface PickedImage {
 }
 
 export interface ImagePickResult {
-  image: PickedImage | null;
+  images: PickedImage[];
   permissionDenied?: boolean;
   error?: string;
 }
 
-function toPicked(asset: ImagePicker.ImagePickerAsset): PickedImage {
+function toPicked(asset: ImagePicker.ImagePickerAsset, index: number): PickedImage {
   const extension = asset.uri.toLowerCase().match(/\.([a-z0-9]+)(?:\?|$)/)?.[1];
   const safeExtension = extension && ['jpg', 'jpeg', 'png'].includes(extension) ? extension : 'jpg';
+  const fallbackName = index === 0
+    ? `photo-${Date.now()}.${safeExtension}`
+    : `photo-${Date.now()}-${index + 1}.${safeExtension}`;
   return {
     uri: asset.uri,
-    name: asset.fileName || `writing-${Date.now()}.${safeExtension}`,
+    name: asset.fileName || fallbackName,
     mimeType: asset.mimeType || (safeExtension === 'png' ? 'image/png' : 'image/jpeg'),
   };
 }
 
-export async function pickImage(source: ImagePickSource): Promise<ImagePickResult> {
+/**
+ * 选择图片：拍照一次返回一张；相册在 limit 大于 1 时允许一次多选，最多 limit 张。
+ */
+export async function pickImages(source: ImagePickSource, limit = 1): Promise<ImagePickResult> {
   try {
     const permission = source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      return { image: null, permissionDenied: true };
+      return { images: [], permissionDenied: true };
     }
-    const result = source === 'camera'
-      ? await ImagePicker.launchCameraAsync({
-          mediaTypes: ['images'],
-          allowsEditing: false,
-        })
-      : await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'],
-          allowsEditing: false,
-        });
+    const max = Math.max(1, Math.floor(limit));
+    if (source === 'camera') {
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+      });
+      if (result.canceled || !result.assets?.length) {
+        return { images: [] };
+      }
+      return { images: [toPicked(result.assets[0], 0)] };
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      allowsMultipleSelection: max > 1,
+      selectionLimit: max,
+      orderedSelection: max > 1,
+    });
     if (result.canceled || !result.assets?.length) {
-      return { image: null };
+      return { images: [] };
     }
-    return { image: toPicked(result.assets[0]) };
+    return {
+      images: result.assets.slice(0, max).map((asset, index) => toPicked(asset, index)),
+    };
   } catch {
-    return { image: null, error: '图片选择失败，请重试' };
+    return { images: [], error: '图片选择失败，请重试' };
   }
 }

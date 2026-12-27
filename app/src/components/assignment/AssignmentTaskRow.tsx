@@ -40,16 +40,9 @@ function taskStatus(task: AssignmentOverviewTask): { label: string; tone: Status
       ? { label: '已达标', tone: 'success' }
       : { label: '未达标', tone: 'danger' };
   }
-  switch (task.otherStatus) {
-    case 1:
-      return { label: '待批改', tone: 'pending' };
-    case 2:
-      return { label: '已通过', tone: 'success' };
-    case 3:
-      return { label: '未通过', tone: 'danger' };
-    default:
-      return { label: '未提交', tone: 'neutral' };
-  }
+  return task.otherStatus === 1
+    ? { label: '已提交', tone: 'success' }
+    : { label: '未提交', tone: 'neutral' };
 }
 
 /** 板块位置：第 N 页 X 块。 */
@@ -71,8 +64,7 @@ function sectionPosition(task: AssignmentOverviewTask): string {
 function taskDetail(item: AssignmentOverviewItem, task: AssignmentOverviewTask): string {
   if (task.type === 'OTHER') {
     const description = task.description?.trim() || '按老师要求完成';
-    const base = `其它作业 · ${description}`;
-    return task.manualScore !== null ? `${base} · 人工分 ${task.manualScore}` : base;
+    return `其它作业 · ${description}`;
   }
   const position = sectionPosition(task);
   const prefix = position ? `${position} · ` : '';

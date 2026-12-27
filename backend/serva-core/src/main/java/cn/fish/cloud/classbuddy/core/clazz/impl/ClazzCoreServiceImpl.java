@@ -9,6 +9,7 @@ import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSearchItemDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTeacherDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinApplyCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
@@ -18,6 +19,7 @@ import cn.fish.cloud.classbuddy.core.clazz.support.ClassConverter;
 import cn.fish.cloud.classbuddy.core.clazz.support.NameSortSupport;
 import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.ExampleErrorCode;
+import cn.fish.cloud.classbuddy.core.errorcode.TextbookErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.UserErrorCode;
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.AssignmentWeekRowDb;
@@ -27,10 +29,16 @@ import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassJoinRequestDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassMemberDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTeacherDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTextbookDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassJoinRequestEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassMemberEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTeacherEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTextbookEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.entity.LessonEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.textbook.TextbookDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.textbook.entity.TextbookEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.UserDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.user.entity.UserEntity;
 import lombok.RequiredArgsConstructor;
@@ -101,6 +109,12 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
 
     private final ClassJoinRequestDb classJoinRequestDb;
 
+    private final ClassTextbookDb classTextbookDb;
+
+    private final TextbookDb textbookDb;
+
+    private final LessonDb lessonDb;
+
     private final ClassMemberDb classMemberDb;
 
     private final ClassTeacherDb classTeacherDb;
@@ -158,6 +172,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
                 .toList();
         detail.setMembers(new ArrayList<>(members));
         detail.setJoinRequests(pendingJoinRequestsForClass(classId, entity.getName()));
+        detail.setTextbooks(toClassTextbookDTOs(classTextbookDb.queryByClass(classId)));
         return detail;
     }
 
@@ -216,6 +231,7 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
             classMemberDb.removeByClass(classId);
             classTeacherDb.removeByClass(classId);
             classJoinRequestDb.removeByClass(classId);
+            classTextbookDb.removeByClass(classId);
             assignmentClassDb.removeByClass(classId);
             for (AssignmentWeekSummaryEntity summary : assignmentWeekSummaryDb.queryByClass(classId)) {
                 assignmentWeekRowDb.removeBySummary(summary.getId());
@@ -526,6 +542,155 @@ public class ClazzCoreServiceImpl implements ClazzCoreService {
         request.setReviewedAt(LocalDateTime.now());
         classJoinRequestDb.update(request);
         return toJoinRequestDTO(request, null, entity.getName());
+    }
+
+    @Override
+    public List<ClassTextbookDTO> listClassTextbooks(Long classId) {
+        requireClass(classId);
+        return toClassTextbookDTOs(classTextbookDb.queryByClass(classId));
+    }
+
+    @Override
+    public List<ClassTextbookDTO> listClassTextbooksForStudent(Long userId, Integer grade) {
+        validateGradeFilter(grade);
+        List<Long> classIds = classMemberDb.queryJoinedByUser(userId).stream()
+                .map(ClassMemberEntity::getClassId)
+                .distinct()
+                .toList();
+        if (classIds.isEmpty()) {
+            return List.of();
+        }
+        List<ClassTextbookDTO> textbooks = toClassTextbookDTOs(classTextbookDb.queryByClassIds(classIds));
+        if (grade == null) {
+            return textbooks;
+        }
+        return textbooks.stream()
+                .filter(item -> grade.equals(item.getGrade()))
+                .toList();
+    }
+
+    @Override
+    public List<ClassTextbookDTO> importClassTextbooks(Long classId, List<Long> textbookIds) {
+        requireClass(classId);
+        List<Long> distinctIds = textbookIds == null ? List.of() : textbookIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            throw ClassErrorCode.CLASS_TEXTBOOK_REQUIRED.toException();
+        }
+        Map<Long, TextbookEntity> textbooks = new HashMap<>();
+        for (TextbookEntity textbook : textbookDb.queryByIds(distinctIds)) {
+            textbooks.put(textbook.getId(), textbook);
+        }
+        if (textbooks.size() != distinctIds.size()) {
+            throw TextbookErrorCode.TEXTBOOK_NOT_FOUND.toException();
+        }
+        for (Long textbookId : distinctIds) {
+            addClassTextbookIfAbsent(classId, textbookId);
+        }
+        return toClassTextbookDTOs(classTextbookDb.queryByClass(classId));
+    }
+
+    @Override
+    public void removeClassTextbook(Long classId, Long textbookId) {
+        requireClass(classId);
+        classTextbookDb.removeByClassAndTextbook(classId, textbookId);
+    }
+
+    private void addClassTextbookIfAbsent(Long classId, Long textbookId) {
+        if (classTextbookDb.queryByClassAndTextbook(classId, textbookId) != null) {
+            return;
+        }
+        ClassTextbookEntity relation = new ClassTextbookEntity();
+        relation.setClassId(classId);
+        relation.setTextbookId(textbookId);
+        try {
+            classTextbookDb.add(relation);
+        }
+        catch (DuplicateKeyException ignored) {
+            // 并发重复导入保持幂等
+        }
+    }
+
+    private List<ClassTextbookDTO> toClassTextbookDTOs(List<ClassTextbookEntity> relations) {
+        if (relations == null || relations.isEmpty()) {
+            return List.of();
+        }
+        List<Long> textbookIds = relations.stream()
+                .map(ClassTextbookEntity::getTextbookId)
+                .distinct()
+                .toList();
+        Map<Long, TextbookEntity> textbooks = new HashMap<>();
+        for (TextbookEntity textbook : textbookDb.queryByIds(textbookIds)) {
+            textbooks.put(textbook.getId(), textbook);
+        }
+        Map<Long, LessonStats> stats = loadLessonStats();
+        List<ClassTextbookDTO> result = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (ClassTextbookEntity relation : relations) {
+            TextbookEntity textbook = textbooks.get(relation.getTextbookId());
+            if (textbook == null || !seen.add(textbook.getId())) {
+                continue;
+            }
+            LessonStats stat = stats.getOrDefault(textbook.getId(), LessonStats.EMPTY);
+            ClassTextbookDTO dto = new ClassTextbookDTO();
+            dto.setId(textbook.getId());
+            dto.setName(textbook.getName());
+            dto.setGrade(textbook.getGrade());
+            dto.setSemester(textbook.getSemester());
+            dto.setUnitCount(stat.unitCount());
+            dto.setLessonCount(stat.lessonCount());
+            dto.setImportedAt(relation.getCreatedAt());
+            result.add(dto);
+        }
+        result.sort(Comparator.comparing(ClassTextbookDTO::getGrade,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ClassTextbookDTO::getSemester,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ClassTextbookDTO::getId));
+        return result;
+    }
+
+    private Map<Long, LessonStats> loadLessonStats() {
+        Map<Long, Integer> counts = new HashMap<>();
+        Map<Long, Set<Integer>> unitSorts = new HashMap<>();
+        for (LessonEntity lesson : lessonDb.queryAllActive()) {
+            if (lesson.getTextbookId() == null) {
+                continue;
+            }
+            counts.merge(lesson.getTextbookId(), 1, Integer::sum);
+            if (lesson.getUnitSort() != null) {
+                unitSorts.computeIfAbsent(lesson.getTextbookId(), key -> new HashSet<>())
+                        .add(lesson.getUnitSort());
+            }
+        }
+        Map<Long, LessonStats> result = new HashMap<>();
+        counts.forEach((textbookId, count) -> result.put(textbookId,
+                new LessonStats(unitSorts.getOrDefault(textbookId, Set.of()).size(), count)));
+        return result;
+    }
+
+    private ClassEntity requireClass(Long classId) {
+        ClassEntity entity = classId == null ? null : classDb.queryById(classId);
+        if (entity == null) {
+            throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+        }
+        return entity;
+    }
+
+    private static void validateGradeFilter(Integer grade) {
+        if (grade != null && (grade < 1 || grade > 6)) {
+            throw TextbookErrorCode.TEXTBOOK_GRADE_OR_SEMESTER_INVALID.toException();
+        }
+    }
+
+    /**
+     * 课本课文统计。
+     */
+    private record LessonStats(int unitCount, int lessonCount) {
+
+        private static final LessonStats EMPTY = new LessonStats(0, 0);
     }
 
     private ClassEntity requireOwnedClass(Long teacherId, Long classId) {

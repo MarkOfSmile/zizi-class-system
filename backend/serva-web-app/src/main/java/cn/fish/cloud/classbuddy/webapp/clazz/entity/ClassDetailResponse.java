@@ -23,6 +23,9 @@ public class ClassDetailResponse extends ClassResponse {
     /** 待处理入班申请，按申请时间升序 */
     private List<JoinRequestResponse> joinRequests = new ArrayList<>();
 
+    /** 班级已导入课本 */
+    private List<ClassTextbookResponse> textbooks = new ArrayList<>();
+
     /** 本班目标作业数 */
     private long assignmentCount;
 

@@ -102,7 +102,7 @@ export default function SummaryStudentScreen() {
             </View>
           ))}
         </View>
-        <Text style={styles.hint}>周汇总只统计读/背；其它作业可在本班作业页查看和批改。</Text>
+        <Text style={styles.hint}>周汇总只统计读/背；其它作业可在本班作业页查看。</Text>
       </Card>
 
       <SectionHeader title="本周作业" />

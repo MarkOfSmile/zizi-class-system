@@ -34,11 +34,8 @@ public class AssignmentOverviewTask {
     /** 是否完成：读/背任务填充，背表示是否达标 */
     private Boolean completed;
 
-    /** 其它作业状态：0 未提交，1 待批改，2 通过，3 不通过；其它任务填充 */
+    /** 其它作业状态：0 未提交，1 已提交；其它任务填充 */
     private Integer otherStatus;
-
-    /** 其它作业人工分；其它任务填充 */
-    private Integer manualScore;
 
     /** 其它作业说明；其它任务填充 */
     private String description;

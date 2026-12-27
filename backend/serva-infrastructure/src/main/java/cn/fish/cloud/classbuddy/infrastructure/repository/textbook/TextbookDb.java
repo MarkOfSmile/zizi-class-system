@@ -25,6 +25,14 @@ public interface TextbookDb {
     TextbookEntity queryById(Long id);
 
     /**
+     * 按 id 集合查询未删除课本。
+     *
+     * @param ids 课本 id 集合
+     * @return 课本列表
+     */
+    List<TextbookEntity> queryByIds(List<Long> ids);
+
+    /**
      * 按年级与册次查询未删除课本。
      *
      * @param grade    年级

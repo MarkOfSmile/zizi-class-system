@@ -8,6 +8,7 @@ import cn.fish.cloud.classbuddy.core.textbook.TextbookCoreService;
 import cn.fish.cloud.classbuddy.core.textbook.entity.TextbookDTO;
 import cn.fish.cloud.classbuddy.core.textbook.entity.TextbookDetailDTO;
 import cn.fish.cloud.classbuddy.core.textbook.support.TextbookConverter;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTextbookDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonSentenceDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.entity.LessonEntity;
@@ -50,6 +51,8 @@ public class TextbookCoreServiceImpl implements TextbookCoreService {
     private final LessonDb lessonDb;
 
     private final LessonSentenceDb lessonSentenceDb;
+
+    private final ClassTextbookDb classTextbookDb;
 
     private final FileCoreService fileCoreService;
 
@@ -148,6 +151,7 @@ public class TextbookCoreServiceImpl implements TextbookCoreService {
                 }
             }
             lessonDb.removeByTextbook(id);
+            classTextbookDb.removeByTextbook(id);
             if (textbookDb.remove(id) == 0) {
                 throw TextbookErrorCode.TEXTBOOK_NOT_FOUND.toException();
             }

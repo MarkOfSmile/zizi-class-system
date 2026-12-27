@@ -1,5 +1,6 @@
 package cn.fish.cloud.classbuddy.webadmin.clazz.converter;
 
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassMemberDTO;
@@ -8,6 +9,7 @@ import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassDetailRespons
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassMemberResponse;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassResponse;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassTeacherResponse;
+import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassTextbookResponse;
 
 /**
  * 管理端班级响应转换器。
@@ -48,6 +50,29 @@ public final class WebAdminClassConverter {
                 : dto.getTeachers().stream().map(WebAdminClassConverter::toTeacherResponse).toList());
         response.setMembers(dto.getMembers() == null ? null
                 : dto.getMembers().stream().map(WebAdminClassConverter::toMemberResponse).toList());
+        response.setTextbooks(dto.getTextbooks() == null ? java.util.List.of()
+                : dto.getTextbooks().stream().map(WebAdminClassConverter::toTextbookResponse).toList());
+        return response;
+    }
+
+    /**
+     * 班级已导入课本业务对象转响应。
+     *
+     * @param dto 班级课本文对象
+     * @return 班级课本响应；入参为空时返回 null
+     */
+    public static WebAdminClassTextbookResponse toTextbookResponse(ClassTextbookDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        WebAdminClassTextbookResponse response = new WebAdminClassTextbookResponse();
+        response.setId(dto.getId());
+        response.setName(dto.getName());
+        response.setGrade(dto.getGrade());
+        response.setSemester(dto.getSemester());
+        response.setUnitCount(dto.getUnitCount());
+        response.setLessonCount(dto.getLessonCount());
+        response.setImportedAt(dto.getImportedAt());
         return response;
     }
 

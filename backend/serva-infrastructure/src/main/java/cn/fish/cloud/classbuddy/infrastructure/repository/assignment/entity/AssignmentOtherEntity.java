@@ -32,20 +32,11 @@ public class AssignmentOtherEntity {
     /** 学生说明（0~500 字） */
     private String note;
 
-    /** 状态：0 未提交，1 待批改，2 通过，3 不通过 */
+    /** 状态：0 未提交，1 已提交 */
     private Integer status;
-
-    /** 老师人工分（0~100） */
-    private Integer manualScore;
 
     /** 提交时间 */
     private LocalDateTime submittedAt;
-
-    /** 批改时间 */
-    private LocalDateTime gradedAt;
-
-    /** 批改老师用户 id */
-    private Long gradedBy;
 
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)

@@ -26,12 +26,16 @@ export default function AssignmentReportScreen() {
     id: string;
     sectionId: string;
     recordingId?: string;
+    mode?: string;
     practice?: string;
   }>();
   const assignmentId = typeof params.id === 'string' ? params.id : '';
   const sectionId = typeof params.sectionId === 'string' ? params.sectionId : '';
   const recordingId = typeof params.recordingId === 'string' ? params.recordingId : '';
   const practice = params.practice === '1';
+  // 同一板块可同时开启读与背：必须按录音所属模式查询，否则会取不到背诵录音。
+  const recordingMode: 1 | 2 | undefined =
+    params.mode === 'recite' ? 2 : params.mode === 'read' ? 1 : undefined;
   const [recording, setRecording] = useState<AssignmentRecording | null>(null);
   const [practiceReport, setPracticeReportState] = useState<SpeechReport | null>(null);
   const [loading, setLoading] = useState(!practice);
@@ -48,7 +52,7 @@ export default function AssignmentReportScreen() {
     setLoading(true);
     setError('');
     try {
-      const result = await assignmentsApi.sectionRecordings(assignmentId, sectionId);
+      const result = await assignmentsApi.sectionRecordings(assignmentId, sectionId, recordingMode);
       const found = recordingId
         ? result.recordings.find((item) => item.id === recordingId)
         : result.recordings[0];
@@ -61,7 +65,7 @@ export default function AssignmentReportScreen() {
     } finally {
       setLoading(false);
     }
-  }, [assignmentId, practice, recordingId, sectionId]);
+  }, [assignmentId, practice, recordingId, recordingMode, sectionId]);
 
   useEffect(() => {
     void load();

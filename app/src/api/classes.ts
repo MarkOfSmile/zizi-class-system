@@ -8,6 +8,7 @@ import type {
   JoinApplyRequest,
   JoinClassRequest,
   JoinClassResult,
+  ClassTextbook,
   JoinPreview,
   JoinRequest,
 } from './types';
@@ -34,4 +35,8 @@ export const classesApi = {
   /** 提交入班申请，等待老师同意。 */
   apply: (body: JoinApplyRequest) =>
     request<JoinRequest>('/api/v1/classes/join/apply', { method: 'POST', body }),
+
+  /** 当前学生已加入班级导入的课本列表。 */
+  textbooks: (grade?: number) =>
+    request<ClassTextbook[]>('/api/v1/classes/textbooks', { query: { grade } }),
 };

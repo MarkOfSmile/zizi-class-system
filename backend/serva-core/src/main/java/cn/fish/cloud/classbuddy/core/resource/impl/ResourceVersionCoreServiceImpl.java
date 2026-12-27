@@ -1,6 +1,8 @@
 package cn.fish.cloud.classbuddy.core.resource.impl;
 
 import cn.fish.cloud.classbuddy.core.resource.ResourceVersionCoreService;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTextbookDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTextbookEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.LessonSentenceDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.lesson.entity.LessonEntity;
@@ -37,11 +39,15 @@ public class ResourceVersionCoreServiceImpl implements ResourceVersionCoreServic
 
     private static final String SENTENCE_LABEL = "SE";
 
+    private static final String CLASS_TEXTBOOK_LABEL = "CT";
+
     private final TextbookDb textbookDb;
 
     private final LessonDb lessonDb;
 
     private final LessonSentenceDb lessonSentenceDb;
+
+    private final ClassTextbookDb classTextbookDb;
 
     @Override
     public String currentVersion() {
@@ -49,6 +55,7 @@ public class ResourceVersionCoreServiceImpl implements ResourceVersionCoreServic
         appendTextbooks(fingerprint);
         appendLessons(fingerprint);
         appendSentences(fingerprint);
+        appendClassTextbooks(fingerprint);
         return sha256(fingerprint.toString());
     }
 
@@ -86,6 +93,18 @@ public class ResourceVersionCoreServiceImpl implements ResourceVersionCoreServic
                 Comparator.nullsFirst(Comparator.naturalOrder())));
         for (LessonSentenceEntity row : rows) {
             appendLine(fingerprint, SENTENCE_LABEL, text(row.getId()), text(row.getUpdatedAt()));
+        }
+    }
+
+    /**
+     * 拼接班级课本关联行：id、更新时间；管理端导入或移除班级课本后版本变化。
+     */
+    private void appendClassTextbooks(StringBuilder fingerprint) {
+        List<ClassTextbookEntity> rows = new ArrayList<>(classTextbookDb.queryAllActive());
+        rows.sort(Comparator.comparing(ClassTextbookEntity::getId,
+                Comparator.nullsFirst(Comparator.naturalOrder())));
+        for (ClassTextbookEntity row : rows) {
+            appendLine(fingerprint, CLASS_TEXTBOOK_LABEL, text(row.getId()), text(row.getUpdatedAt()));
         }
     }
 

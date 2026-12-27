@@ -5,9 +5,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { errorMessage } from '../../api/client';
-import { textbooksApi } from '../../api/textbooks';
-import type { Textbook } from '../../api/types';
-import { ensureTextCache } from '../../offline/resourceCache';
+import { classesApi } from '../../api/classes';
+import type { ClassTextbook } from '../../api/types';
 import {
   Card,
   Chip,
@@ -35,7 +34,7 @@ export default function TextbooksScreen() {
   const { tokens } = useTheme();
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const [grade, setGrade] = useState<number | null>(null);
-  const [textbooks, setTextbooks] = useState<Textbook[]>([]);
+  const [textbooks, setTextbooks] = useState<ClassTextbook[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -51,12 +50,7 @@ export default function TextbooksScreen() {
       setError('');
     }
     try {
-      const cacheId = grade === null ? 'all' : `grade-${grade}`;
-      const list = await ensureTextCache(
-        'textbook-list',
-        cacheId,
-        () => textbooksApi.list(grade ?? undefined),
-      );
+      const list = await classesApi.textbooks(grade ?? undefined);
       if (requestId !== requestIdRef.current) {
         return;
       }
@@ -86,7 +80,7 @@ export default function TextbooksScreen() {
     }, [load]),
   );
 
-  const emptyTitle = grade === null ? '课本正在准备中，稍后再来。' : '该年级暂无课本';
+  const emptyTitle = grade === null ? '班级还没有导入课本' : '该年级暂无课本';
 
   return (
     <Page
@@ -133,7 +127,7 @@ export default function TextbooksScreen() {
             <View style={styles.emptyWrap}>
               <EmptyState
                 title={emptyTitle}
-                description={grade === null ? '管理员正在录入课本内容。' : '换一个年级看看吧。'}
+                description={grade === null ? '管理员在管理端为班级导入课本后会显示在这里。' : '换一个年级看看吧。'}
                 icon="layers"
               />
             </View>

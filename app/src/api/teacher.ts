@@ -6,7 +6,6 @@ import type {
   AddMemberByPhoneResult,
   AssignmentEdit,
   AssignmentLesson,
-  AssignmentOther,
   AssignmentRecording,
   AssignmentStudentList,
   ClassAssignmentSummary,
@@ -83,10 +82,13 @@ export const teacherApi = {
       request<void>(`/api/v1/teacher/classes/${classId}/teachers/${userId}`, { method: 'DELETE' }),
   },
 
-  /** 班级作业（REQ-004）：发布/修改、按班级查看进度、报告改分与其它批改。 */
+  /** 班级作业（REQ-004）：发布/修改、按班级查看进度、报告改分与其它作业。 */
   assignments: {
-    /** 可布置作业的课文列表。 */
-    lessons: () => request<AssignmentLessonSummary[]>('/api/v1/teacher/homeworks/lessons'),
+    /** 可布置作业的课文列表；传 classIds 时只返回这些班级已导入课本下的课文。 */
+    lessons: (classIds?: string[]) =>
+      request<AssignmentLessonSummary[]>('/api/v1/teacher/homeworks/lessons', {
+        query: { classIds: classIds && classIds.length > 0 ? classIds.join(',') : undefined },
+      }),
 
     /** 课文页/块内容，供发布页选读/选背。 */
     lessonContent: (lessonId: string) =>
@@ -123,18 +125,6 @@ export const teacherApi = {
       request<AssignmentRecording>(
         `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/recordings/${recordingId}/score`,
         { method: 'PUT', body: { score } },
-      ),
-
-    gradeOther: (
-      classId: string,
-      assignmentId: string,
-      userId: string,
-      passed: boolean,
-      score: number,
-    ) =>
-      request<AssignmentOther>(
-        `/api/v1/teacher/classes/${classId}/assignments/${assignmentId}/students/${userId}/other/grade`,
-        { method: 'PUT', body: { passed, score } },
       ),
 
     otherReport: (classId: string, assignmentId: string, tags?: string[]) =>

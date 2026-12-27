@@ -5,11 +5,12 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from './theme';
 
 type ToastFn = (message: string) => void;
@@ -37,7 +38,21 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const styles = useMemo(() => createStyles(tokens), [tokens]);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const showToast = useCallback<ToastFn>((message) => {
     if (timerRef.current) {
@@ -65,7 +80,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       <ConfirmContext.Provider value={confirm}>
         {children}
         {toast ? (
-          <View pointerEvents="none" style={styles.toastWrap}>
+          <View pointerEvents="none" style={[styles.toastWrap, { bottom: 64 + keyboardHeight }]}>
             <View style={styles.toastBox}>
               <Text style={styles.toastText}>{toast}</Text>
             </View>

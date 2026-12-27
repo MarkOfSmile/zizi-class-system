@@ -7,6 +7,7 @@ import {
   Form,
   Input,
   Modal,
+  Select,
   Space,
   Spin,
   Table,
@@ -19,13 +20,16 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   deleteClass,
   getClass,
+  importClassTextbooks,
   regenerateInviteCode,
+  removeClassTextbook,
   renameClass,
 } from '../../api/classes';
 import { errorMessage } from '../../api/client';
-import type { AdminClassDetail, AdminClassMember } from '../../api/types';
+import { listTextbooks } from '../../api/textbooks';
+import type { AdminClassDetail, AdminClassMember, ClassTextbook, Textbook } from '../../api/types';
 import { PageHeader } from '../../components/PageHeader';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, gradeLabel, semesterLabel } from '../../utils/format';
 
 interface RenameFormValues {
   name: string;
@@ -40,6 +44,11 @@ export function ClassDetailPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm<RenameFormValues>();
+  const [textbookOpen, setTextbookOpen] = useState(false);
+  const [textbookSaving, setTextbookSaving] = useState(false);
+  const [textbookOptions, setTextbookOptions] = useState<Textbook[]>([]);
+  const [textbookOptionsLoading, setTextbookOptionsLoading] = useState(false);
+  const [selectedTextbookIds, setSelectedTextbookIds] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,6 +106,61 @@ export function ClassDetailPage() {
     });
   };
 
+  const openImportTextbooks = async () => {
+    setSelectedTextbookIds([]);
+    setTextbookOpen(true);
+    setTextbookOptionsLoading(true);
+    try {
+      setTextbookOptions(await listTextbooks());
+    } catch (reason) {
+      setTextbookOptions([]);
+      message.error(errorMessage(reason));
+    } finally {
+      setTextbookOptionsLoading(false);
+    }
+  };
+
+  const handleImportTextbooks = async () => {
+    if (selectedTextbookIds.length === 0) {
+      message.warning('请选择要导入的课本');
+      return;
+    }
+    setTextbookSaving(true);
+    try {
+      const textbooks = await importClassTextbooks(id, selectedTextbookIds);
+      setDetail((current) => (current ? { ...current, textbooks } : current));
+      setTextbookOpen(false);
+      message.success('课本已导入班级');
+    } catch (reason) {
+      message.error(errorMessage(reason));
+    } finally {
+      setTextbookSaving(false);
+    }
+  };
+
+  const handleRemoveTextbook = (textbook: ClassTextbook) => {
+    Modal.confirm({
+      title: '移除课本',
+      content: `确定从班级移除「${textbook.name}」？移除后教师和学生将不再从本班看到该课本。`,
+      okText: '移除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await removeClassTextbook(id, textbook.id);
+          setDetail((current) => (
+            current
+              ? { ...current, textbooks: current.textbooks.filter((item) => item.id !== textbook.id) }
+              : current
+          ));
+          message.success('课本已移除');
+        } catch (reason) {
+          message.error(errorMessage(reason));
+        }
+      },
+    });
+  };
+
   const handleDelete = () => {
     if (!detail) {
       return;
@@ -119,7 +183,7 @@ export function ClassDetailPage() {
     });
   };
 
-  const columns: ColumnsType<AdminClassMember> = [
+  const memberColumns: ColumnsType<AdminClassMember> = [
     { title: '姓名', dataIndex: 'displayName', width: 160 },
     {
       title: '状态',
@@ -147,15 +211,51 @@ export function ClassDetailPage() {
     },
   ];
 
+  const textbookColumns: ColumnsType<ClassTextbook> = [
+    { title: '课本名称', dataIndex: 'name', width: 180 },
+    {
+      title: '年级',
+      dataIndex: 'grade',
+      width: 100,
+      render: (grade: number) => gradeLabel(grade),
+    },
+    {
+      title: '册次',
+      dataIndex: 'semester',
+      width: 90,
+      render: (semester: number) => semesterLabel(semester),
+    },
+    { title: '单元数', dataIndex: 'unitCount', width: 90 },
+    { title: '课文数', dataIndex: 'lessonCount', width: 90 },
+    {
+      title: '导入时间',
+      dataIndex: 'importedAt',
+      width: 180,
+      render: (value: string | null | undefined) => formatDateTime(value),
+    },
+    {
+      title: '操作',
+      width: 100,
+      render: (_, row) => (
+        <Button type="link" danger onClick={() => handleRemoveTextbook(row)}>
+          移除
+        </Button>
+      ),
+    },
+  ];
+
   if (loading) {
     return <Spin tip="班级加载中" />;
   }
+
+  const importedIds = new Set((detail?.textbooks ?? []).map((item) => item.id));
+  const availableTextbooks = textbookOptions.filter((item) => !importedIds.has(item.id));
 
   return (
     <>
       <PageHeader
         title={detail?.name ?? '班级详情'}
-        description="查看班级教师、邀请码与成员；支持改名、重新生成邀请码和删除班级。"
+        description="查看班级教师、邀请码、班级课本与成员；支持导入课本、改名、重新生成邀请码和删除班级。"
         onBack={() => navigate('/classes')}
         extra={
           <Space>
@@ -193,6 +293,24 @@ export function ClassDetailPage() {
           </Descriptions>
         </Card>
       ) : null}
+      <Card
+        title="班级课本"
+        style={{ marginBottom: 16 }}
+        extra={(
+          <Button type="primary" onClick={() => void openImportTextbooks()}>
+            导入课本
+          </Button>
+        )}
+      >
+        <Table<ClassTextbook>
+          rowKey="id"
+          columns={textbookColumns}
+          dataSource={detail?.textbooks ?? []}
+          pagination={false}
+          size="middle"
+          locale={{ emptyText: '暂未导入课本，点击右上角「导入课本」选择课本' }}
+        />
+      </Card>
       <Card title="班级教师" style={{ marginBottom: 16 }}>
         <Space direction="vertical" size={10}>
           {(detail?.teachers ?? []).map((teacher) => (
@@ -211,13 +329,41 @@ export function ClassDetailPage() {
       <Card title="成员名单">
         <Table<AdminClassMember>
           rowKey="id"
-          columns={columns}
+          columns={memberColumns}
           dataSource={detail?.members ?? []}
           pagination={false}
           size="middle"
           locale={{ emptyText: '暂无成员' }}
         />
       </Card>
+      <Modal
+        title="导入课本"
+        open={textbookOpen}
+        onOk={() => void handleImportTextbooks()}
+        onCancel={() => setTextbookOpen(false)}
+        confirmLoading={textbookSaving}
+        okText="导入"
+        cancelText="取消"
+        forceRender
+      >
+        <Typography.Paragraph type="secondary">
+          从课本资源中选择要导入到本班级的课本，可多选；导入后教师和学生可在班级课本中查看。
+        </Typography.Paragraph>
+        <Select
+          mode="multiple"
+          style={{ width: '100%' }}
+          placeholder="请选择课本"
+          loading={textbookOptionsLoading}
+          value={selectedTextbookIds}
+          onChange={setSelectedTextbookIds}
+          optionFilterProp="label"
+          options={availableTextbooks.map((item) => ({
+            value: item.id,
+            label: `${item.name}（${gradeLabel(item.grade)}${semesterLabel(item.semester)} · ${item.unitCount} 单元 / ${item.lessonCount} 篇）`,
+          }))}
+          notFoundContent={textbookOptionsLoading ? '加载中…' : '没有可导入的课本'}
+        />
+      </Modal>
       <Modal
         title="修改班级名称"
         open={renameOpen}

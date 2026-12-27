@@ -1,8 +1,8 @@
 /**
- * 其它作业：老师说明、0~5 张图片、学生说明、提交与批改结果。
+ * 其它作业：老师说明、0~5 张图片、学生说明、提交与截止前重复提交。
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { assignmentsApi } from '../../../api/assignments';
 import { errorMessage } from '../../../api/client';
@@ -26,7 +26,7 @@ import {
   TextField,
   type StatusTone,
 } from '../../../components/base';
-import { pickImage } from '../../../media';
+import { pickImages } from '../../../media';
 import { useConfirm, useToast } from '../../../ui/feedback';
 import { useTheme } from '../../../ui/theme';
 import { formatDateTime } from '../../../utils/format';
@@ -35,16 +35,9 @@ const MAX_FILES = 5;
 const MAX_NOTE = 500;
 
 function statusMeta(status: number): { label: string; tone: StatusTone } {
-  switch (status) {
-    case 1:
-      return { label: '待批改', tone: 'pending' };
-    case 2:
-      return { label: '已通过', tone: 'success' };
-    case 3:
-      return { label: '未通过', tone: 'danger' };
-    default:
-      return { label: '未提交', tone: 'neutral' };
-  }
+  return status === 1
+    ? { label: '已提交', tone: 'success' }
+    : { label: '未提交', tone: 'neutral' };
 }
 
 export default function OtherAssignmentScreen() {
@@ -61,7 +54,10 @@ export default function OtherAssignmentScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const uploadingRef = useRef(false);
+  const submittingRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,50 +84,72 @@ export default function OtherAssignmentScreen() {
   const canModify = other?.canModify === true;
   const files = other?.files ?? [];
   const status = statusMeta(other?.status ?? 0);
+  const uploadLabel = uploadProgress
+    ? `上传中 ${uploadProgress.done}/${uploadProgress.total}…`
+    : '上传中…';
 
-  const addImage = async (source: 'camera' | 'library') => {
-    if (!canModify || files.length >= MAX_FILES || uploading) {
+  const addImages = async (source: 'camera' | 'library') => {
+    if (!canModify || uploadingRef.current || submittingRef.current) {
       return;
     }
-    const picked = await pickImage(source);
-    if (picked.permissionDenied) {
-      toast(source === 'camera' ? '请允许使用相机后再试' : '请允许访问相册后再试');
+    const remaining = MAX_FILES - files.length;
+    if (remaining <= 0) {
       return;
     }
-    if (picked.error) {
-      toast(picked.error);
-      return;
-    }
-    if (!picked.image) {
-      return;
-    }
-    setUploading(true);
+    uploadingRef.current = true;
     try {
-      const prepared = await compressImageForUpload(picked.image);
-      const grant = await assignmentsApi.requestOtherUpload(assignmentId, {
-        fileName: prepared.name,
-        contentType: prepared.mimeType,
-        size: prepared.size,
-      });
-      await putToPresignedUrl(grant.url, prepared.uri, prepared.mimeType);
-      const next = await assignmentsApi.completeOtherUpload(assignmentId, grant.uploadToken);
-      setOther(next);
-      setNote(next.note ?? '');
-      toast('图片已上传');
-    } catch (err) {
-      toast(errorMessage(err));
+      const picked = await pickImages(source, remaining);
+      if (picked.permissionDenied) {
+        toast(source === 'camera' ? '请允许使用相机后再试' : '请允许访问相册后再试');
+        return;
+      }
+      if (picked.error) {
+        toast(picked.error);
+        return;
+      }
+      const images = picked.images.slice(0, remaining);
+      if (images.length === 0) {
+        return;
+      }
+      setUploading(true);
+      setUploadProgress({ done: 0, total: images.length });
+      let uploaded = 0;
+      try {
+        for (let index = 0; index < images.length; index += 1) {
+          setUploadProgress({ done: index, total: images.length });
+          const prepared = await compressImageForUpload(images[index]);
+          const grant = await assignmentsApi.requestOtherUpload(assignmentId, {
+            fileName: prepared.name,
+            contentType: prepared.mimeType,
+            size: prepared.size,
+          });
+          await putToPresignedUrl(grant.url, prepared.uri, prepared.mimeType);
+          const next = await assignmentsApi.completeOtherUpload(assignmentId, grant.uploadToken);
+          uploaded += 1;
+          setOther(next);
+          setUploadProgress({ done: uploaded, total: images.length });
+        }
+        toast(images.length === 1 ? '图片已上传' : `已上传 ${uploaded} 张图片`);
+      } catch (err) {
+        toast(uploaded > 0
+          ? `已上传 ${uploaded} 张，其余上传失败：${errorMessage(err)}`
+          : errorMessage(err));
+      } finally {
+        setUploading(false);
+        setUploadProgress(null);
+      }
     } finally {
-      setUploading(false);
+      uploadingRef.current = false;
     }
   };
 
   const removeFile = async (fileId: string) => {
-    if (!canModify) {
+    if (!canModify || uploadingRef.current || submittingRef.current) {
       return;
     }
     const confirmed = await confirm({
       title: '删除附件',
-      message: '删除后需要重新上传；已经批改的作业会回到待批改。',
+      message: '删除后需要重新上传，可修改后重新提交。',
       confirmText: '删除',
       danger: true,
     });
@@ -141,36 +159,30 @@ export default function OtherAssignmentScreen() {
     try {
       const next = await assignmentsApi.deleteOtherFile(assignmentId, fileId);
       setOther(next);
-      setNote(next.note ?? '');
     } catch (err) {
       toast(errorMessage(err));
     }
   };
 
   const submit = async () => {
-    if (!canModify || submitting) {
+    if (!canModify || submittingRef.current || uploadingRef.current) {
       return;
     }
-    if (other && (other.status === 2 || other.status === 3)) {
-      const confirmed = await confirm({
-        title: '重新提交',
-        message: '重新提交后老师需要重新批改，原来的通过/不通过结果会作废。',
-        confirmText: '继续提交',
-      });
-      if (!confirmed) {
-        return;
-      }
-    }
-    setSubmitting(true);
+    submittingRef.current = true;
     try {
-      const next = await assignmentsApi.submitOther(assignmentId, note.trim());
-      setOther(next);
-      setNote(next.note ?? '');
-      toast('已提交');
-    } catch (err) {
-      toast(errorMessage(err));
+      setSubmitting(true);
+      try {
+        const next = await assignmentsApi.submitOther(assignmentId, note.trim());
+        setOther(next);
+        setNote(next.note ?? '');
+        toast('已提交');
+      } catch (err) {
+        toast(errorMessage(err));
+      } finally {
+        setSubmitting(false);
+      }
     } finally {
-      setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 
@@ -184,6 +196,10 @@ export default function OtherAssignmentScreen() {
       </Page>
     );
   }
+
+  const footerHint = other.status === 0
+    ? '0 张图片也能提交，截止前可随时修改'
+    : '已提交；截止前可修改后重新提交';
 
   return (
     <Page
@@ -199,13 +215,16 @@ export default function OtherAssignmentScreen() {
       footer={
         <View style={styles.footer}>
           {canModify ? (
-            <PrimaryButton
-              title={submitting ? '提交中…' : '提交'}
-              onPress={() => void submit()}
-              loading={submitting}
-              disabled={uploading}
-              block
-            />
+            <>
+              <Text style={styles.footerHint}>{footerHint}</Text>
+              <PrimaryButton
+                title={submitting ? '提交中…' : other.status === 0 ? '提交' : '重新提交'}
+                onPress={() => void submit()}
+                loading={submitting}
+                disabled={uploading}
+                block
+              />
+            </>
           ) : (
             <Text style={styles.closed}>作业已截止，只能查看</Text>
           )}
@@ -228,7 +247,7 @@ export default function OtherAssignmentScreen() {
         {files.length === 0 ? (
           <EmptyState
             title="还没有附件"
-            description="最多 5 张图片，0 张也能提交。"
+            description="最多 5 张图片，0 张也能提交；支持拍照或从相册多选。"
             icon="image"
           />
         ) : (
@@ -252,23 +271,28 @@ export default function OtherAssignmentScreen() {
           </View>
         )}
         {canModify && files.length < MAX_FILES ? (
-          <View style={styles.uploadRow}>
-            <SecondaryButton
-              title={uploading ? '上传中…' : '拍照上传'}
-              onPress={() => void addImage('camera')}
-              disabled={uploading}
-              style={styles.uploadButton}
-            />
-            <SecondaryButton
-              title="从相册选择"
-              onPress={() => void addImage('library')}
-              disabled={uploading}
-              style={styles.uploadButton}
-            />
-          </View>
+          <>
+            <View style={styles.uploadRow}>
+              <SecondaryButton
+                title={uploading ? uploadLabel : '拍照上传'}
+                onPress={() => void addImages('camera')}
+                disabled={uploading || submitting}
+                style={styles.uploadButton}
+              />
+              <SecondaryButton
+                title={uploading ? '上传中…' : '从相册选择'}
+                onPress={() => void addImages('library')}
+                disabled={uploading || submitting}
+                style={styles.uploadButton}
+              />
+            </View>
+            <Text style={styles.hint}>
+              最多 5 张图片，可多次拍照或从相册一次多选；单张不超过 20MB。
+            </Text>
+          </>
         ) : null}
         {canModify && files.length >= MAX_FILES ? (
-          <Text style={styles.hint}>最多上传 5 份附件</Text>
+          <Text style={styles.hint}>已上传 5 张，已达上限</Text>
         ) : null}
       </Card>
 
@@ -285,18 +309,6 @@ export default function OtherAssignmentScreen() {
         />
         {!canModify ? <Text style={styles.hint}>作业已截止，不能修改说明。</Text> : null}
       </Card>
-
-      {other.status >= 2 ? (
-        <Card padding={16} style={styles.card}>
-          <View style={styles.headRow}>
-            <Text style={styles.teacherTitle}>批改结果</Text>
-            <StatusTag tone={status.tone}>{status.label}</StatusTag>
-          </View>
-          <Text style={styles.score}>{other.manualScore ?? '—'}</Text>
-          <Text style={styles.scoreLabel}>人工分</Text>
-          {other.gradedAt ? <Text style={styles.hint}>批改时间 {formatDateTime(other.gradedAt)}</Text> : null}
-        </Card>
-      ) : null}
     </Page>
   );
 }
@@ -329,9 +341,8 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     uploadRow: { flexDirection: 'row', gap: 8, paddingTop: 6 },
     uploadButton: { flex: 1 },
     hint: { fontSize: 11, color: tokens.colors.fg3 },
-    footer: { paddingTop: 8, alignItems: 'center' },
+    footer: { paddingTop: 8, alignItems: 'center', gap: 6 },
+    footerHint: { fontSize: 11, color: tokens.colors.fg3, textAlign: 'center' },
     closed: { fontSize: 12, color: tokens.colors.fg3, paddingVertical: 10 },
-    score: { fontSize: 40, fontWeight: '700', color: tokens.colors.fg, textAlign: 'center' },
-    scoreLabel: { fontSize: 11, color: tokens.colors.fg3, textAlign: 'center' },
   });
 }

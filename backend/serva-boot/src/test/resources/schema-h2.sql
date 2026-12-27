@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS cs_assignment_recording;
 DROP TABLE IF EXISTS cs_assignment_section;
 DROP TABLE IF EXISTS cs_assignment_class;
 DROP TABLE IF EXISTS cs_assignment;
+DROP TABLE IF EXISTS cs_class_textbook;
 DROP TABLE IF EXISTS cs_class_join_request;
 DROP TABLE IF EXISTS cs_class_member;
 DROP TABLE IF EXISTS cs_class_teacher;
@@ -189,6 +190,20 @@ CREATE INDEX uk_cs_class_join_request_pending ON cs_class_join_request (class_id
 CREATE INDEX idx_cs_class_join_request_class ON cs_class_join_request (class_id, status, created_at);
 CREATE INDEX idx_cs_class_join_request_user ON cs_class_join_request (user_id, status, created_at);
 
+CREATE TABLE cs_class_textbook
+(
+    id          BIGINT PRIMARY KEY,
+    class_id    BIGINT    NOT NULL,
+    textbook_id BIGINT    NOT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted     SMALLINT  NOT NULL DEFAULT 0
+);
+
+CREATE UNIQUE INDEX uk_cs_class_textbook_class_textbook ON cs_class_textbook (class_id, textbook_id);
+CREATE INDEX idx_cs_class_textbook_class ON cs_class_textbook (class_id);
+CREATE INDEX idx_cs_class_textbook_textbook ON cs_class_textbook (textbook_id);
+
 -- ---------------------------------------------------------------------------
 -- REQ-004 用户使用：H2 不支持部分唯一索引，使用普通索引
 -- 唯一性由 core 校验与 PG 部分唯一索引保证
@@ -296,10 +311,7 @@ CREATE TABLE cs_assignment_other
     user_id       BIGINT       NOT NULL,
     note          VARCHAR(500) NOT NULL DEFAULT '',
     status        SMALLINT     NOT NULL DEFAULT 0,
-    manual_score  INTEGER,
     submitted_at  TIMESTAMP,
-    graded_at     TIMESTAMP,
-    graded_by     BIGINT,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted       SMALLINT     NOT NULL DEFAULT 0

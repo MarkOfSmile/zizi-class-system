@@ -19,10 +19,10 @@ export const assignmentsApi = {
   detail: (assignmentId: string) =>
     request<AssignmentDetail>(`/api/v1/homeworks/${assignmentId}`),
 
-  /** 本人在某板块的读/背录音与报告。 */
-  sectionRecordings: (assignmentId: string, sectionId: string) =>
+  /** 本人在某板块的读/背录音与报告；不传 mode 时后端优先返回读模式。 */
+  sectionRecordings: (assignmentId: string, sectionId: string, mode?: 1 | 2) =>
     request<AssignmentSectionRecordings>(
-      `/api/v1/homeworks/${assignmentId}/sections/${sectionId}/recordings`,
+      `/api/v1/homeworks/${assignmentId}/sections/${sectionId}/recordings${mode ? `?mode=${mode}` : ''}`,
     ),
 
   /** 上报一次整段评测结果；服务器解析、存储并返回最新读/背状态。 */
@@ -36,7 +36,7 @@ export const assignmentsApi = {
       { method: 'POST', body },
     ),
 
-  /** 其它作业状态、附件与批改结果。 */
+  /** 其它作业状态、附件与提交信息。 */
   other: (assignmentId: string) =>
     request<AssignmentOther>(`/api/v1/homeworks/${assignmentId}/other`),
 
@@ -57,13 +57,13 @@ export const assignmentsApi = {
       body: { uploadToken },
     }),
 
-  /** 删除附件；已批改会回到待批改。 */
+  /** 删除附件。 */
   deleteOtherFile: (assignmentId: string, fileId: string) =>
     request<AssignmentOther>(`/api/v1/homeworks/${assignmentId}/other/files/${fileId}`, {
       method: 'DELETE',
     }),
 
-  /** 提交其它作业；0 附件也可以提交。 */
+  /** 提交其它作业；0 附件也可以提交，截止前可重复提交。 */
   submitOther: (assignmentId: string, note: string) =>
     request<AssignmentOther>(`/api/v1/homeworks/${assignmentId}/other/submit`, {
       method: 'POST',

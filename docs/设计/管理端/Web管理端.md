@@ -5,7 +5,7 @@ status: active
 requirement_assets: []
 prototype_assets: []
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-27
 affected_modules: [backend, admin-web]
 ---
 
@@ -20,7 +20,7 @@ affected_modules: [backend, admin-web]
 - 固定单一账号登录，独立 `web-admin` 令牌；
 - 课本资源：课本列表/新建/编辑/删除；课文与句子编辑；示范音频直传上传/替换、签名直链预览、整篇与逐句试听、毫秒级时间轴；
 - 用户管理：分页搜索、查看角色、成员姓名与班级数、查看用户详情（所在班级名称与任教班级名称）、设置/取消教师标记、删除用户；手机号首次登录注册为学生，升级教师只能由管理端操作；
-- 班级管理：全部老师班级的分页搜索、详情、改名、重新生成邀请码、删除；
+- 班级管理：全部老师班级的分页搜索、详情、改名、重新生成邀请码、删除；班级详情支持从课本资源选择课本导入班级、展示已导入课本并移除；
 - 后端 `serva-web-admin` 模块与前端 `admin-web/` 工程；
 - 交付流程正式纳入 `admin-web` 端（`dev-web` 技能、G2W 门禁、浏览器联调）。
 
@@ -93,7 +93,7 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 
 ## 4. 领域模型与数据结构
 
-无 DDL，全部复用既有表与 `deleted` 逻辑删除字段。
+新增 `cs_class_textbook`（`008_class_textbook.sql`）记录班级与课本的导入关系，其余复用既有表与 `deleted` 逻辑删除字段。
 
 | 对象 | 位置 | 关键字段 |
 |---|---|---|
@@ -103,7 +103,8 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | `ClassAdminRow` | infrastructure | `id`、`name`、`teacherId`、`teacherPhone`、`teacherNickname`、`inviteCode`、`memberCount`、`joinedCount`、`createdAt` |
 | `ManagedUserDTO` | core/operations | 同 `UserAdminRow`，布尔化 `admin`/`teacher` |
 | `ManagedClassDTO` | core/operations | 同 `ClassAdminRow` |
-| `ManagedClassDetailDTO` | core/operations | 班级字段 + `teachers` + `members` |
+| `ManagedClassDetailDTO` | core/operations | 班级字段 + `teachers` + `members` + `textbooks`（已导入课本） |
+| `ClassTextbookDTO` | core/clazz | `id`、`name`、`grade`、`semester`、`unitCount`、`lessonCount`、`importedAt` |
 | `ManagedClassTeacherDTO` | core/operations | `userId`、`phone`、`nickname`、`owner` |
 | `ManagedClassMemberDTO` | core/operations | `id`、`userId`、`displayName`、`joined`、`joinedAt`、`phone`、`nickname` |
 | `WebAdminAuthProperties` | serva-web-admin | 固定账号配置 |
@@ -147,6 +148,17 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 删除 | 复用 `ClazzCoreService.delete`，传入班级实际 `teacherId` |
 | 删班级联 | 逻辑删除成员、作业-班级关联、周汇总与汇总行、班级；作业主体与历史结果保留 |
 | 不提供 | 转移班级、成员增删改、发布作业、批改、查看周汇总 |
+
+### 班级课本
+
+| 规则 | 说明 |
+|---|---|
+| 导入 | 管理端班级详情右上角「导入课本」选择课本资源中的一本或多本课本导入当前班级；已导入的课本在可选列表中排除，重复提交跳过并保持幂等 |
+| 查询 | 班级详情返回 `textbooks` 列表（按年级、册次、id 排序），含课本字段、单元数/课文数与导入时间 |
+| 移除 | 对已导入课本可二次确认后从班级移除；不删除课本资源本身 |
+| 校验 | 班级不存在返回 14001；未选择课本返回 14018；任一所选课本不存在或已删除返回 15001 |
+| 级联 | 删除班级时逻辑删除该班全部课本关联；删除课本时逻辑删除其全部班级关联；删除后班级详情与 APP 不再展示该课本 |
+| 资源版本 | 班级课本关联行（`CT` 标签）纳入资源版本指纹，导入/移除后版本变化 |
 
 ### 课本资源
 
@@ -221,9 +233,11 @@ REQ-001 与 REQ-002 的 PRD 写有「不新增网页管理端」。2026-12-12 �
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | GET | `/api/v1/web-admin/classes?keyword=&pageNum=&pageSize=` | 全部班级分页 |
-| GET | `/api/v1/web-admin/classes/{id}` | 班级详情 + 教师列表（创建者在前）+ 成员列表 |
+| GET | `/api/v1/web-admin/classes/{id}` | 班级详情 + 教师列表（创建者在前）+ 成员列表 + 已导入课本 `textbooks` |
 | PUT | `/api/v1/web-admin/classes/{id}` | 修改班级名称 |
 | POST | `/api/v1/web-admin/classes/{id}/invite-code` | 重新生成邀请码 |
+| POST | `/api/v1/web-admin/classes/{id}/textbooks` | 选择课本导入班级，入参 `{textbookIds:[...]}`，返回导入后的 `textbooks` |
+| DELETE | `/api/v1/web-admin/classes/{id}/textbooks/{textbookId}` | 从班级移除已导入课本 |
 | DELETE | `/api/v1/web-admin/classes/{id}` | 删除班级 |
 
 ## 8. 核心流程
@@ -337,7 +351,7 @@ flowchart TD
 | `/lessons/:id/audio` | 示范音频 | 三步直传/替换、签名直链整篇与逐句试听、毫秒微调、保存时间轴 |
 | `/users` | 用户管理 | 搜索、分页、角色标签、成员姓名、教师开关、删除、详情抽屉（所在班级名称与任教班级名称） |
 | `/classes` | 班级管理 | 搜索、分页、邀请码复制、查看/改名/删除 |
-| `/classes/:id` | 班级详情 | 老师/邀请码/成员、改名、重生成邀请码、删除 |
+| `/classes/:id` | 班级详情 | 老师/邀请码/班级课本（导入/移除）/成员、改名、重生成邀请码、删除 |
 
 ### 工程与实现
 

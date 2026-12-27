@@ -152,23 +152,11 @@ public class AssignmentProgressSupport {
      *
      * @param assignmentId 作业 id
      * @param userId       学生用户 id
-     * @return 状态：0 未提交，1 待批改，2 通过，3 不通过；无记录返回 0
+     * @return 状态：0 未提交，1 已提交；无记录返回 0；历史已批改状态视为已提交
      */
     public int otherStatus(Long assignmentId, Long userId) {
         AssignmentOtherEntity other = assignmentOtherDb.queryByAssignmentAndUser(assignmentId, userId);
-        return other == null || other.getStatus() == null ? 0 : other.getStatus();
-    }
-
-    /**
-     * 其它作业人工分。
-     *
-     * @param assignmentId 作业 id
-     * @param userId       学生用户 id
-     * @return 人工分；无记录或未批改返回 null
-     */
-    public Integer otherScore(Long assignmentId, Long userId) {
-        AssignmentOtherEntity other = assignmentOtherDb.queryByAssignmentAndUser(assignmentId, userId);
-        return other == null ? null : other.getManualScore();
+        return other == null || other.getStatus() == null || other.getStatus() == 0 ? 0 : 1;
     }
 
     /**

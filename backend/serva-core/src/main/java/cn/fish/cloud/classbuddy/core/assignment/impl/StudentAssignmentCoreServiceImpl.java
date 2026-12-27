@@ -86,14 +86,8 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
     /** 其它作业状态：未提交 */
     private static final int OTHER_STATUS_NONE = 0;
 
-    /** 其它作业状态：待批改 */
-    private static final int OTHER_STATUS_PENDING = 1;
-
-    /** 其它作业状态：通过 */
-    private static final int OTHER_STATUS_PASSED = 2;
-
-    /** 其它作业状态：不通过 */
-    private static final int OTHER_STATUS_REJECTED = 3;
+    /** 其它作业状态：已提交 */
+    private static final int OTHER_STATUS_SUBMITTED = 1;
 
     private final ClassMemberDb classMemberDb;
 
@@ -216,8 +210,7 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
             Map<Long, Integer> readCounts = assignmentProgressSupport.readValidCounts(assignment, userId);
             Set<Long> recitePassed = assignmentProgressSupport.recitePassedSections(assignment, userId);
             AssignmentOtherEntity other = otherByAssignment.get(assignment.getId());
-            int otherStatus = other == null || other.getStatus() == null ? OTHER_STATUS_NONE : other.getStatus();
-            Integer manualScore = other == null ? null : other.getManualScore();
+            int otherStatus = normalizeOtherStatus(other == null ? null : other.getStatus());
             int readRequired = assignmentProgressSupport.readValidCount(assignment);
             int readTotal = 0;
             int readDone = 0;
@@ -245,7 +238,7 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
                     }
                 }
             }
-            tasks.add(otherTask(otherStatus, manualScore, assignment.getOtherDescription()));
+            tasks.add(otherTask(otherStatus, assignment.getOtherDescription()));
             boolean readCompleted = assignmentProgressSupport.readCompleted(assignment, sections, readCounts);
             boolean reciteCompleted = assignmentProgressSupport.reciteCompleted(assignment, sections,
                     recitePassed);
@@ -323,8 +316,7 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
         detail.setSections(sections);
         detail.setLessons(assignmentSnapshotSupport.groupLessons(sections));
         AssignmentOtherEntity other = assignmentOtherDb.queryByAssignmentAndUser(assignment.getId(), userId);
-        detail.setOtherStatus(other == null || other.getStatus() == null ? OTHER_STATUS_NONE : other.getStatus());
-        detail.setManualScore(other == null ? null : other.getManualScore());
+        detail.setOtherStatus(normalizeOtherStatus(other == null ? null : other.getStatus()));
         detail.setReadCompleted(assignmentProgressSupport.readCompleted(assignment, entities, readCounts));
         detail.setReciteCompleted(assignmentProgressSupport.reciteCompleted(assignment, entities, recitePassed));
         return detail;
@@ -409,7 +401,6 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
         try {
             return transactionTemplate.execute(status -> {
                 AssignmentOtherEntity other = ensureOther(assignment.getId(), userId);
-                resetGradeIfNeeded(other);
                 int sort = (int) assignmentOtherFileDb.countByOther(other.getId()) + 1;
                 AssignmentOtherFileEntity file = new AssignmentOtherFileEntity();
                 file.setOtherId(other.getId());
@@ -440,10 +431,6 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
         LocalDateTime now = LocalDateTime.now(clock);
         AssignmentOtherDTO result = transactionTemplate.execute(status -> {
             assignmentOtherFileDb.removeById(file.getId());
-            AssignmentOtherEntity latest = assignmentOtherDb.queryById(other.getId());
-            if (latest != null) {
-                resetGradeIfNeeded(latest);
-            }
             return toOtherDto(assignment, userId, now);
         });
         deleteFileQuietly(file.getFileId());
@@ -461,14 +448,10 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
         }
         return transactionTemplate.execute(status -> {
             AssignmentOtherEntity other = ensureOther(assignment.getId(), userId);
-            boolean graded = isGraded(other.getStatus());
             other.setNote(text);
-            other.setStatus(OTHER_STATUS_PENDING);
+            other.setStatus(OTHER_STATUS_SUBMITTED);
             other.setSubmittedAt(now);
             assignmentOtherDb.update(other);
-            if (graded) {
-                assignmentOtherDb.clearGrade(other.getId());
-            }
             return toOtherDto(assignment, userId, now);
         });
     }
@@ -549,11 +532,10 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
         return task;
     }
 
-    private AssignmentOverviewTask otherTask(int status, Integer manualScore, String description) {
+    private AssignmentOverviewTask otherTask(int status, String description) {
         AssignmentOverviewTask task = new AssignmentOverviewTask();
         task.setType("OTHER");
         task.setOtherStatus(status);
-        task.setManualScore(manualScore);
         task.setDescription(nullToEmpty(description));
         return task;
     }
@@ -743,11 +725,9 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
             dto.setNote("");
         }
         else {
-            dto.setStatus(other.getStatus() == null ? OTHER_STATUS_NONE : other.getStatus());
+            dto.setStatus(normalizeOtherStatus(other.getStatus()));
             dto.setNote(nullToEmpty(other.getNote()));
-            dto.setManualScore(other.getManualScore());
             dto.setSubmittedAt(other.getSubmittedAt());
-            dto.setGradedAt(other.getGradedAt());
             for (AssignmentOtherFileEntity file : assignmentOtherFileDb.queryByOther(other.getId())) {
                 dto.getFiles().add(toOtherFileDto(file));
             }
@@ -784,19 +764,10 @@ public class StudentAssignmentCoreServiceImpl implements StudentAssignmentCoreSe
     }
 
     /**
-     * 已批改的其它作业在修改后回到待批改，并清空批改信息。
+     * 归一化其它作业状态：历史已批改状态（2/3）一律视为已提交。
      */
-    private void resetGradeIfNeeded(AssignmentOtherEntity other) {
-        if (!isGraded(other.getStatus())) {
-            return;
-        }
-        other.setStatus(OTHER_STATUS_PENDING);
-        assignmentOtherDb.update(other);
-        assignmentOtherDb.clearGrade(other.getId());
-    }
-
-    private static boolean isGraded(Integer status) {
-        return status != null && (status == OTHER_STATUS_PASSED || status == OTHER_STATUS_REJECTED);
+    private static int normalizeOtherStatus(Integer status) {
+        return status == null || status == OTHER_STATUS_NONE ? OTHER_STATUS_NONE : OTHER_STATUS_SUBMITTED;
     }
 
     private void requireModifiable(AssignmentEntity assignment, LocalDateTime now) {

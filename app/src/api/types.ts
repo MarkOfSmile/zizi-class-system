@@ -250,11 +250,23 @@ export interface JoinApplyRequest {
   displayName: string;
 }
 
+export interface ClassTextbook {
+  id: string;
+  name: string;
+  grade: number;
+  semester: number;
+  unitCount: number;
+  lessonCount: number;
+  importedAt?: string | null;
+}
+
 export interface ClassDetail extends ClassSummary {
   teachers: ClassTeacher[];
   members: ClassMember[];
   /** 待处理的入班申请（仅老师详情返回） */
   joinRequests?: JoinRequest[];
+  /** 班级已导入课本 */
+  textbooks?: ClassTextbook[];
   /** 后端 Long 序列化为字符串 */
   assignmentCount: string;
   pendingCount: string;
@@ -636,8 +648,8 @@ export interface AssignmentDetail {
   publishedAt: string;
   sections: AssignmentSection[];
   lessons: AssignmentLesson[];
+  /** 其它作业状态：0 未提交，1 已提交 */
   otherStatus: number;
-  manualScore: number | null;
   readCompleted: boolean;
   reciteCompleted: boolean;
 }
@@ -658,8 +670,8 @@ export interface AssignmentOverviewTask {
   readValidCount: number | null;
   readRequiredCount: number | null;
   completed: boolean | null;
+  /** 其它作业状态：0 未提交，1 已提交 */
   otherStatus: number | null;
-  manualScore: number | null;
   description: string | null;
 }
 
@@ -685,8 +697,12 @@ export interface AssignmentOverviewItem {
 
 export interface AssignmentLessonSummary {
   lessonId: string;
+  textbookId?: string | null;
   textbookName: string;
+  grade?: number | null;
+  semester?: number | null;
   unitName: string;
+  unitSort?: number | null;
   lessonTitle: string;
   pageCount: number;
   sectionCount: number;
@@ -809,11 +825,10 @@ export interface AssignmentOtherFile {
 
 export interface AssignmentOther {
   assignmentId: string;
+  /** 0 未提交，1 已提交 */
   status: number;
   note: string;
-  manualScore: number | null;
   submittedAt: string | null;
-  gradedAt: string | null;
   files: AssignmentOtherFile[];
   deadlinePassed: boolean;
   canModify: boolean;
@@ -832,8 +847,6 @@ export interface ClassAssignmentSummary {
   readCompletedCount: number;
   reciteCompletedCount: number;
   otherSubmittedCount: number;
-  otherGradedCount: number;
-  otherPassedCount: number;
   tags: string[];
 }
 
@@ -847,7 +860,6 @@ export interface AssignmentStudent {
   reciteSectionDone: number;
   reciteSectionTotal: number;
   otherStatus: number;
-  manualScore: number | null;
   pending: boolean;
 }
 
@@ -899,8 +911,8 @@ export interface OtherReportTag {
 export interface OtherReportRow {
   userId: string;
   displayName: string;
+  /** 0 未提交，1 已提交 */
   status: number;
-  manualScore: number | null;
   submittedAt: string | null;
 }
 
@@ -908,10 +920,6 @@ export interface OtherReport {
   tags: OtherReportTag[];
   studentCount: number;
   submittedCount: number;
-  passedCount: number;
-  failedCount: number;
-  ungradedCount: number;
-  averageScore: number | null;
   rows: OtherReportRow[];
 }
 
@@ -925,7 +933,6 @@ export interface MemberAssignmentStatus {
   reciteSectionDone: number;
   reciteSectionTotal: number;
   otherStatus: number;
-  manualScore: number | null;
   pending: boolean;
 }
 

@@ -53,11 +53,8 @@ public class AssignmentDetailDTO {
     /** 板块按课文/页分组 */
     private List<AssignmentLessonDTO> lessons = new ArrayList<>();
 
-    /** 其它作业状态：0 未提交，1 待批改，2 通过，3 不通过 */
+    /** 其它作业状态：0 未提交，1 已提交 */
     private int otherStatus;
-
-    /** 其它作业人工分 */
-    private Integer manualScore;
 
     /** 本人读是否完成 */
     private boolean readCompleted;

@@ -1,10 +1,13 @@
 package cn.fish.cloud.classbuddy.core.operations;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedClassDetailDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDTO;
 import cn.fish.cloud.classbuddy.core.operations.entity.ManagedUserDetailDTO;
+
+import java.util.List;
 
 /**
  * 管理端编排服务：跨用户/班级子域的分页查询与不可逆操作。
@@ -89,4 +92,20 @@ public interface OperationsCoreService {
      * @param classId 班级 id
      */
     void deleteClass(Long classId);
+    /**
+     * 管理端选择课本导入班级；已导入的课本跳过。
+     *
+     * @param classId     班级 id
+     * @param textbookIds 课本 id 列表
+     * @return 导入后的班级课本文列表
+     */
+    List<ClassTextbookDTO> importClassTextbooks(Long classId, List<Long> textbookIds);
+
+    /**
+     * 管理端从班级移除已导入的课本。
+     *
+     * @param classId    班级 id
+     * @param textbookId 课本 id
+     */
+    void removeClassTextbook(Long classId, Long textbookId);
 }

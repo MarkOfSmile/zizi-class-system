@@ -51,6 +51,7 @@ class ResourceVersionApplicationTest {
 
     @BeforeEach
     void cleanUp() {
+        jdbcTemplate.update("DELETE FROM cs_class_textbook");
         jdbcTemplate.update("DELETE FROM cs_lesson_sentence");
         jdbcTemplate.update("DELETE FROM cs_lesson");
         jdbcTemplate.update("DELETE FROM cs_textbook");

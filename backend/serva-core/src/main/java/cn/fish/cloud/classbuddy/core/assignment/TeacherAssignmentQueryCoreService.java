@@ -1,6 +1,5 @@
 package cn.fish.cloud.classbuddy.core.assignment;
 
-import cn.fish.cloud.classbuddy.core.assignment.entity.AssignmentOtherDTO;
 import cn.fish.cloud.classbuddy.core.assignment.entity.AssignmentRecordingDTO;
 import cn.fish.cloud.classbuddy.core.assignment.entity.AssignmentStudentListDTO;
 import cn.fish.cloud.classbuddy.core.assignment.entity.ClassAssignmentSummaryDTO;
@@ -12,7 +11,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 教师班级作业查询与批改核心服务：本班进度、学生详情、改分、其它批改与报表。
+ * 教师班级作业查询核心服务：本班进度、学生详情、改分、其它作业与报表。
  *
  * <p>所有方法要求当前老师是班级创建者或协作教师；作业必须仍以该班为目标班级；
  * 学生必须是该班当前已加入成员。</p>
@@ -64,21 +63,7 @@ public interface TeacherAssignmentQueryCoreService {
                                                 Integer score);
 
     /**
-     * 批改其它作业：通过/不通过并记录人工分。
-     *
-     * @param teacherId    老师用户 id
-     * @param classId      班级 id
-     * @param assignmentId 作业 id
-     * @param userId       学生用户 id
-     * @param passed       是否通过
-     * @param score        人工分，0~100；可为空表示不打分
-     * @return 批改后的其它作业详情
-     */
-    AssignmentOtherDTO gradeOther(Long teacherId, Long classId, Long assignmentId, Long userId, Boolean passed,
-                                  Integer score);
-
-    /**
-     * 其它作业报表：按作业标签与提交时间过滤，统计提交、批改与人工分。
+     * 其它作业报表：按作业标签与提交时间过滤，统计提交情况。
      *
      * @param teacherId    老师用户 id
      * @param classId      班级 id

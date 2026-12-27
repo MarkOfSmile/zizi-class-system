@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "serva.lesson-content")
 public class LessonContentProperties {
 
-    /** 内容读取实现：unconfigured / fixture / local-pep */
-    private String provider = "unconfigured";
+    /** 内容读取实现：textbook（默认，读取教材库）/ unconfigured / fixture / local-pep */
+    private String provider = "textbook";
 
     /** local-pep 页图与音频所在目录 */
     private String localPath = "./data/pep/g3-vol1";

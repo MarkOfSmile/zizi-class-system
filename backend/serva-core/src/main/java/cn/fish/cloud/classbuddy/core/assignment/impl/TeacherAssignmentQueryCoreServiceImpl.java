@@ -52,7 +52,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 教师班级作业查询与批改核心服务实现。
+ * 教师班级作业查询核心服务实现。
  *
  * <p>权限统一走 {@link AssignmentAccessSupport#requireClassTeacher}；作业必须仍以路径班级为目标班级；
  * 学生必须是该班当前已加入成员。读/背进度与待完成状态复用 {@link AssignmentProgressSupport}，
@@ -65,14 +65,8 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
     /** 其它作业状态：未提交 */
     private static final int OTHER_STATUS_NONE = 0;
 
-    /** 其它作业状态：待批改 */
-    private static final int OTHER_STATUS_PENDING = 1;
-
-    /** 其它作业状态：通过 */
-    private static final int OTHER_STATUS_PASSED = 2;
-
-    /** 其它作业状态：不通过 */
-    private static final int OTHER_STATUS_REJECTED = 3;
+    /** 其它作业状态：已提交 */
+    private static final int OTHER_STATUS_SUBMITTED = 1;
 
     private final ClassMemberDb classMemberDb;
 
@@ -133,8 +127,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
             int readCompletedCount = 0;
             int reciteCompletedCount = 0;
             int otherSubmittedCount = 0;
-            int otherGradedCount = 0;
-            int otherPassedCount = 0;
             for (ClassMemberEntity student : students) {
                 Long userId = student.getUserId();
                 if (userId == null) {
@@ -151,12 +143,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
                 if (otherStatus != OTHER_STATUS_NONE) {
                     otherSubmittedCount++;
                 }
-                if (isGraded(otherStatus)) {
-                    otherGradedCount++;
-                }
-                if (otherStatus == OTHER_STATUS_PASSED) {
-                    otherPassedCount++;
-                }
             }
             ClassAssignmentSummaryDTO dto = new ClassAssignmentSummaryDTO();
             dto.setId(assignment.getId());
@@ -171,8 +157,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
             dto.setReadCompletedCount(readCompletedCount);
             dto.setReciteCompletedCount(reciteCompletedCount);
             dto.setOtherSubmittedCount(otherSubmittedCount);
-            dto.setOtherGradedCount(otherGradedCount);
-            dto.setOtherPassedCount(otherPassedCount);
             dto.setTags(tagsOf(assignment.getId()));
             result.add(dto);
         }
@@ -219,7 +203,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
                     : otherByUser.get(student.getUserId());
             int otherStatus = otherStatus(other);
             item.setOtherStatus(otherStatus);
-            item.setManualScore(other == null ? null : other.getManualScore());
             if (student.getUserId() == null) {
                 item.setPending(true);
                 dto.getStudents().add(item);
@@ -300,33 +283,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
     }
 
     @Override
-    public AssignmentOtherDTO gradeOther(Long teacherId, Long classId, Long assignmentId, Long userId,
-                                         Boolean passed, Integer score) {
-        assignmentAccessSupport.requireClassTeacher(teacherId, classId);
-        AssignmentEntity assignment = requireAssignmentInClass(classId, assignmentId);
-        requireJoinedMember(classId, userId);
-        if (passed == null || (score != null && (score < 0 || score > 100))) {
-            throw AssignmentErrorCode.GRADE_INVALID.toException();
-        }
-        AssignmentOtherEntity other = assignmentOtherDb.queryByAssignmentAndUser(assignment.getId(), userId);
-        if (other == null || other.getStatus() == null || other.getStatus() == OTHER_STATUS_NONE) {
-            throw AssignmentErrorCode.OTHER_NOT_SUBMITTED.toException();
-        }
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (score == null) {
-            assignmentOtherDb.clearGrade(other.getId());
-        }
-        other.setStatus(passed ? OTHER_STATUS_PASSED : OTHER_STATUS_REJECTED);
-        other.setManualScore(score);
-        other.setGradedAt(now);
-        other.setGradedBy(teacherId);
-        if (assignmentOtherDb.update(other) == 0) {
-            throw AssignmentErrorCode.OTHER_NOT_SUBMITTED.toException();
-        }
-        return toOtherDto(assignment, userId, now);
-    }
-
-    @Override
     public OtherReportDTO otherReport(Long teacherId, Long classId, Long assignmentId, List<String> tags,
                                       LocalDate from, LocalDate to) {
         assignmentAccessSupport.requireClassTeacher(teacherId, classId);
@@ -340,49 +296,26 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
         }
         List<ClassMemberEntity> students = joinedMembers(classId);
         Map<Long, AssignmentOtherEntity> otherByUser = othersByUser(assignment.getId());
-        List<Integer> manualScores = new ArrayList<>();
         for (ClassMemberEntity student : students) {
             AssignmentOtherEntity other = student.getUserId() == null ? null
                     : otherByUser.get(student.getUserId());
             int status = otherStatus(other);
-            Integer manualScore = other == null ? null : other.getManualScore();
             LocalDateTime submittedAt = other == null ? null : other.getSubmittedAt();
             if (!matchesDateRange(submittedAt, from, to)) {
                 status = OTHER_STATUS_NONE;
-                manualScore = null;
                 submittedAt = null;
             }
             OtherReportRowDTO row = new OtherReportRowDTO();
             row.setUserId(student.getUserId());
             row.setDisplayName(student.getDisplayName());
             row.setStatus(status);
-            row.setManualScore(manualScore);
             row.setSubmittedAt(submittedAt);
             report.getRows().add(row);
             if (status != OTHER_STATUS_NONE) {
                 report.setSubmittedCount(report.getSubmittedCount() + 1);
-                if (status == OTHER_STATUS_PASSED) {
-                    report.setPassedCount(report.getPassedCount() + 1);
-                }
-                if (status == OTHER_STATUS_REJECTED) {
-                    report.setFailedCount(report.getFailedCount() + 1);
-                }
-                if (status == OTHER_STATUS_PENDING) {
-                    report.setUngradedCount(report.getUngradedCount() + 1);
-                }
-                if (manualScore != null) {
-                    manualScores.add(manualScore);
-                }
             }
         }
         report.setStudentCount(students.size());
-        if (!manualScores.isEmpty()) {
-            double total = 0;
-            for (Integer score : manualScores) {
-                total += score;
-            }
-            report.setAverageScore(total / manualScores.size());
-        }
         for (String tag : selectedTags) {
             OtherReportTagDTO tagDto = new OtherReportTagDTO();
             tagDto.setName(tag);
@@ -434,7 +367,6 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
             dto.setReciteSectionTotal(progress.reciteTotal());
             dto.setReciteSectionDone(progress.reciteDone());
             dto.setOtherStatus(otherStatus);
-            dto.setManualScore(other == null ? null : other.getManualScore());
             dto.setPending(!progress.readCompleted() || !progress.reciteCompleted()
                     || otherStatus == OTHER_STATUS_NONE);
             result.add(dto);
@@ -642,9 +574,7 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
         else {
             dto.setStatus(otherStatus(other));
             dto.setNote(other.getNote() == null ? "" : other.getNote());
-            dto.setManualScore(other.getManualScore());
             dto.setSubmittedAt(other.getSubmittedAt());
-            dto.setGradedAt(other.getGradedAt());
             for (AssignmentOtherFileEntity file : safeList(assignmentOtherFileDb.queryByOther(other.getId()))) {
                 dto.getFiles().add(toOtherFileDto(file));
             }
@@ -832,11 +762,8 @@ public class TeacherAssignmentQueryCoreServiceImpl implements TeacherAssignmentQ
     }
 
     private static int otherStatus(AssignmentOtherEntity other) {
-        return other == null || other.getStatus() == null ? OTHER_STATUS_NONE : other.getStatus();
-    }
-
-    private static boolean isGraded(int status) {
-        return status == OTHER_STATUS_PASSED || status == OTHER_STATUS_REJECTED;
+        return other == null || other.getStatus() == null || other.getStatus() == OTHER_STATUS_NONE
+                ? OTHER_STATUS_NONE : OTHER_STATUS_SUBMITTED;
     }
 
     private static <T> List<T> safeList(List<T> values) {

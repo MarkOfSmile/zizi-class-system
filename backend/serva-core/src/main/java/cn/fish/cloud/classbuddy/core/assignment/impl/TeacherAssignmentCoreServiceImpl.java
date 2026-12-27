@@ -30,7 +30,11 @@ import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.Assi
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.AssignmentEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.AssignmentSectionEntity;
 import cn.fish.cloud.classbuddy.infrastructure.repository.assignment.entity.AssignmentTagEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.ClassTextbookDb;
 import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.clazz.entity.ClassTextbookEntity;
+import cn.fish.cloud.classbuddy.infrastructure.repository.textbook.TextbookDb;
+import cn.fish.cloud.classbuddy.infrastructure.repository.textbook.entity.TextbookEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,8 +43,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 老师班级作业核心服务实现。
@@ -73,6 +80,16 @@ public class TeacherAssignmentCoreServiceImpl implements TeacherAssignmentCoreSe
     /** 作业名称最大长度 */
     private static final int TITLE_MAX_LENGTH = 50;
 
+    /** 可选课文排序：年级、册次、课本、单元、课文 */
+    private static final Comparator<LessonSummaryDTO> LESSON_ORDER = Comparator
+            .comparing(LessonSummaryDTO::getGrade, Comparator.nullsLast(Integer::compareTo))
+            .thenComparing(LessonSummaryDTO::getSemester, Comparator.nullsLast(Integer::compareTo))
+            .thenComparing(LessonSummaryDTO::getTextbookId, Comparator.nullsLast(Long::compareTo))
+            .thenComparing(LessonSummaryDTO::getTextbookName, Comparator.nullsLast(String::compareTo))
+            .thenComparing(LessonSummaryDTO::getUnitSort, Comparator.nullsLast(Integer::compareTo))
+            .thenComparing(LessonSummaryDTO::getUnitName, Comparator.nullsLast(String::compareTo))
+            .thenComparing(LessonSummaryDTO::getLessonId, Comparator.nullsLast(Long::compareTo));
+
     private final AssignmentDb assignmentDb;
 
     private final AssignmentClassDb assignmentClassDb;
@@ -84,6 +101,10 @@ public class TeacherAssignmentCoreServiceImpl implements TeacherAssignmentCoreSe
     private final AssignmentAccessSupport assignmentAccessSupport;
 
     private final AssignmentSnapshotSupport assignmentSnapshotSupport;
+
+    private final ClassTextbookDb classTextbookDb;
+
+    private final TextbookDb textbookDb;
 
     private final LessonContentReader lessonContentReader;
 
@@ -157,8 +178,61 @@ public class TeacherAssignmentCoreServiceImpl implements TeacherAssignmentCoreSe
     }
 
     @Override
-    public List<LessonSummaryDTO> listLessons() {
-        return lessonContentReader.listLessons();
+    public List<LessonSummaryDTO> listLessons(Long teacherId, List<Long> classIds) {
+        List<LessonSummaryDTO> all = new ArrayList<>(lessonContentReader.listLessons());
+        List<LessonSummaryDTO> visible = filterLessonsByClassTextbooks(teacherId, classIds, all);
+        visible.sort(LESSON_ORDER);
+        return visible;
+    }
+
+    /**
+     * 按目标班级已导入的课本过滤可选课文；未传班级时返回全部可选课文。
+     */
+    private List<LessonSummaryDTO> filterLessonsByClassTextbooks(Long teacherId, List<Long> classIds,
+                                                                 List<LessonSummaryDTO> summaries) {
+        if (classIds == null || classIds.isEmpty()) {
+            return summaries;
+        }
+        LinkedHashSet<Long> distinctClassIds = new LinkedHashSet<>();
+        for (Long classId : classIds) {
+            if (classId == null) {
+                throw ClassErrorCode.CLASS_NOT_FOUND.toException();
+            }
+            distinctClassIds.add(classId);
+        }
+        for (Long classId : distinctClassIds) {
+            assignmentAccessSupport.requireOwnedClass(teacherId, classId);
+        }
+        List<ClassTextbookEntity> relations =
+                classTextbookDb.queryByClassIds(new ArrayList<>(distinctClassIds));
+        if (relations.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Set<Long> allowedTextbookIds = new HashSet<>();
+        for (ClassTextbookEntity relation : relations) {
+            if (relation != null && relation.getTextbookId() != null) {
+                allowedTextbookIds.add(relation.getTextbookId());
+            }
+        }
+        Set<String> allowedTextbookNames = new HashSet<>();
+        for (TextbookEntity textbook : textbookDb.queryByIds(new ArrayList<>(allowedTextbookIds))) {
+            if (textbook != null && textbook.getName() != null) {
+                allowedTextbookNames.add(textbook.getName());
+            }
+        }
+        List<LessonSummaryDTO> result = new ArrayList<>();
+        for (LessonSummaryDTO summary : summaries) {
+            if (summary == null) {
+                continue;
+            }
+            boolean visible = summary.getTextbookId() != null
+                    ? allowedTextbookIds.contains(summary.getTextbookId())
+                    : allowedTextbookNames.contains(summary.getTextbookName());
+            if (visible) {
+                result.add(summary);
+            }
+        }
+        return result;
     }
 
     @Override

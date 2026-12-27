@@ -18,4 +18,7 @@ public class WebAdminClassDetailResponse extends WebAdminClassResponse {
 
     /** 成员列表（含待加入占位） */
     private List<WebAdminClassMemberResponse> members = new ArrayList<>();
+
+    /** 班级已导入课本 */
+    private List<WebAdminClassTextbookResponse> textbooks = new ArrayList<>();
 }

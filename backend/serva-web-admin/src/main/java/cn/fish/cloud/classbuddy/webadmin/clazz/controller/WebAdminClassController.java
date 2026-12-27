@@ -7,6 +7,8 @@ import cn.fish.cloud.classbuddy.webadmin.clazz.converter.WebAdminClassConverter;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassDetailResponse;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassNameRequest;
 import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassResponse;
+import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassTextbookImportRequest;
+import cn.fish.cloud.classbuddy.webadmin.clazz.entity.WebAdminClassTextbookResponse;
 import cn.fish.cloud.classbuddy.webadmin.common.WebAdminGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -88,6 +90,38 @@ public class WebAdminClassController extends BaseController {
     public ResponseResult<WebAdminClassResponse> regenerateInviteCode(@PathVariable Long id) {
         webAdminGuard.requireAdmin();
         return result(WebAdminClassConverter.toResponse(operationsCoreService.regenerateInviteCode(id)));
+    }
+
+    /**
+     * 选择课本导入班级；已导入的课本跳过。
+     *
+     * @param id      班级 id
+     * @param request 课本 id 列表
+     * @return 导入后的班级课本文列表
+     */
+    @PostMapping("/{id}/textbooks")
+    public ResponseResult<List<WebAdminClassTextbookResponse>> importTextbooks(
+            @PathVariable Long id,
+            @RequestBody(required = false) WebAdminClassTextbookImportRequest request) {
+        webAdminGuard.requireAdmin();
+        return result(operationsCoreService.importClassTextbooks(id,
+                        request == null ? null : request.getTextbookIds()).stream()
+                .map(WebAdminClassConverter::toTextbookResponse)
+                .toList());
+    }
+
+    /**
+     * 从班级移除已导入的课本。
+     *
+     * @param id         班级 id
+     * @param textbookId 课本 id
+     * @return 空响应
+     */
+    @DeleteMapping("/{id}/textbooks/{textbookId}")
+    public ResponseResult<Void> removeTextbook(@PathVariable Long id, @PathVariable Long textbookId) {
+        webAdminGuard.requireAdmin();
+        operationsCoreService.removeClassTextbook(id, textbookId);
+        return result();
     }
 
     /**

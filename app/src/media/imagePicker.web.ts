@@ -5,35 +5,38 @@ import type { ImagePickResult, ImagePickSource, PickedImage } from './imagePicke
 
 export type { ImagePickResult, ImagePickSource, PickedImage };
 
-function pickWithInput(): Promise<PickedImage | null> {
+function pickWithInput(limit: number): Promise<PickedImage[]> {
   return new Promise((resolve) => {
     if (typeof document === 'undefined') {
-      resolve(null);
+      resolve([]);
       return;
     }
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png';
+    input.multiple = limit > 1;
     input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) {
-        resolve(null);
+      const files = Array.from(input.files ?? []).slice(0, limit);
+      if (files.length === 0) {
+        resolve([]);
         return;
       }
-      resolve({
+      resolve(files.map((file, index) => ({
         uri: URL.createObjectURL(file),
-        name: file.name || `writing-${Date.now()}.jpg`,
+        name: file.name || `photo-${Date.now()}-${index + 1}.jpg`,
         mimeType: file.type || 'image/jpeg',
-      });
+      })));
     };
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }
 
-export async function pickImage(source: ImagePickSource): Promise<ImagePickResult> {
+export async function pickImages(source: ImagePickSource, limit = 1): Promise<ImagePickResult> {
   if (source === 'camera') {
-    return { image: null, error: 'Web 预览暂不支持拍照，请使用相册选择' };
+    return { images: [], error: 'Web 预览暂不支持拍照，请使用相册选择' };
   }
-  const image = await pickWithInput();
-  return { image };
+  const max = Math.max(1, Math.floor(limit));
+  const images = await pickWithInput(max);
+  return { images };
 }

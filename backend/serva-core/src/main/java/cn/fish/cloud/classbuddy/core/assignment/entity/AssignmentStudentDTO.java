@@ -34,11 +34,8 @@ public class AssignmentStudentDTO {
     /** 选背板块总数 */
     private int reciteSectionTotal;
 
-    /** 其它作业状态：0 未提交，1 待批改，2 通过，3 不通过 */
+    /** 其它作业状态：0 未提交，1 已提交 */
     private int otherStatus;
-
-    /** 其它作业人工分 */
-    private Integer manualScore;
 
     /** 是否仍有待完成任务 */
     private boolean pending;

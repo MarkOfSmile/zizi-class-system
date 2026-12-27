@@ -79,6 +79,17 @@ export interface AdminClassTeacher {
 export interface AdminClassDetail extends AdminClass {
   teachers: AdminClassTeacher[];
   members: AdminClassMember[];
+  textbooks: ClassTextbook[];
+}
+
+export interface ClassTextbook {
+  id: string;
+  name: string;
+  grade: number;
+  semester: number;
+  unitCount: number;
+  lessonCount: number;
+  importedAt?: string | null;
 }
 
 export interface Textbook {

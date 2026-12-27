@@ -55,7 +55,7 @@ public interface StudentAssignmentCoreService {
                                                      Integer mode);
 
     /**
-     * 其它作业状态、附件与批改结果。
+     * 其它作业状态、附件与提交信息。
      *
      * @param userId       学生用户 id
      * @param assignmentId 作业 id
@@ -87,7 +87,7 @@ public interface StudentAssignmentCoreService {
     AssignmentOtherDTO completeOtherUpload(Long userId, Long assignmentId, String uploadToken);
 
     /**
-     * 删除其它作业附件；已批改时回到待批改。
+     * 删除其它作业附件。
      *
      * @param userId       学生用户 id
      * @param assignmentId 作业 id
@@ -97,7 +97,7 @@ public interface StudentAssignmentCoreService {
     AssignmentOtherDTO deleteOtherFile(Long userId, Long assignmentId, Long fileId);
 
     /**
-     * 提交其它作业；0 附件也可提交，已批改后修改回到待批改。
+     * 提交其它作业；0 附件也可提交，截止前可重复提交。
      *
      * @param userId       学生用户 id
      * @param assignmentId 作业 id

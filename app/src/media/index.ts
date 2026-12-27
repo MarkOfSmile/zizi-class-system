@@ -13,6 +13,6 @@ export type {
   ImagePickSource,
   PickedImage,
 } from './imagePicker.native';
-export { pickImage } from './imagePicker.native';
+export { pickImages } from './imagePicker.native';
 export type { CaptureAction, CaptureResult, ViewRef } from './summaryCapture.native';
 export { saveOrShareView } from './summaryCapture.native';

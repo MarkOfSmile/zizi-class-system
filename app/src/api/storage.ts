@@ -5,7 +5,12 @@
  * 申请登记凭证，再按预签名地址 PUT，最后向业务接口登记。直链与凭证都不写入本地持久存储。</p>
  */
 import { File } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import {
+  ImageManipulator,
+  SaveFormat,
+  type ImageManipulatorContext,
+  type ImageRef,
+} from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { ApiError, API_BASE } from './client';
 
@@ -65,12 +70,14 @@ function jpegFileName(name: string): string {
  * <p>压缩失败时退回原图，由后端继续按大小与格式校验。</p>
  */
 export async function compressImageForUpload(image: UploadImageInput): Promise<PreparedImage> {
+  let context: ImageManipulatorContext | undefined;
+  let rendered: ImageRef | undefined;
   try {
-    const context = ImageManipulator.manipulate(image.uri, {
+    context = ImageManipulator.manipulate(image.uri, {
       maxWidth: PHOTO_MAX_EDGE,
       maxHeight: PHOTO_MAX_EDGE,
     });
-    const rendered = await context.renderAsync();
+    rendered = await context.renderAsync();
     const result = await rendered.saveAsync({
       compress: PHOTO_JPEG_QUALITY,
       format: SaveFormat.JPEG,
@@ -86,6 +93,9 @@ export async function compressImageForUpload(image: UploadImageInput): Promise<P
       ...image,
       size: await resolveLocalFileSize(image.uri),
     };
+  } finally {
+    rendered?.release();
+    context?.release();
   }
 }
 

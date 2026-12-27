@@ -34,6 +34,14 @@ public class TextbookDbImpl implements TextbookDb {
     }
 
     @Override
+    public List<TextbookEntity> queryByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return textbookMapper.selectBatchIds(ids);
+    }
+
+    @Override
     public TextbookEntity queryByGradeSemester(Integer grade, Integer semester) {
         return textbookMapper.selectOne(Wrappers.<TextbookEntity>lambdaQuery()
                 .eq(TextbookEntity::getGrade, grade)

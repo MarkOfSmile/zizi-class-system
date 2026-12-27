@@ -27,8 +27,6 @@ public enum AssignmentErrorCode implements ErrorCode {
     OTHER_CLOSED("16028", "作业已截止，不能修改"),
     OTHER_FILE_LIMIT("16029", "最多上传 5 份附件"),
     OTHER_FILE_INVALID("16030", "附件格式或大小不支持"),
-    OTHER_NOT_SUBMITTED("16031", "其它作业尚未提交"),
-    GRADE_INVALID("16032", "批改参数不合法"),
     SCORE_INVALID("16033", "总分必须在 0~100 之间"),
     OTHER_FILE_NOT_FOUND("16034", "附件不存在");
 

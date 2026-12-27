@@ -78,7 +78,7 @@ serva:
       secret-key: ${TENCENT_SOE_SECRET_KEY:}
       region: ${TENCENT_SOE_REGION:ap-guangzhou}
   lesson-content:
-    provider: ${SERVA_LESSON_CONTENT_PROVIDER:unconfigured}
+    provider: ${SERVA_LESSON_CONTENT_PROVIDER:textbook}
     local-path: ${SERVA_LESSON_CONTENT_LOCAL_PATH:./data/pep/g3-vol1}
   audio:
     ffmpeg-command: ${SERVA_AUDIO_FFMPEG:ffmpeg}

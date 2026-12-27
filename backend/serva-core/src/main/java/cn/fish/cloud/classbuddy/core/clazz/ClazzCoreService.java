@@ -5,6 +5,7 @@ import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberAddResultDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassMemberDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSearchItemDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.ClassSummaryDTO;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinApplyCommand;
 import cn.fish.cloud.classbuddy.core.clazz.entity.JoinClassResultDTO;
@@ -191,4 +192,38 @@ public interface ClazzCoreService {
      * @return 已拒绝的申请
      */
     JoinRequestDTO rejectJoinRequest(Long teacherId, Long classId, Long requestId);
+
+    /**
+     * 查询班级已导入的课本（管理端/教师端共用）。
+     *
+     * @param classId 班级 id
+     * @return 已导入课本文列表
+     */
+    List<ClassTextbookDTO> listClassTextbooks(Long classId);
+
+    /**
+     * 查询学生已加入班级导入的课本文列表（按课本去重）。
+     *
+     * @param userId 学生用户 id
+     * @param grade  年级筛选，可为空
+     * @return 课本文列表
+     */
+    List<ClassTextbookDTO> listClassTextbooksForStudent(Long userId, Integer grade);
+
+    /**
+     * 管理端选择课本导入班级；已导入的课本跳过。
+     *
+     * @param classId     班级 id
+     * @param textbookIds 课本 id 列表
+     * @return 导入后的班级课本文列表
+     */
+    List<ClassTextbookDTO> importClassTextbooks(Long classId, List<Long> textbookIds);
+
+    /**
+     * 管理端从班级移除已导入的课本。
+     *
+     * @param classId    班级 id
+     * @param textbookId 课本 id
+     */
+    void removeClassTextbook(Long classId, Long textbookId);
 }

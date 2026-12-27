@@ -1,5 +1,5 @@
 /**
- * 学生首页：问候、我的课本预览与跨班作业列表。
+ * 首页：老师身份直接展示当前管理的班级列表，学生身份展示问候、我的课本预览与跨班作业列表。
  */
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -23,6 +23,7 @@ import {
   SectionHeader,
   Tag,
 } from '../../components/base';
+import { TeacherClassesView } from '../../components/teacher/TeacherClassesView';
 import { useSession } from '../../session/SessionProvider';
 import { useToast } from '../../ui/feedback';
 import { useTheme } from '../../ui/theme';
@@ -51,6 +52,14 @@ function pageRangeText(pageNos: number[]): string {
 }
 
 export default function HomeScreen() {
+  const { session } = useSession();
+  if (session?.profile.teacher === true) {
+    return <TeacherClassesView />;
+  }
+  return <StudentHomeScreen />;
+}
+
+function StudentHomeScreen() {
   const router = useRouter();
   const toast = useToast();
   const { session } = useSession();

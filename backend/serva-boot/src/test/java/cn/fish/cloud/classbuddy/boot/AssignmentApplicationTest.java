@@ -336,7 +336,7 @@ class AssignmentApplicationTest {
     }
 
     @Test
-    void shouldSubmitGradeAndResubmitOtherAssignment() throws Exception {
+    void shouldSubmitAndResubmitOtherAssignment() throws Exception {
         Session session = setupClassWithStudent();
         JsonNode published = publish(session.classId(), session.teacher().token(),
                 List.of(section(PAGE_FOUR_ID, SECTION_A, true, false)),
@@ -349,24 +349,15 @@ class AssignmentApplicationTest {
         assertEquals("", initial.path("note").asText());
 
         JsonNode submitted = readData(postJson("/api/v1/homeworks/" + assignmentId + "/other/submit",
-                studentToken, "{\"note\":\"\"}"));
+                studentToken, "{\"note\":\"第一次提交\"}"));
         assertEquals(1, submitted.path("status").asInt());
-
-        JsonNode graded = readData(putJson("/api/v1/teacher/classes/" + session.classId()
-                        + "/assignments/" + assignmentId + "/students/" + session.student().userId()
-                        + "/other/grade", session.teacher().token(), "{\"passed\":true,\"score\":90}"));
-        assertEquals(2, graded.path("status").asInt());
-        assertEquals(90, graded.path("manualScore").asInt());
-
-        JsonNode studentView = readData(getWithToken("/api/v1/homeworks/" + assignmentId + "/other",
-                studentToken));
-        assertEquals(2, studentView.path("status").asInt());
-        assertEquals(90, studentView.path("manualScore").asInt());
+        assertEquals("第一次提交", submitted.path("note").asText());
+        assertTrue(submitted.path("manualScore").isMissingNode());
+        assertTrue(submitted.path("gradedAt").isMissingNode());
 
         JsonNode resubmitted = readData(postJson("/api/v1/homeworks/" + assignmentId + "/other/submit",
                 studentToken, "{\"note\":\"重新提交\"}"));
         assertEquals(1, resubmitted.path("status").asInt());
-        assertTrue(resubmitted.path("manualScore").isNull());
         assertEquals("重新提交", resubmitted.path("note").asText());
     }
 

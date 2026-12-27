@@ -1,5 +1,5 @@
 /**
- * 教师查看单个学生的读/背报告、改总分与其它作业批改。
+ * 教师查看单个学生的读/背报告、改总分与其它作业。
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -15,7 +15,6 @@ import type {
 import {
   BottomSheet,
   Card,
-  Chip,
   ErrorState,
   NavBar,
   Page,
@@ -31,16 +30,9 @@ import { useTheme } from '../../../../../../../ui/theme';
 import { formatDateTime } from '../../../../../../../utils/format';
 
 function otherLabel(status: number): { label: string; tone: StatusTone } {
-  if (status === 2) {
-    return { label: '已通过', tone: 'success' };
-  }
-  if (status === 3) {
-    return { label: '未通过', tone: 'danger' };
-  }
-  if (status === 1) {
-    return { label: '待批改', tone: 'pending' };
-  }
-  return { label: '未提交', tone: 'neutral' };
+  return status === 1
+    ? { label: '已提交', tone: 'success' }
+    : { label: '未提交', tone: 'neutral' };
 }
 
 export default function TeacherAssignmentStudentScreen() {
@@ -58,9 +50,6 @@ export default function TeacherAssignmentStudentScreen() {
   const [scoreInputs, setScoreInputs] = useState<Record<string, string>>({});
   const [savingScore, setSavingScore] = useState<string | null>(null);
   const [reportRecording, setReportRecording] = useState<AssignmentRecording | null>(null);
-  const [passed, setPassed] = useState<boolean | null>(null);
-  const [otherScore, setOtherScore] = useState('');
-  const [savingGrade, setSavingGrade] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,8 +64,6 @@ export default function TeacherAssignmentStudentScreen() {
         });
       });
       setScoreInputs(inputs);
-      setPassed(result.other.status === 2 ? true : result.other.status === 3 ? false : null);
-      setOtherScore(result.other.manualScore != null ? String(result.other.manualScore) : '');
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -105,28 +92,6 @@ export default function TeacherAssignmentStudentScreen() {
       toast(errorMessage(err));
     } finally {
       setSavingScore(null);
-    }
-  };
-
-  const saveGrade = async () => {
-    if (passed == null) {
-      toast('请选择通过或不通过');
-      return;
-    }
-    const score = Number(otherScore);
-    if (!Number.isFinite(score) || score < 0 || score > 100) {
-      toast('人工分必须在 0~100 之间');
-      return;
-    }
-    setSavingGrade(true);
-    try {
-      await teacherApi.assignments.gradeOther(classId, assignmentId, userId, passed, Math.round(score));
-      await load();
-      toast('批改已保存');
-    } catch (err) {
-      toast(errorMessage(err));
-    } finally {
-      setSavingGrade(false);
     }
   };
 
@@ -205,24 +170,9 @@ export default function TeacherAssignmentStudentScreen() {
         {data.other.submittedAt ? (
           <Text style={styles.hint}>提交 {formatDateTime(data.other.submittedAt)}</Text>
         ) : null}
-        {data.other.status !== 0 ? (
-          <>
-            <View style={styles.chipWrap}>
-              <Chip label="通过" active={passed === true} onPress={() => setPassed(true)} />
-              <Chip label="不通过" active={passed === false} onPress={() => setPassed(false)} />
-            </View>
-            <TextField
-              label="人工分"
-              value={otherScore}
-              onChangeText={setOtherScore}
-              keyboardType="number-pad"
-              placeholder="0~100"
-            />
-            <PrimaryButton title="保存批改" onPress={() => void saveGrade()} loading={savingGrade} block />
-          </>
-        ) : (
-          <Text style={styles.hint}>学生提交后才能批改。</Text>
-        )}
+        {data.other.status === 0 ? (
+          <Text style={styles.hint}>学生还未提交。</Text>
+        ) : null}
       </Card>
 
       <BottomSheet
@@ -342,6 +292,5 @@ function createStyles(tokens: ReturnType<typeof useTheme>['tokens']) {
     thumbWrap: { width: '31%', aspectRatio: 1 },
     thumb: { width: '100%', height: '100%', borderRadius: tokens.radius.thumb, backgroundColor: tokens.colors.surface2 },
     thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-    chipWrap: { flexDirection: 'row', gap: 8 },
   });
 }

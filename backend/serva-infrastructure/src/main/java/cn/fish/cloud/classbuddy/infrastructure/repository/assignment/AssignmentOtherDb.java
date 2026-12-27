@@ -34,16 +34,6 @@ public interface AssignmentOtherDb {
     AssignmentOtherEntity queryById(Long id);
 
     /**
-     * 清空批改信息（人工分、批改时间、批改老师 id）。
-     *
-     * <p>updateById 默认忽略 null 字段，学生修改后回待批改需要显式置空。</p>
-     *
-     * @param id 提交 id
-     * @return 影响行数
-     */
-    int clearGrade(Long id);
-
-    /**
      * 查询某作业某学生的其它作业提交。
      *
      * @param assignmentId 作业 id
@@ -73,7 +63,7 @@ public interface AssignmentOtherDb {
      * 统计某作业指定状态的其它作业提交数。
      *
      * @param assignmentId 作业 id
-     * @param status       状态：0 未提交，1 待批改，2 通过，3 不通过
+     * @param status       状态：0 未提交，1 已提交
      * @return 提交数
      */
     long countByAssignmentAndStatus(Long assignmentId, Integer status);

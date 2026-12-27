@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -77,14 +78,16 @@ public class TeacherAssignmentController extends BaseController {
     }
 
     /**
-     * 可选课文列表。
+     * 可选课文列表；传 classIds 时只返回这些班级已导入课本下的课文。
      *
+     * @param classIds 目标班级 id 列表，可为空
      * @return 课文摘要列表
      */
     @GetMapping("/lessons")
-    public ResponseResult<List<LessonSummaryDTO>> lessons() {
+    public ResponseResult<List<LessonSummaryDTO>> lessons(
+            @RequestParam(required = false) List<Long> classIds) {
         teacherGuard.requireTeacher();
-        return result(teacherAssignmentCoreService.listLessons());
+        return result(teacherAssignmentCoreService.listLessons(CurrentUser.id(), classIds));
     }
 
     /**

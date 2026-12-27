@@ -2,6 +2,7 @@ package cn.fish.cloud.classbuddy.core.operations.impl;
 
 import cn.fish.cloud.classbuddy.common.page.PageData;
 import cn.fish.cloud.classbuddy.core.clazz.ClazzCoreService;
+import cn.fish.cloud.classbuddy.core.clazz.entity.ClassTextbookDTO;
 import cn.fish.cloud.classbuddy.core.errorcode.ClassErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.ExampleErrorCode;
 import cn.fish.cloud.classbuddy.core.errorcode.UserErrorCode;
@@ -154,7 +155,10 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
                 teachers.add(teacher);
             }
         }
-        return OperationsConverter.toManagedClassDetail(row, teachers, memberDtos);
+        ManagedClassDetailDTO detail = OperationsConverter.toManagedClassDetail(row, teachers, memberDtos);
+        List<ClassTextbookDTO> textbooks = clazzCoreService.listClassTextbooks(classId);
+        detail.setTextbooks(textbooks == null ? List.of() : textbooks);
+        return detail;
     }
 
     @Override
@@ -175,6 +179,18 @@ public class OperationsCoreServiceImpl implements OperationsCoreService {
     public void deleteClass(Long classId) {
         ClassEntity entity = requireClass(classId);
         clazzCoreService.delete(entity.getTeacherId(), classId);
+    }
+
+    @Override
+    public List<ClassTextbookDTO> importClassTextbooks(Long classId, List<Long> textbookIds) {
+        requireClass(classId);
+        return clazzCoreService.importClassTextbooks(classId, textbookIds);
+    }
+
+    @Override
+    public void removeClassTextbook(Long classId, Long textbookId) {
+        requireClass(classId);
+        clazzCoreService.removeClassTextbook(classId, textbookId);
     }
 
     private boolean hasTeachingClasses(Long userId) {

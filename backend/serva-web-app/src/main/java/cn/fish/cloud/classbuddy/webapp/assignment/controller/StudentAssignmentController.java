@@ -79,7 +79,7 @@ public class StudentAssignmentController extends BaseController {
     }
 
     /**
-     * 其它作业状态、附件与批改结果。
+     * 其它作业状态、附件与提交信息。
      *
      * @param id 作业 id
      * @return 其它作业
@@ -131,7 +131,7 @@ public class StudentAssignmentController extends BaseController {
     }
 
     /**
-     * 提交其它作业；0 附件也可提交。
+     * 提交其它作业；0 附件也可提交，截止前可重复提交。
      *
      * @param id      作业 id
      * @param request 学生说明
