@@ -1,9 +1,9 @@
 ---
 name: test-app-fullstack
-description: serva 全栈真实联调：启动 PostgreSQL 与后端，在 Android 模拟器或真机安装并启动 APP，用手机号登录，走通笔记增删改查与「我的」页，留存截图/logcat/后端日志并按端归因缺陷时使用。
+description: dev-app 子技能；class-system 全栈真实联调：启动 PostgreSQL 与后端，在 Android 模拟器或真机安装并启动 APP，用手机号登录，走通笔记增删改查与「我的」页，留存截图/logcat/后端日志并按端归因缺陷时使用。
 ---
 
-# 全栈真实联调（serva）
+# 全栈真实联调（class-system）
 
 ## 目标
 
@@ -43,7 +43,7 @@ logs/app-e2e/20261209-110000/
 # 确认本机 PostgreSQL 16 可连接；首次按序号执行 db/schema/pg/*.sql
 psql "postgresql://classbuddy:classbuddy@127.0.0.1:5432/classbuddy" -c 'SELECT 1'
 mvn -f backend/pom.xml clean package -DskipTests
-java -jar backend/serva-boot/target/serva.jar > logs/app-e2e/<ts>/backend.log 2>&1 &
+java -jar backend/serva-boot/target/classbuddy.jar > logs/app-e2e/<ts>/backend.log 2>&1 &
 ```
 
 - 健康检查：`curl -s http://127.0.0.1:8080/actuator/health` 返回 `UP`；

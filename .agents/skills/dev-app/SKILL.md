@@ -9,6 +9,10 @@ description: 开发或修改 app/ 下的跨平台业务代码与 Android 端（E
 
 `app/` 是 zizi英语的跨平台客户端：Expo SDK 58 / React Native 0.88 / TypeScript，Android package 与 iOS bundle id 均为 `cn.fish.cloud.classbuddy`，应用名「zizi英语」。业务代码两端共用；本技能负责跨平台业务代码与 Android 构建/调试，iOS 构建、ATS、模拟器与平台差异见 `dev-ios` 技能。开发以真实后端契约、现有页面模式与运行结果为依据。
 
+## 子技能
+
+- [test-app-fullstack](test-app-fullstack/SKILL.md)：Android 全栈真实联调——启动 PostgreSQL 与后端，在 Android 模拟器或真机安装运行 APP，按场景走查并留存截图/logcat/后端日志。
+
 ## 工程结构
 
 ```text
@@ -96,7 +100,7 @@ iOS 构建、模拟器自动化与平台差异（ATS、麦克风、静音键、K
 1. **界定改动**：确认目标页面/组件、接口与交互；有原型时先读 `docs/需求/REQ-*/app/index.html`；
 2. **调查现状**：读 `src/app` 对应页面、组件、API 封装与类型，核对后端 Controller/DTO；
 3. **最小实现**：沿用 Token、基座组件与页面模式；新增依赖用 `npx expo install`；
-4. **增量验证**：typecheck、lint、test 全通过；界面改动在模拟器/真机实际操作；
+4. **增量验证**：typecheck、lint、test 全通过；界面改动在模拟器/真机实际操作；Android 全栈联调按子技能 [test-app-fullstack](test-app-fullstack/SKILL.md) 执行；
 5. **交付**：说明页面行为、接口变化、验证命令、验证设备与未覆盖项。
 
 ## Completion Gate

@@ -12,7 +12,7 @@ status: draft
 requirement_assets:
   - "{REQ-XXX；无则使用空列表}"
 prototype_assets:
-  - "{所属需求/子需求目录下的原型路径，如 docs/需求/REQ-XXX-{需求名}/app/index.html 或 docs/需求/REQ-XXXA-{子需求}/app/index.html；无则使用空列表}"
+  - "{所属需求/子需求目录下的原型路径，如 docs/需求/REQ-XXX-{需求名}/app/index.html、docs/需求/REQ-XXX-{需求名}/admin/prototype.html 或 docs/需求/REQ-XXXA-{子需求}/app/index.html；无则使用空列表}"
 created: {YYYY-MM-DD}
 updated: {YYYY-MM-DD}
 affected_modules: [{模块名}]
@@ -24,7 +24,7 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 ## 来源与目标
 
 - PRD/需求资产：{链接；无则写“不涉及”}
-- 原型资产：{所属需求/子需求目录下的原型链接，如 ../../需求/REQ-XXX-{需求名}/app/index.html 或 ../../需求/REQ-XXXA-{子需求}/app/index.html；无则写“不涉及”}
+- 原型资产：{所属需求/子需求目录下的原型链接，如 ../../需求/REQ-XXX-{需求名}/app/index.html、../../需求/REQ-XXX-{需求名}/admin/prototype.html 或 ../../需求/REQ-XXXA-{子需求}/app/index.html；无则写“不涉及”}
 - 交付目标：{可独立验收的结果}
 
 ## 范围
@@ -49,7 +49,7 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 
 | 端/层 | 位置 | 现状说明 |
 |---|---|---|
-| {backend 模块 / app} | {backend/serva-core/src/main/java/.../NoteCoreService.java:42 或 APP 页面组件真实路径} | {类/方法/组件职责与关键行为} |
+| {backend 模块 / app / admin-web} | {backend/serva-core/src/main/java/.../NoteCoreService.java:42、APP 页面组件真实路径或 admin-web/src/pages/...} | {类/方法/组件职责与关键行为} |
 
 ### 数据现状
 
@@ -61,7 +61,7 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 
 | 端 | 方法 | 路径 | 位置 | 说明 |
 |---|---|---|---|---|
-| {backend / app} | {GET/POST} | {path} | {Controller 文件路径} | {现状行为} |
+| {backend / app / admin-web} | {GET/POST} | {path} | {Controller 文件路径} | {现状行为} |
 
 ### 受影响测试资产
 
@@ -97,7 +97,7 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 
 | 端/层 | 规则 | 来源 |
 |---|---|---|
-| {backend / app} | {一条明确规则} | {需求文档/PRD} |
+| {backend / app / admin-web} | {一条明确规则} | {需求文档/PRD} |
 
 ## 状态流转
 
@@ -113,13 +113,13 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 
 | 端 | 方法 | 路径 | 语义 | 来源 |
 |---|---|---|---|---|
-| {backend / app} | {GET/POST/...} | {path} | {说明} | {需求文档/PRD} |
+| {backend / app / admin-web} | {GET/POST/...} | {path} | {说明} | {需求文档/PRD} |
 
 ## 前端与交互
 
 | 端 | 页面/组件 | 交互与状态 | 来源 |
 |---|---|---|---|
-| {app} | {路径或名称} | {说明} | {需求文档/PRD} |
+| {app / admin-web} | {路径或名称} | {说明} | {需求文档/PRD} |
 
 ## 关键实现决策
 
@@ -151,12 +151,12 @@ base_ref: {现权威文档路径；新功能点写“无：新功能点”}
 ## 撰写规则
 
 - `requirement_assets` 可引用多个 REQ，也可为空。
-- `prototype_assets` 与“原型资产”引用所属需求/子需求目录下的原型路径（`app/`；拆分需求放对应子需求目录，不上提到需求集根级）；无原型或未交付时写“不涉及”，不得复制原型文件到设计目录。
-- “端”的取值为 backend / app（backend 含 `serva-common`、`serva-starter-*`、`serva-infrastructure`、`serva-core`、`serva-web-app`、`serva-boot`；无 UI 时仅出现在业务规则/接口语义/核心流程，不出现在前端与交互）；无对应内容时写“不涉及”。
+- `prototype_assets` 与“原型资产”引用所属需求/子需求目录下的原型路径（`app/` 与 `admin/`；拆分需求放对应子需求目录，不上提到需求集根级）；无原型或未交付时写“不涉及”，不得复制原型文件到设计目录。
+- “端”的取值为 backend / app / admin-web（backend 含 `serva-common`、`serva-starter-*`、`serva-infrastructure`、`serva-core`、`serva-web-app`、`serva-web-admin`、`serva-boot`；无 UI 时仅出现在业务规则/接口语义/核心流程，不出现在前端与交互）；无对应内容时写“不涉及”。
 - 「现状探索」章节的路径与行号必须在准备时逐一核实真实存在；只记录定位与现状结论，不粘贴大段代码；逐条结论标注来源（「引用」＝需求资产 `0-系统现状说明.md`／`0-资料准备.md` 现状沉淀、权威文档或既有沉淀直接引用，「核验」＝本次定向探索确认）；该章节是开发期临时索引，文档收敛时不并入权威文档，随 dated 目标设计一并删除。
 - 来源优先引用需求文档验收项或 PRD 用例；未确认的业务规则进入“待决策”，不得虚构结论。
 - 「验证方案」与 PRD 验收场景是技术/业务两种视角，不互相替代：场景列以 `UC-xx 场景名` 引用 PRD 验收场景、不复制其 Gherkin 正文，层级/方法/通过标准等技术方案内容照常编写；「业务规则」中 PRD 已覆盖的规则以编号引用只写差异，设计新增的技术实现规则（状态机流转、接口校验、数据约束）PRD 本就不含，照常编写。
-- 「验证方案」中 APP 端列 Android 模拟器或真机验证；不以类型检查或构建成功替代应用内真实操作证据。
+- 「验证方案」中 APP 端默认列 iOS 模拟器验证，需求明确要求 Android 时列 Android 模拟器或真机验证；管理端列 `dev-web` 与浏览器实际操作页面并核对管理 API；不以类型检查或构建成功替代应用内/浏览器内真实操作证据。
 - 业务决策完成后，把结论和依据写入“关键实现决策”，并删除对应待决策行。
 - 接口契约以 Controller 为准；表结构事实以 `db/schema/pg/` 脚本与测试库为准。目标设计不重复维护全量表结构，只写本次交付的增量。
 - 链接必须真实存在；不得加入与本次需求无关的改进或未来预留。

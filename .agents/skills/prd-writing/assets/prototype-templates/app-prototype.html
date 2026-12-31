@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zizi英语 · APP 交互示例</title>
+<!-- APP 笔记交互示例，390 × 844 机框，1 dp 对应 1 px。 -->
+<style>
+* { box-sizing: border-box; }
+body, h1, h2, p { margin: 0; }
+body {
+  font: 14px/1.6 system-ui, "Microsoft YaHei", sans-serif; color: #242931; background: #eff1f4;
+  display: flex; justify-content: center; align-items: center; min-height: 100dvh;
+  gap: clamp(32px, 7vw, 108px); padding: 24px;
+}
+[hidden] { display: none !important; }
+input, button, textarea { font: inherit; color: inherit; }
+button { padding: 0; border: 0; cursor: pointer; background: none; min-height: 44px; }
+button:disabled { cursor: wait; opacity: .55; }
+button:active:not(:disabled) { opacity: .7; }
+:is(button, input, textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* 评审区独立于产品界面。 */
+aside { width: 260px; }
+.brand { font-weight: 700; letter-spacing: 1px; font-size: 13px; color: #606978; }
+h1 { font-size: 28px; margin: 10px 0; }
+aside p { color: #535d6c; line-height: 1.85; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 24px 0 14px; }
+.tools label { width: 100%; display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; }
+.tools input { margin: 0; width: 17px; height: 17px; accent-color: #343a45; }
+.tools button { border-radius: 10px; background: #fff; padding: 0 16px; border: 1px solid #d6dbe2; }
+.tools button:last-child { background: #343a45; color: #fff; border-color: #343a45; }
+.tools button:hover { filter: brightness(.94); }
+aside small { color: #626b78; }
+
+/* 明暗主题变量对应 app/src/ui/theme.ts，示例使用中性灰。 */
+.phone {
+  --bg: var(--app-bg, #f4f5f7); --card: var(--app-card, white); --field: var(--app-surface2, #e6e9ee);
+  --line: var(--app-line, #dfe2e7); --ink: var(--app-ink, #222630); --ink2: var(--app-ink2, #505865);
+  --ink3: var(--app-ink3, #687382); --accent: var(--app-accent, #343c4c);
+  --on-accent: var(--app-on-accent, white); --warn: var(--app-warn, #ad312c);
+  --page: var(--app-page, 16px);
+}
+.phone.dark {
+  color-scheme: dark;
+  --bg: var(--app-bg, #191b20); --card: var(--app-card, #252931); --field: var(--app-surface2, #30353f);
+  --line: var(--app-line, #434955); --ink: var(--app-ink, #f3f4f6); --ink2: var(--app-ink2, #c9cdd5);
+  --ink3: var(--app-ink3, #abb4c2); --accent: var(--app-accent, #f0f2f6);
+  --on-accent: var(--app-on-accent, #181a1e); --warn: var(--app-warn, #ff9994);
+}
+
+/* 页面外框与导航 */
+.phone {
+  width: min(390px, 100%); height: min(844px, 100dvh - 48px); min-height: 440px;
+  color: var(--ink); background: var(--bg); border-radius: 36px; position: relative;
+  overflow: hidden; box-shadow: 0 20px 54px #2228311c, 0 0 0 1px #22283112;
+}
+.screen { height: 100%; display: flex; flex-direction: column; }
+.status { padding: 9px 24px 0; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+nav { display: flex; border-top: 1px solid var(--line); background: var(--card); padding: 6px 0 12px; }
+nav button { flex: 1; font-size: 11px; color: var(--ink3); }
+nav button[aria-current] { color: var(--accent); font-weight: 600; }
+svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
+/* 通用组件与反馈 */
+header { display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; min-height: 52px; padding: 0 var(--page); }
+h2 { outline: none; font-size: 17px; text-align: center; font-weight: 600; grid-column: 2; }
+#back { text-align: left; font-size: 30px; }
+#action { color: var(--accent); text-align: right; font-weight: 600; font-size: 13px; }
+.page { flex: 1; overflow: auto; padding: 0 var(--page) 24px; }
+.card { display: grid; background: var(--card); border-radius: var(--app-r-card, 20px); padding: 16px; gap: 8px; }
+.primary { background: var(--accent); color: var(--on-accent); border-radius: var(--app-r-pill, 999px); font-weight: 600; padding: 0 22px; }
+#notice { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); padding: 8px 20px; border-radius: 24px; background: var(--ink); color: var(--bg); pointer-events: none; }
+#notice:empty, #problem:empty { display: none; }
+#confirm { position: absolute; inset: 0; background: var(--app-mask, #181a2170); display: grid; place-items: center; }
+#confirm .card { width: min(316px, 90%); padding: 22px; text-align: center; }
+#confirm button { width: 48%; font-weight: 600; }
+#remove, #problem { color: var(--warn); }
+
+/* 笔记列表与表单 */
+#cards { display: grid; gap: var(--app-gap12, 12px); }
+#cards button { text-align: left; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#cards button:hover { box-shadow: inset 0 0 0 1px var(--ink3); }
+#cards strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cards span { color: var(--ink2); font-size: 13px; line-height: 21px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#cards small { font-size: 11px; color: var(--ink3); }
+#empty { min-height: 100%; display: grid; place-content: center; text-align: center; gap: 16px; }
+#edit { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+#edit label { display: block; font-size: 13px; color: var(--ink2); margin: 8px 0; }
+#edit input, textarea { display: block; width: 100%; border: none; border-radius: var(--app-r-field, 12px); background: var(--field); padding: 12px; font-size: 16px; }
+textarea { min-height: 180px; resize: vertical; }
+#problem { font-size: 13px; margin-top: 6px; }
+#save { margin: 12px var(--page) 18px; }
+#appearance { display: flex; margin-top: 12px; gap: 4px; padding: 5px; }
+#appearance button { flex: 1; border-radius: 20px; }
+#appearance [aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+
+@media (max-width: 760px) {
+  body { flex-direction: column-reverse; justify-content: start; padding: 0; gap: 0; }
+  .phone { height: min(844px, 100dvh - 72px); border-radius: 0; box-shadow: none; }
+  aside { width: min(390px, 100%); padding: 12px 14px; display: flex; flex-direction: column; }
+  .tools { order: -1; margin: 0 0 14px; gap: 6px; font-size: 12px; justify-content: space-between; }
+  .tools label { width: auto; }
+  .tools button { padding: 0 8px; }
+  h1 { font-size: 20px; margin: 4px 0; }
+}
+</style>
+</head>
+<body>
+<!-- 演示说明和场景设置 -->
+<aside>
+  <div class="brand">zizi英语 / APP 交互示例</div>
+  <h1>新建和编辑笔记</h1>
+  <p>点「新建」写一条笔记，保存后在列表找到它。打开笔记可以修改或删除。</p>
+  <div class="tools">
+    <label><input id="fail" type="checkbox">下次保存失败</label>
+    <button id="blank">看空列表</button>
+    <button id="reset">重置演示</button>
+  </div>
+  <small>仅供演示，刷新后恢复初始内容。</small>
+</aside>
+<main class="phone" id="phone" aria-label="笔记">
+  <div class="screen" id="screen">
+    <div class="status" aria-hidden="true"><span>9:41</span><svg viewBox="0 0 42 14" style="width: 42px; height: 14px; margin: 2px 0">
+      <path d="M1 12V9m4 3V7m4 5V5m4 7V2" stroke-width="2.2"/>
+      <rect x="19" y="2.5" width="19" height="9" rx="2.5" stroke-width="1.2"/>
+      <path d="M21 7h14" stroke-width="5"/><path d="M40 5v4"/>
+    </svg></div>
+    <header>
+      <button id="back" aria-label="返回" hidden>‹</button>
+      <h2 id="heading" tabindex="-1">笔记</h2>
+      <button id="action">新建</button>
+    </header>
+    <section class="page" id="list">
+      <div id="cards"></div>
+      <div id="empty" hidden>
+        <strong>还没有笔记</strong>
+        <button class="primary" id="first">写第一条笔记</button>
+      </div>
+    </section>
+    <form id="edit" hidden novalidate>
+      <div class="page">
+        <label for="title">标题（必填）</label>
+        <input id="title" placeholder="给这条笔记起个标题" required maxlength="100" aria-describedby="problem">
+        <p id="problem" role="alert"></p>
+        <label for="content">正文</label>
+        <textarea id="content" placeholder="写点什么…" maxlength="5000"></textarea>
+      </div>
+      <button class="primary" id="save">保存</button>
+    </form>
+    <section class="page" id="me" hidden>
+      <strong>外观</strong>
+      <div class="card" id="appearance">
+        <button data-mode="system">跟随系统</button>
+        <button data-mode="light">浅色</button>
+        <button data-mode="dark">深色</button>
+      </div>
+    </section>
+    <nav id="tabs" aria-label="主导航">
+      <button id="notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 9h8M8 13h6"/></svg>笔记
+      </button>
+      <button id="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>我的
+      </button>
+    </nav>
+    <div id="notice" role="status"></div>
+  </div>
+  <div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="question" hidden>
+    <div class="card">
+      <strong id="question">删除后不可恢复，确定删除吗？</strong>
+      <div><button id="cancel">取消</button><button id="remove">删除</button></div>
+    </div>
+  </div>
+</main>
+<script>
+// 示例数据仅保存在内存中。
+const el = id => document.getElementById(id);
+const seed = [
+  { title: '周末去湖边', content: '周六九点在南门碰面。带上野餐垫和相机，回程顺路去花市挑两盆绿植。', time: '今天 09:30' },
+  { title: '阳台种植日记', content: '薄荷长出了四片新叶，傍晚换到窗边的小陶盆里。', time: '昨天 18:42' },
+  { title: '下次试试这杯拿铁', content: '浓缩咖啡加一勺蜂蜜，倒入燕麦奶，最后撒一点肉桂粉。', time: '周一 08:15' }
+];
+let notes, current, saveTimer, noticeTimer;
+function show(page, message = '') {
+  for (const id of ['list', 'edit', 'me']) el(id).hidden = page !== id;
+  el('back').hidden = page !== 'edit';
+  el('tabs').hidden = page === 'edit';
+  el('action').hidden = page === 'me' || (page === 'edit' && current === null);
+  el('action').textContent = page === 'list' ? '新建' : '删除';
+  el('heading').textContent = page === 'me' ? '我的' : page === 'list' ? '笔记' : current ? '编辑笔记' : '新建笔记';
+  for (const id of ['notes', 'profile']) el(id).removeAttribute('aria-current');
+  el(page === 'me' ? 'profile' : 'notes').setAttribute('aria-current', 'page');
+  clearTimeout(noticeTimer);
+  el('notice').textContent = message;
+  if (message) noticeTimer = setTimeout(() => el('notice').textContent = '', 1800);
+  el('heading').focus({ preventScroll: true });
+}
+function list(message) {
+  el('cards').replaceChildren();
+  for (const note of notes) {
+    const card = document.createElement('button');
+    card.className = 'card';
+    for (const [tag, text] of [['strong', note.title], ['span', note.content], ['small', note.time]]) {
+      if (!text) continue;
+      const part = document.createElement(tag);
+      part.textContent = text;
+      card.append(part);
+    }
+    card.onclick = () => edit(note);
+    el('cards').append(card);
+  }
+  el('empty').hidden = notes.length !== 0;
+  show('list', message);
+  if (message) el('list').scrollTop = 0;
+}
+function edit(note = null) {
+  busy(false);
+  current = note;
+  el('title').value = note?.title ?? '';
+  el('content').value = note?.content ?? '';
+  el('problem').textContent = '';
+  show('edit');
+  el('edit').querySelector('.page').scrollTop = 0;
+  el('title').focus();
+}
+function busy(saving) {
+  for (const id of ['title', 'content', 'save', 'back', 'action', 'fail']) el(id).disabled = saving;
+  el('save').textContent = saving ? '保存中…' : '保存';
+}
+el('title').oninput = () => el('problem').textContent = '';
+el('edit').onsubmit = event => {
+  event.preventDefault();
+  if (el('save').disabled) return;
+  const title = el('title').value.trim();
+  if (!title) {
+    el('problem').textContent = '请输入标题';
+    el('title').focus();
+    return;
+  }
+  busy(true);
+  el('problem').textContent = '';
+  saveTimer = setTimeout(() => {
+    busy(false);
+    if (el('fail').checked) {
+      el('fail').checked = false;
+      el('problem').textContent = '没有保存成功，内容已保留。';
+      el('save').textContent = '重试';
+      el('problem').scrollIntoView({ block: 'nearest' });
+      el('save').focus();
+      return;
+    }
+    notes = notes.filter(note => note !== current);
+    notes.unshift({ title, content: el('content').value, time: '刚刚' });
+    list('已保存');
+  }, 650);
+};
+function confirmDelete(open) {
+  el('confirm').hidden = !open;
+  el('screen').inert = open;
+  document.querySelector('aside').inert = open;
+  if (open) el('cancel').focus();
+}
+el('action').onclick = () => el('list').hidden ? confirmDelete(true) : edit();
+el('cancel').onclick = () => { confirmDelete(false); el('action').focus(); };
+el('remove').onclick = () => {
+  confirmDelete(false);
+  notes = notes.filter(note => note !== current);
+  list('已删除');
+};
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (!el('confirm').hidden) el('cancel').click();
+  else if (!el('back').hidden) el('back').click();
+});
+el('first').onclick = () => edit();
+el('notes').onclick = el('back').onclick = () => list();
+el('profile').onclick = () => show('me');
+const dark = matchMedia('(prefers-color-scheme: dark)');
+let mode;
+function setMode(value) {
+  mode = value;
+  el('phone').classList.toggle('dark', mode === 'dark' || (mode === 'system' && dark.matches));
+  for (const button of el('appearance').children) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+}
+for (const button of el('appearance').children) button.onclick = () => setMode(button.dataset.mode);
+dark.onchange = () => setMode(mode);
+function reset(empty) {
+  clearTimeout(saveTimer);
+  busy(false);
+  el('fail').checked = false;
+  if (!empty) setMode('system');
+  current = null;
+  el('edit').reset();
+  el('problem').textContent = '';
+  notes = empty ? [] : [...seed];
+  el('list').scrollTop = 0;
+  list();
+}
+el('blank').onclick = () => reset(true);
+el('reset').onclick = () => reset(false);
+reset(false);
+</script>
+</body>
+</html>

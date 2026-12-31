@@ -27,7 +27,7 @@ class-system（zizi英语）是基于 serva 脚手架重建的「Spring Boot 后
 - `docs/legacy/`：旧 P1 时期文档（LEARNING_REPORT_PLAN、BACKEND_REFACTOR 等），仅作历史参考。
 - `legacy-data/`：旧 P1 上传数据迁移处（不入 Git）。
 - `spike/data/`：Phase 1 spike 本地素材说明；raw 素材放 `spike/data/raw/`（不入 Git，需家长授权、必须匿名）。
-- `.agents/skills/`：研发技能（`flow-*` / `dev-*` / `doc-*` / `dead-code`）。
+- `.agents/skills/`：研发技能（`prd-writing` / `flow`（含 `flow-*` 子技能）/ `dev-*` / `doc-*`）。
 
 ## 约定
 

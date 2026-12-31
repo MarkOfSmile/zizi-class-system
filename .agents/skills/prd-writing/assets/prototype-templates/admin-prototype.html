@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REQ-{序号}-{需求名} — 管理端交互原型</title>
+<style>
+/* 管理端笔记交互示例，主题与布局变量提供默认值；默认值取自 admin-web/ 当前主题与布局。 */
+:root {
+  --p: var(--cal-primary, #C43E0A);
+  --radius: var(--cal-radius, 8px);
+  --sider-w: var(--cal-sider-w, 220px);
+  --sider-collapsed-w: var(--cal-collapsed-w, 60px);
+  --header-h: var(--cal-header-h, 64px);
+  --content-gap: var(--cal-content-gap, 16px);
+  --content-pad: var(--cal-content-pad, 24px);
+  --content-radius: var(--cal-content-radius, 8px);
+
+  /* antd 默认算法近似值（通用控件兜底） */
+  --text: rgba(0, 0, 0, .88);
+  --text2: rgba(0, 0, 0, .45);
+  --text3: rgba(0, 0, 0, .65);
+  --border: #d9d9d9;
+  --split: #f0f0f0;
+  --bg: #f5f5f5;
+  --danger: #ff4d4f;
+  --p-bg: color-mix(in srgb, var(--p) 12%, #fff);
+  --p-border: color-mix(in srgb, var(--p) 35%, #fff);
+  --ok-tx: #389e0d; --ok-bg: #f6ffed; --ok-bd: #b7eb8f;
+  --err-tx: #cf1322; --err-bg: #fff1f0; --err-bd: #ffa39e;
+  --gold-tx: #d48806; --gold-bg: #fffbe6; --gold-bd: #ffe58f;
+  --purple-tx: #722ed1; --purple-bg: #f9f0ff; --purple-bd: #d3adf7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  /* 字体栈与底色来源 admin-web/src/index.css */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5714;
+}
+button, input, select { font: inherit; }
+[hidden] { display: none !important; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+
+/* ========== 外壳：侧栏 + 顶栏 + 内容区（骨架来源 AdminLayout，尺寸由 CSS 变量控制） ========== */
+body { display: flex; flex-direction: column; }
+.app { display: flex; flex: 1; min-height: 0; }
+.sider {
+  width: var(--sider-w); flex: none; background: #fff; border-right: 1px solid var(--split);
+  display: flex; flex-direction: column;
+}
+.logo {
+  height: 56px; flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 600; color: var(--p); border-bottom: 1px solid var(--split);
+  white-space: nowrap; overflow: hidden;
+}
+.menu { flex: 1; overflow-y: auto; padding: 8px 0 16px; }
+.mitem {
+  padding: 8px 16px 8px 32px; color: var(--text); cursor: pointer; position: relative;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.mitem:hover { color: var(--p); background: #fafafa; }
+.mitem.on { color: var(--p); background: var(--p-bg); font-weight: 500; }
+.mitem.solo { padding-left: 16px; }
+.badge-new {
+  font-style: normal; font-size: 10px; line-height: 16px; color: #fff; background: var(--danger);
+  border-radius: 8px; padding: 0 6px; flex: none;
+}
+.collapse-btn {
+  height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
+  color: #595959; border-top: 1px solid var(--split); cursor: pointer; font-size: 12px;
+}
+.collapse-btn:hover { color: var(--p); }
+
+.main { flex: 1; min-width: 0; overflow: auto; }
+.header {
+  height: var(--header-h); flex: none; background: #fff; border-bottom: 1px solid var(--split);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+  position: sticky; top: 0; z-index: 5;
+}
+.crumb { font-size: 14px; color: var(--text2); }
+.crumb b { color: var(--text); font-weight: 400; }
+.content-wrap { padding: var(--content-gap); flex: 1; }
+.content { background: #fff; border-radius: var(--content-radius); padding: var(--content-pad); min-height: 280px; overflow: auto; }
+/* ========== 通用控件库（antd 风格通用近似，非逐值复刻） ========== */
+.card { border: 1px solid var(--split); border-radius: 8px; margin-bottom: 16px; }
+.card-body { padding: 16px 16px 4px; }
+.card-body.last { padding-bottom: 16px; }
+.btn {
+  height: 32px; padding: 0 15px; border-radius: var(--radius); font-size: 14px; cursor: pointer;
+  border: 1px solid var(--border); background: #fff; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:hover { border-color: var(--p); color: var(--p); }
+.btn.primary { background: var(--p); border-color: var(--p); color: #fff; }
+.btn.primary:hover { background: color-mix(in srgb, var(--p) 85%, #fff); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.link { border: none; background: none; color: var(--p); padding: 0 6px; height: auto; }
+.btn.link:hover { color: color-mix(in srgb, var(--p) 80%, #fff); }
+.btn.link.danger { color: var(--danger); }
+.btn.link[disabled] { color: var(--text2); cursor: not-allowed; background: none; }
+.ipt, .sel {
+  height: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff;
+  padding: 0 11px; color: var(--text); font-size: 14px; width: 100%; outline: none;
+}
+.ipt:focus, .sel:focus { border-color: var(--p); box-shadow: 0 0 0 2px color-mix(in srgb, var(--p) 15%, transparent); }
+.ipt::placeholder { color: var(--text2); }
+textarea.ipt { height: auto; padding: 8px 11px; resize: none; font-family: inherit; line-height: 1.6; }
+
+/* 筛选区范式：Card + labelCol 固定宽 + 三列栅格 + 右侧查询/重置（范式来源目标页面源码） */
+.filter { display: flex; align-items: flex-end; }
+.fgrid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 24px; }
+.fitem { display: flex; align-items: flex-start; padding-bottom: 8px; }
+.fitem .flabel { flex: none; width: 84px; padding-top: 5px; text-align: left; font-size: 14px; }
+.fitem .fctl { flex: 1; min-width: 0; }
+.frange { display: flex; align-items: center; gap: 6px; }
+.fbtns { margin-left: 16px; padding-bottom: 8px; display: flex; gap: 8px; flex: none; }
+
+/* 表格范式：表头浅灰、行分割线、操作列右侧 link 按钮（范式来源目标页面源码） */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th, .tbl td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--split); word-break: break-all; }
+.tbl th { background: #fafafa; color: var(--text); font-weight: 600; white-space: nowrap; }
+.tbl tbody tr:hover td { background: #fafafa; }
+.tbl td .sub { color: var(--text2); font-size: 12px; margin-top: 2px; }
+.tbl .ops { white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: Consolas, Menlo, monospace; font-size: 13px; }
+
+.tag {
+  display: inline-block; font-size: 12px; border-radius: 4px; padding: 0 8px; line-height: 20px;
+  border: 1px solid var(--split); color: var(--text2); background: #fafafa; white-space: nowrap;
+}
+.tag.ok { color: var(--ok-tx); background: var(--ok-bg); border-color: var(--ok-bd); }
+.tag.err { color: var(--err-tx); background: var(--err-bg); border-color: var(--err-bd); }
+.tag.blue { color: color-mix(in srgb, var(--p) 70%, #000); background: var(--p-bg); border-color: var(--p-border); }
+.tag.gold { color: var(--gold-tx); background: var(--gold-bg); border-color: var(--gold-bd); }
+.tag.purple { color: var(--purple-tx); background: var(--purple-bg); border-color: var(--purple-bd); }
+
+/* 改造区和新增菜单标注 */
+.mod-flag {
+  display: inline-block; font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 4px;
+  background: var(--gold-bg); border: 1px solid var(--gold-bd); color: var(--gold-tx); font-weight: 500;
+}
+.mod-box { border: 1px dashed var(--gold-bd); border-radius: 8px; padding: 12px; position: relative; }
+.mod-box .mod-flag { position: absolute; top: -10px; left: 12px; }
+
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 16px 0 0; font-size: 14px; color: var(--text2); }
+.pg {
+  min-width: 32px; height: 32px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px; background: #fff;
+  color: var(--text); cursor: pointer;
+}
+.pg.on { border-color: var(--p); color: var(--p); }
+
+.stats { display: flex; gap: 16px; flex-wrap: wrap; }
+.stat { flex: 1; min-width: 150px; }
+.stat .st-t { font-size: 14px; color: var(--text2); }
+.stat .st-v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .st-n { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+.alert { border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
+.alert.info { background: var(--p-bg); border: 1px solid var(--p-border); color: var(--text3); }
+.alert.warn { background: var(--gold-bg); border: 1px solid var(--gold-bd); color: var(--text3); }
+.alert.error { background: var(--err-bg); border: 1px solid var(--err-bd); color: var(--text3); }
+
+.empty { padding: 48px 0; text-align: center; color: var(--text2); }
+.empty .e-box {
+  width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 8px;
+  background: linear-gradient(135deg, #f5f6f8, #e8ebef); display: flex; align-items: center; justify-content: center;
+}
+
+/* 弹窗与轻提示 */
+.modal {
+  margin: auto; border: 0; width: 520px; max-width: 92vw; max-height: 84vh; overflow: auto;
+  overflow-wrap: anywhere; background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+}
+.modal::backdrop { background: rgba(0,0,0,.45); }
+.modal-head { padding: 14px 20px; font-size: 16px; font-weight: 600; border-bottom: 1px solid var(--split); }
+.modal-body { padding: 18px 20px; }
+.modal-foot { padding: 12px 20px; border-top: 1px solid var(--split); display: flex; justify-content: flex-end; gap: 8px; }
+.flabel { font-size: 14px; margin-bottom: 6px; }
+.flabel b { color: var(--danger); margin-right: 2px; }
+.err-tip { color: var(--danger); font-size: 12px; margin-top: 6px; }
+
+.desc { width: 100%; border-collapse: collapse; font-size: 13px; }
+.desc th, .desc td { padding: 7px 8px; text-align: left; vertical-align: top; }
+.desc th { width: 96px; color: var(--text2); font-weight: 400; white-space: nowrap; }
+
+.toast {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, .78);
+  color: #fff; font-size: 13px; border-radius: 6px; padding: 8px 16px; z-index: 99; display: none;
+}
+.toast.show { display: block; }
+
+/* 评审工具与业务区分开，操作时不遮挡表单 */
+.review {
+  display: flex; align-items: center; justify-content: center; gap: 8px 24px; flex-wrap: wrap;
+  background: #242c39; color: #fff; padding: 10px 12px; font-size: 13px;
+}
+.review label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.review input { accent-color: #fff; }
+.review button { border: 1px solid #ffffff66; padding: 4px 12px; background: transparent; color: inherit; border-radius: 6px; cursor: pointer; }
+.review button:focus-visible { outline-color: white; }
+
+/* 笔记示例样式 */
+.mitem, .collapse-btn { width: 100%; border: 0; background: white; gap: 10px; }
+.mitem { padding: 12px 20px; }
+.sider.compact { width: var(--sider-collapsed-w); }
+.compact .mitem { justify-content: center; }
+.compact span { display: none; }
+.compact .logo::after { content: 'S'; }
+.compact .collapse-btn svg { transform: rotate(180deg); }
+svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+h1 { font-size: 20px; margin-bottom: 16px; }
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.table-wrap { overflow-x: auto; }
+.tbl { min-width: 930px; table-layout: fixed; }
+.tbl td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tbl .ops { position: sticky; right: 0; background: white; border-left: 1px solid var(--split); }
+.tbl th.ops { background: #fafafa; }
+.tbl td:nth-child(4), .tbl td.num { color: var(--text3); }
+.tbl th:nth-child(3) { width: 160px; }
+.tbl td.num { font-size: 13px; }
+.pager .sel { width: auto; }
+.desc td { white-space: pre-wrap; }
+#editor { max-width: 660px; }
+#editor label { display: block; margin-bottom: 18px; }
+#editor .ipt { display: block; margin-top: 6px; }
+.ipt[readonly] { background: var(--bg); }
+@media (max-width: 1200px) {
+  .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 930px) {
+  .fgrid { grid-template-columns: 1fr; width: 100%; }
+  .filter { flex-wrap: wrap; gap: 8px; }
+  .review, .pager, .toolbar { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 700px) {
+  .app { flex-direction: column; }
+  .sider, .sider.compact { flex-direction: row; width: 100%; align-items: center; border-bottom: 1px solid var(--split); }
+  .sider .logo { width: 48px; border: 0; }
+  .logo span, .collapse-btn { display: none; }
+  .logo::after { content: 'S'; }
+  .menu { display: flex; padding: 0; }
+  .mitem { padding: 8px; width: auto; }
+  .compact .menu span { display: inline; }
+  .content-wrap, .content, .card-body { padding: 10px; }
+  .filter { display: block; }
+  .fbtns { justify-content: flex-end; }
+  .fitem .flabel { width: 68px; }
+  .tbl { min-width: 0; }
+  .tbl tr > :not(:nth-child(3), .ops) { display: none; }
+  .tbl th:nth-child(3) { width: auto; }
+  .header { padding: 0 16px; }
+  .review small { display: none; }
+}
+</style>
+</head>
+<body>
+<!-- 笔记管理示例，新增和编辑仅演示改造。 -->
+<div class="app">
+  <aside class="sider" id="sider">
+    <div class="logo"><span>班级小管家 · 管理端</span></div>
+    <nav class="menu" aria-label="主菜单">
+      <button class="mitem" id="homeMenu" aria-label="概览" title="概览">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>概览</span>
+      </button>
+      <button class="mitem" id="notesMenu" aria-label="笔记管理" title="笔记管理">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l5 5v15H5zM15 2v6h5M8 12h9M8 16h7"/></svg><span>笔记管理</span>
+      </button>
+    </nav>
+    <button class="collapse-btn" id="collapse" aria-label="收起菜单" aria-expanded="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20M2 20h20M11 9h11M11 15h11M7 8l-4 4 4 4"/></svg>
+    </button>
+  </aside>
+  <div class="main" id="main">
+    <header class="header"><div class="crumb">Web 管理端　/　<b id="crumb"></b></div></header>
+    <div class="content-wrap">
+      <main class="content">
+        <section id="overview" hidden>
+          <h1>概览</h1>
+          <div class="card"><div class="card-body last">
+            <p id="summary"></p><br>
+            <button class="btn primary" id="openNotes">进入笔记管理</button>
+          </div></div>
+        </section>
+        <section id="list">
+          <h1>笔记管理</h1>
+          <form class="card" id="search">
+            <div class="card-body filter">
+              <div class="fgrid">
+                <label class="fitem"><span class="flabel">用户编号</span>
+                  <input class="ipt fctl" id="user" inputmode="numeric" pattern="[0-9]*" title="请填写数字" placeholder="请输入编号">
+                </label>
+                <label class="fitem"><span class="flabel">关键词</span>
+                  <input class="ipt fctl" id="keyword" type="search" placeholder="标题或正文">
+                </label>
+              </div>
+              <div class="fbtns"><button class="btn primary">查询</button><button type="reset" class="btn">重置</button></div>
+            </div>
+          </form>
+          <div class="card"><div class="card-body last">
+            <div class="toolbar">
+              <button class="btn primary" id="add">＋ 新增笔记</button>
+              <span class="mod-flag">改造 · 新增和编辑</span>
+              <button class="btn" style="margin-left:auto" id="refresh">刷新</button>
+            </div>
+            <div class="table-wrap">
+              <table class="tbl" aria-label="笔记列表">
+                <thead><tr>
+                  <th style="width:90px">笔记编号</th><th style="width:90px">用户编号</th>
+                  <th>标题</th><th>正文</th>
+                  <th style="width:142px">创建时间</th><th style="width:142px">更新时间</th>
+                  <th style="width:152px" class="ops">操作</th>
+                </tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div class="empty" id="empty" hidden>没有找到笔记。可以重置查询条件，或新增笔记。</div>
+            <div class="pager">
+              <span id="total" role="status"></span>
+              <button class="pg" id="prev" aria-label="上一页">‹</button><span id="page"></span>
+              <button class="pg" id="next" aria-label="下一页">›</button>
+              <select class="sel" id="size" aria-label="每页条数">
+                <option value="5">5 条 / 页</option><option value="10">10 条 / 页</option><option value="20">20 条 / 页</option>
+              </select>
+            </div>
+          </div></div>
+        </section>
+        <form id="editor" hidden>
+          <h1 id="editorTitle"></h1>
+          <label>用户编号<input class="ipt" id="owner" inputmode="numeric" required pattern="[0-9]+" title="请填写数字"></label>
+          <label>标题<input class="ipt" id="title" required maxlength="100" placeholder="请填写笔记标题"></label>
+          <label>正文<textarea class="ipt" id="body" rows="6" placeholder="写下需要记录的内容"></textarea></label>
+          <p class="alert error" id="error" role="alert" hidden></p>
+          <div class="toolbar"><button class="btn primary" id="save">保存</button><button class="btn" type="button" id="cancel">取消</button></div>
+        </form>
+      </main>
+    </div>
+  </div>
+</div>
+<dialog id="popup" class="modal" aria-labelledby="popupTitle">
+  <h2 class="modal-head" id="popupTitle"></h2>
+  <div class="modal-body" id="popupBody"></div>
+  <div class="modal-foot">
+    <button class="btn" id="close" autofocus>关闭</button>
+    <button class="btn danger" id="confirm">确认删除</button>
+  </div>
+</dialog>
+<div class="toast" role="status" id="message"></div>
+<footer class="review" aria-label="演示工具">
+  <strong>交互演示 <small>· 笔记管理</small></strong>
+  <label><input type="checkbox" id="fail">下次保存失败</label>
+  <button id="restart">重置演示</button>
+</footer>
+<script>
+// 示例数据仅保存在内存中。
+const byId = id => document.getElementById(id);
+const samples = [
+  ['1001', '周末徒步清单', '带上雨衣、饮用水和备用鞋袜。'],
+  ['1002', '读书会安排', '周五晚七点在图书馆二层集合。'],
+  ['1003', '阳台绿植养护', '周三浇水，周末给薄荷换盆。'],
+  ['1001', '下周采购', '咖啡豆、牛奶、麦片和蓝莓。'],
+  ['1002', '旅行备忘', '提前预订博物馆下午场。'],
+  ['1003', '相册整理', '把秋游的照片发给大家。']
+];
+const fields = { id: '笔记编号', user: '用户编号', title: '标题', body: '正文', created: '创建时间', updated: '更新时间' };
+const popup = byId('popup');
+const editor = byId('editor');
+let notes, nextId, page, filter, selected, saving, toastTimer;
+
+function notify(message) {
+  clearTimeout(toastTimer);
+  const toast = byId('message');
+  toast.textContent = message;
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+function show(view) {
+  for (const name of ['overview', 'list', 'editor']) byId(name).hidden = name !== view;
+  const home = view === 'overview';
+  byId('homeMenu').classList.toggle('on', home);
+  byId('notesMenu').classList.toggle('on', !home);
+  byId('crumb').textContent = home ? '概览' : view === 'editor' ? '笔记管理　/　' + byId('editorTitle').textContent : '笔记管理';
+  byId('summary').textContent = '共 ' + notes.length + ' 条笔记，可按用户编号或关键词查询。';
+  byId('main').scrollTop = 0;
+  if (view === 'list') render();
+}
+
+function matches(note) {
+  return (!filter.user || note.user === filter.user) &&
+    [note.title, note.body].some(value => value.toLowerCase().includes(filter.keyword));
+}
+
+function render() {
+  const results = notes.filter(matches);
+  const size = Number(byId('size').value);
+  const pages = Math.max(1, Math.ceil(results.length / size));
+  page = Math.min(page, pages);
+  const rows = byId('rows');
+  rows.replaceChildren();
+  for (const note of results.slice((page - 1) * size, page * size)) {
+    const row = rows.insertRow();
+    for (const key of Object.keys(fields)) {
+      const cell = row.insertCell();
+      cell.textContent = note[key] || '—';
+      if (['created', 'updated'].includes(key)) cell.className = 'num';
+    }
+    const ops = row.insertCell();
+    ops.className = 'ops';
+    for (const action of ['查看', '编辑', '删除']) {
+      const button = document.createElement('button');
+      button.textContent = action;
+      button.className = action === '删除' ? 'btn link danger' : 'btn link';
+      button.onclick = () => action === '编辑' ? edit(note) : openPopup(note, action === '删除');
+      ops.append(button);
+    }
+  }
+  byId('empty').hidden = results.length > 0;
+  byId('total').textContent = '共 ' + results.length + ' 条';
+  byId('page').textContent = page + ' / ' + pages;
+  byId('prev').disabled = page === 1;
+  byId('next').disabled = page === pages;
+}
+
+function openPopup(note, deleting) {
+  const content = byId('popupBody');
+  byId('popupTitle').textContent = deleting ? '删除笔记' : '笔记详情';
+  byId('close').textContent = deleting ? '取消' : '关闭';
+  byId('confirm').hidden = !deleting;
+  if (deleting) {
+    content.textContent = '确定删除「' + note.title + '」吗？';
+    byId('confirm').onclick = () => {
+      notes = notes.filter(item => item.id !== note.id);
+      popup.close();
+      render();
+      byId('add').focus();
+      notify('已删除');
+    };
+  } else {
+    const table = document.createElement('table');
+    table.className = 'desc';
+    for (const [key, label] of Object.entries(fields)) {
+      const row = table.insertRow();
+      row.appendChild(document.createElement('th')).textContent = label;
+      row.insertCell().textContent = note[key] || '—';
+    }
+    content.replaceChildren(table);
+  }
+  popup.showModal();
+}
+
+function edit(note) {
+  byId('message').classList.remove('show');
+  selected = note;
+  byId('editorTitle').textContent = note ? '编辑笔记' : '新增笔记';
+  byId('owner').value = note?.user ?? filter.user;
+  byId('owner').readOnly = !!note;
+  byId('title').value = note?.title ?? '';
+  byId('body').value = note?.body ?? '';
+  byId('error').hidden = true;
+  byId('save').textContent = '保存';
+  show('editor');
+  byId(byId('owner').value ? 'title' : 'owner').focus();
+}
+
+function setBusy(busy) {
+  for (const control of [...editor.elements, byId('homeMenu'), byId('notesMenu'), byId('fail')]) control.disabled = busy;
+  byId('save').textContent = busy ? '保存中…' : '保存';
+}
+
+editor.onsubmit = event => {
+  event.preventDefault();
+  if (saving) return;
+  const error = byId('error');
+  const title = byId('title').value.trim();
+  if (!title) {
+    error.textContent = '标题不能只填空格。';
+    error.hidden = false;
+    byId('title').focus();
+    return;
+  }
+  error.hidden = true;
+  setBusy(true);
+  saving = setTimeout(() => {
+    saving = null;
+    setBusy(false);
+    if (byId('fail').checked) {
+      byId('fail').checked = false;
+      error.textContent = '保存失败，填写的内容已保留，请重试。';
+      error.hidden = false;
+      byId('save').textContent = '重试';
+      byId('save').focus();
+      return;
+    }
+    const updated = new Date().toLocaleString('sv-SE').slice(0, 16);
+    const note = { id: selected?.id ?? String(nextId++), user: byId('owner').value, title,
+      body: byId('body').value, created: selected?.created ?? updated, updated };
+    notes = [note, ...notes.filter(item => item.id !== note.id)];
+    const clear = !matches(note);
+    if (clear) byId('search').reset();
+    page = 1;
+    show('list');
+    byId('rows').querySelector('button').focus();
+    notify(clear ? '已保存，已清空筛选条件以显示这条笔记' : '已保存');
+  }, 650);
+};
+
+byId('search').onsubmit = event => {
+  event.preventDefault();
+  filter = { user: byId('user').value, keyword: byId('keyword').value.trim().toLowerCase() };
+  page = 1;
+  render();
+};
+byId('search').onreset = () => {
+  filter = { user: '', keyword: '' };
+  page = 1;
+  render();
+};
+byId('prev').onclick = () => { page--; render(); };
+byId('next').onclick = () => { page++; render(); };
+byId('size').onchange = () => { page = 1; render(); };
+byId('refresh').onclick = () => { render(); notify('已刷新'); };
+byId('add').onclick = () => edit(null);
+byId('close').onclick = () => popup.close();
+byId('cancel').onclick = () => { show('list'); byId('add').focus(); };
+byId('homeMenu').onclick = () => show('overview');
+byId('notesMenu').onclick = byId('openNotes').onclick = () => show('list');
+byId('collapse').onclick = () => {
+  const compact = byId('sider').classList.toggle('compact');
+  byId('collapse').setAttribute('aria-expanded', String(!compact));
+  byId('collapse').setAttribute('aria-label', compact ? '展开菜单' : '收起菜单');
+};
+
+function restart() {
+  clearTimeout(saving);
+  clearTimeout(toastTimer);
+  saving = selected = null;
+  setBusy(false);
+  editor.reset();
+  popup.close();
+  byId('message').classList.remove('show');
+  byId('fail').checked = false;
+  byId('size').value = '5';
+  if (byId('sider').classList.contains('compact')) byId('collapse').click();
+  nextId = 8101;
+  notes = samples.map(([user, title, body], i) => {
+    const created = '2026-10-' + (26 - i) + ' 09:30';
+    return { id: String(8100 - i), user, title, body, created, updated: created };
+  });
+  byId('search').reset();
+  show('list');
+}
+byId('restart').onclick = () => { restart(); notify('演示已重置'); };
+restart();
+</script>
+</body>
+</html>
